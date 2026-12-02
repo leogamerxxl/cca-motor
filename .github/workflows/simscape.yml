@@ -8,7 +8,7 @@ on:
       - '.github/workflows/simscape.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   model:
     runs-on: ubuntu-22.04
@@ -31,6 +31,17 @@ jobs:
           name: modele-Simulink-R2023b
           path: simulink/modele/*.slx
           if-no-files-found: error
+      - name: Commit the compiled models to the branch
+        if: ${{ steps.build.outcome == 'success' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f simulink/modele/cca_tractiune_YM720.slx simulink/modele/cca_tractiune_YM720_mediu.slx simulink/modele/cca_incarcator_P50B.slx
+          if ! git diff --cached --quiet; then
+            git commit -m "Compiled Simscape models (MATLAB R2023b) built from ${GITHUB_SHA::7}"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: Verify the charger in CC, CV and cutoff
         uses: matlab-actions/run-command@v2
         with:
