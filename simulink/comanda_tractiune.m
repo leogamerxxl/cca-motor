@@ -54,7 +54,8 @@ switch kind
         blk('Cuplu rezistent total','simulink/Math Operations/Sum','Inputs','+++');
         wire('Frana mecanica','Cuplu rezistent total/1'); wire('Rezistenta la rulare','Cuplu rezistent total/2');
         wire('Rezistenta aerodinamica','Cuplu rezistent total/3');
-        outputs({'iq_ref','Sarcina_Nm'},{'Cuplu -> i_q','Cuplu rezistent total'});
+        outputs({'iq_ref','Sarcina_Nm','T_cerut','T_electric','T_frana'}, ...
+            {'Cuplu -> i_q','Cuplu rezistent total','PI viteza','Limitare cuplu electric','Frana mecanica'});
     case 'foc'
         % Comanda vectorială (FOC) cu i_d* = 0, numai din blocuri native:
         % Park (Simscape Electrical) -> PI pe d și q -> decuplare -> Park invers -> generator PWM trifazat

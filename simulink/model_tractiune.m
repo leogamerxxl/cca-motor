@@ -15,7 +15,7 @@ end
 base=fileparts(mfilename('fullpath'));
 switch regim
     case 'tractiune',mdl='cca_tractiune_YM720'; varianta='comutatie'; p.stopSim=p.stopPWM;
-    case 'mediu',mdl='cca_tractiune_YM720_mediu'; varianta='mediu'; p.Ts=p.TsMediu; p.stopSim=p.stop;
+    case 'mediu',mdl='cca_tractiune_YM720_mediu'; varianta='mediu'; p.Ts=p.TsMediu; p.stopSim=p.profil(end,1);
     case 'incarcator',mdl='cca_incarcator_P50B'; varianta='comutatie'; p.stopSim=0.12;
     otherwise,error('Regim necunoscut: %s',regim);
 end
@@ -78,10 +78,20 @@ shaft='Inertie vehicul/m1'; frame='Sasiu/m1';
 net(mdl,shaft,'Encoder/m1','Cuplu rezistent/m1'); net(mdl,frame,'Encoder/m2','Cuplu rezistent/m2');
 psout(mdl,'Omega','Encoder/y1','rad/s'); psout(mdl,'Theta','Encoder/y2','rad');
 sample(mdl,'Viteza encoder','Omega/1','p.Ti','0'); sample(mdl,'Pozitie encoder','Theta/1','p.Ti','0');
-block(mdl,'Ciclu P3','simulink/Lookup Tables/1-D Lookup Table', ...
-    'BreakpointsForDimension1','[0 p.ramp p.ramp+p.hold 2*p.ramp+p.hold p.stop]', ...
-    'Table','[0 p.w50 p.w50 0 0]');
-wire(mdl,'Ceas PWM/1','Ciclu P3/1');
+% Profilul de viteză: blocul Drive Cycle Source (Powertrain Blockset) citește tabelul p.profil [s, km/h];
+% din dialogul lui se poate alege și un ciclu standard (FTP75, WOT) sau un fișier .mat/.xlsx.
+% Fără Powertrain Blockset, același tabel intră într-un 1-D Lookup Table.
+if license('test','Powertrain_Blockset') && ~isempty(ver('autoblks'))
+    load_system('autolibshared');
+    block(mdl,'Profil de viteza','autolibshared/Drive Cycle Source','cycleVar','Workspace variable', ...
+        'wsVar','p.profil','srcUnit','km/h','outUnit','m/s','dt','p.Ti');
+else
+    block(mdl,'Profil de viteza','simulink/Lookup Tables/1-D Lookup Table', ...
+        'BreakpointsForDimension1','p.profil(:,1)','Table','p.profil(:,2)/3.6');
+    wire(mdl,'Ceas PWM/1','Profil de viteza/1');
+end
+block(mdl,'Ciclu P3','simulink/Math Operations/Gain','Gain','p.gear/p.r');   % v [m/s] -> ω motor [rad/s]
+wire(mdl,'Profil de viteza/1','Ciclu P3/1');
 comanda_tractiune(mdl,'viteza','Reglare viteza si franare',[240 200 390 290]);
 wire(mdl,'Ciclu P3/1','Reglare viteza si franare/1'); wire(mdl,'Viteza encoder/1','Reglare viteza si franare/2');
 wire(mdl,'Ubat control/1','Reglare viteza si franare/3');
@@ -100,10 +110,24 @@ end
 signals={'SOC/1','Ibat/1','Ubat/1','Udc/1','Omega/1','Ciclu P3/1','Reglare viteza si franare/1','Curenti bobine/1'};
 vars={'soc','ibat','ubat','udc','omega','omega_ref','iq_ref','iL'};
 for j=1:numel(vars),logsignal(mdl,signals{j},vars{j});end
-block(mdl,'Osciloscop tractiune','simulink/Sinks/Scope','NumInputPorts','4');
-for j=1:4
-    src={'Omega/1','Udc/1','Ibat/1','Fata/1'}; wire(mdl,src{j},sprintf('Osciloscop tractiune/%d',j));
-end
+for k=1:p.N, logsignal(mdl,[axle{k} '/4'],sprintf('T%d',k)); end
+logsignal(mdl,'Reglare viteza si franare/3','T_cerut'); logsignal(mdl,'Reglare viteza si franare/4','T_electric');
+logsignal(mdl,'Reglare viteza si franare/5','T_frana');
+% Osciloscoape (fiecare grupează mărimi cu aceeași unitate; semnalele au nume, deci apar în legendă)
+block(mdl,'v referinta km_h','simulink/Math Operations/Gain','Gain','3.6');
+wire(mdl,'Profil de viteza/1','v referinta km_h/1');
+block(mdl,'v vehicul km_h','simulink/Math Operations/Gain','Gain','p.r/p.gear*3.6');
+wire(mdl,'Omega/1','v vehicul km_h/1');
+logsignal(mdl,'v vehicul km_h/1','v_kmh'); logsignal(mdl,'v referinta km_h/1','vref_kmh');
+scope(mdl,'Scope viteza km_h',{'v referinta km_h/1','v vehicul km_h/1'},{'v referinta','v vehicul'});
+scope(mdl,'Scope cuplu [N*m]',{'Reglare viteza si franare/3','Reglare viteza si franare/4','Fata/4', ...
+    'Spate stanga/4','Spate dreapta/4','Reglare viteza si franare/5'}, ...
+    {'T cerut (pe motor)','T electric limitat (pe motor)','T masurat fata','T masurat spate st','T masurat spate dr','T frana mecanica (total)'});
+scope(mdl,'Scope tensiuni [V]',{'Ubat/1','Udc/1'},{'U baterie','U circuit intermediar'});
+scope(mdl,'Scope curent baterie [A]',{'Ibat/1'},{'I baterie (+ descarcare)'});
+scope(mdl,'Scope SOC',{'SOC/1'},{'SOC'});
+scope(mdl,'Scope curenti dq fata [A]',{'Reglare viteza si franare/1','Fata/3','Fata/2'},{'iq referinta','iq','id'});
+scope(mdl,'Scope curenti faza fata [A]',{'Fata/1'},{'i abc'});
 finalizare(mdl,base);
 end
 
@@ -173,13 +197,17 @@ function unitate(parent,n,varianta)
 sys=[parent '/' n]; add_block('built-in/Subsystem',sys);
 physical(sys,'Plus','Left',1); physical(sys,'Minus','Left',2);
 physical(sys,'Rotor','Left',3); physical(sys,'Carcasa','Left',4);
-ins={'Iq_ref','Theta','Omega','Udc','Ceas'}; outs={'Iabc','Id','Iq'};
+ins={'Iq_ref','Theta','Omega','Udc','Ceas'}; outs={'Iabc','Id','Iq','Cuplu'};
 for k=1:numel(ins),io(sys,ins{k},k,'Inport');end
 for k=1:numel(outs),io(sys,outs{k},k,'Outport');end
 block(sys,'YM720','ee_lib/Electromechanical/Permanent Magnet/PMSM', ...
     'zero_sequence','ee.enum.park.zerosequence.exclude','nPolePairs','p.pp','Rs','p.Rs',...
     'Ld','p.Ld','Lq','p.Lq','pm_flux_linkage','p.psi','J','p.Jrot');
-net(sys,'YM720/m1','Rotor/phys1'); net(sys,'YM720/m2','Carcasa/phys1');
+% Cuplul la arbore se măsoară fizic, între rotorul PMSM și arborele comun.
+block(sys,'Senzor cuplu','fl_lib/Mechanical/Mechanical Sensors/Ideal Torque Sensor');
+net(sys,'YM720/m1','Senzor cuplu/m1'); net(sys,'Senzor cuplu/m2','Rotor/phys1');
+net(sys,'YM720/m2','Carcasa/phys1');
+psout(sys,'Cuplu masurat','Senzor cuplu/y1','N*m'); wire(sys,'Cuplu masurat/1','Cuplu/1');
 block(sys,'Senzor abc','ee_lib/Sensors & Transducers/Current Sensor (Three-Phase)');
 net(sys,'Senzor abc/abc2','YM720/abc1');
 psout(sys,'Curenti','Senzor abc/y1','A'); wire(sys,'Curenti/1','Iabc/1');
@@ -222,6 +250,20 @@ for j=1:2
 end
 end
 
+function scope(sys,n,src,names)
+% Osciloscop cu o axă; semnalele intră printr-un Mux și poartă nume (apar în legendă).
+block(sys,n,'simulink/Sinks/Scope','NumInputPorts','1');
+if isscalar(src)
+    h=add_line(sys,src{1},[n '/1'],'autorouting','on'); set_param(h,'Name',names{1});
+else
+    mx=[n ' semnale']; block(sys,mx,'simulink/Signal Routing/Mux','Inputs',num2str(numel(src)));
+    for k=1:numel(src)
+        h=add_line(sys,src{k},sprintf('%s/%d',mx,k),'autorouting','on'); set_param(h,'Name',names{k});
+    end
+    wire(sys,[mx '/1'],[n '/1']);
+end
+try, set_param([sys '/' n],'ShowLegend','on'); catch, end
+end
 function physical(sys,n,side,num)
 block(sys,n,'built-in/PMIOPort'); set_param([sys '/' n],'Side',side,'Port',num2str(num));
 end

@@ -56,6 +56,8 @@ assert(abs(mean(iq(late))-mean(iqr(late)))<0.1*max(abs(mean(iqr(late))),20),'Urm
 assert(abs(mean(id(late)))<0.1*max(abs(mean(iqr(late))),20),'i_d = 0.');
 abc=squeeze(out.iabc1.Data); if size(abc,1)==3, abc=abc.'; end
 assert(max(abs(sum(abc,2)))<0.1,'Curenți de fază.');
+T=out.T1.Data; fprintf('Cuplu măsurat fata: %.1f N*m (cerut electric %.1f N*m)\n',mean(T(late)),mean(out.T_electric.Data(late)));
+assert(mean(T(late))>0 && abs(mean(T(late))-mean(out.T_electric.Data(late)))<0.15*abs(mean(out.T_electric.Data(late))),'Cuplul măsurat.');
 end
 
 function test_vehicul

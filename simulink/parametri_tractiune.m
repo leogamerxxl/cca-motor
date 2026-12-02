@@ -30,6 +30,12 @@ p.Tregen = min(p.Tdrive,P.T.T_rec_max);
 p.Pdrive = min(P.T.P_lim_motor,s.mot.P_max_kW*1000);
 p.w50 = s.R3.V1*p.gear/p.r; p.ramp = s.R3.t1;
 p.hold = 2; p.stop = 2*p.ramp + p.hold + s.ip.simulare.C_t_oprire;
+% PROFILUL DE VITEZĂ (reglabil): coloana 1 = timpul [s], coloana 2 = viteza vehiculului [km/h].
+% Implicit ciclul P3 scurtat: rampa de accelerare din etapa 3 până la 50 km/h, palier 2 s, frânare, oprire.
+% Se poate înlocui cu orice tabel, de ex. p.profil = [0 0; 5 30; 15 30; 20 60; 30 60; 40 0; 42 0];
+% durata simulării variantei medii urmează automat ultimul moment din tabel.
+v50 = s.R3.V1*3.6;
+p.profil = [0 0; p.ramp v50; p.ramp+p.hold v50; 2*p.ramp+p.hold 0; p.stop 0];
 % Parametrii electrici ai PMSM (curenții dq sunt valori de vârf pe fază).
 % YASA nu publică pp, Ld, Lq și fluxul pentru YM720: acestea sunt ipoteze, verificate mai jos față de
 % catalog (cuplul maxim la viteza de colț și n_max trebuie realizabile cu Udc = 800 V și curentul maxim).
