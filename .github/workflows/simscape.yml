@@ -2,7 +2,8 @@ name: Simscape traction drive
 on:
   push:
     paths:
-      - 'simulink/**'
+      - 'simulink/*.m'
+      - 'etapa*/matlab/**'
       - 'etapa*/date/**'
       - '.github/workflows/simscape.yml'
   workflow_dispatch:
@@ -18,13 +19,30 @@ jobs:
         with:
           release: R2023b
           products: Simulink Simscape Simscape_Electrical
-      - uses: matlab-actions/run-command@v2
+      - name: Build and compile both Simscape models
+        id: build
+        uses: matlab-actions/run-command@v2
         with:
-          command: cd simulink; verifica_tractiune
-      - uses: actions/upload-artifact@v4
+          command: cd simulink; verifica_tractiune('construire')
+      - name: Save editable models
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: modele-Simulink-R2023b
+          path: simulink/modele/*.slx
+          if-no-files-found: error
+      - name: Verify the charger in CC, CV and cutoff
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_tractiune('incarcator')
+      - name: Verify the P3 traction and regeneration cycle
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_tractiune('ciclu')
+      - name: Save measured cycle results
+        uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tractiune-simscape-R2023b
-          path: |
-            simulink/modele/*.slx
-            simulink/rezultate/*pmsm*
+          name: rezultate-P3
+          path: simulink/rezultate/*pmsm*

@@ -1,16 +1,26 @@
-function verifica_tractiune
-% Verifică separat cele două circuite fizice în MATLAB/Simulink R2023b.
-failures={};
-for f={@test_incarcator,@test_vehicul}
-    try, f{1}();
-    catch err, disp(getReport(err,'extended','hyperlinks','off')); failures{end+1}=err.message; end %#ok<AGROW>
+function verifica_tractiune(etapa)
+% Rulare integrală fără argument sau pe etape în GitHub Actions.
+if nargin==0,etapa='toate';end
+switch etapa
+    case 'toate'
+        verifica_tractiune('construire'); verifica_tractiune('incarcator'); verifica_tractiune('ciclu');
+    case 'construire'
+        failures={};
+        for r={'incarcator','tractiune'}
+            try, model_tractiune([],r{1});
+            catch err
+                disp(getReport(err,'extended','hyperlinks','off')); failures{end+1}=err.message; %#ok<AGROW>
+            end
+        end
+        assert(isempty(failures),'Compilare: %s',strjoin(failures,' / '));
+    case 'incarcator',test_incarcator();
+    case 'ciclu',test_vehicul();
+    otherwise,error('Etapă necunoscută: %s',etapa);
 end
-assert(isempty(failures),'Teste eșuate: %s',strjoin(failures,' / '));
 end
 
 function test_incarcator
-[mdl,p]=model_tractiune([],'incarcator');
-redeschide(mdl);
+[mdl,p]=redeschide('cca_incarcator_P50B');
 out=sim(mdl); idx=out.ichg.Time>0.08; I=mean(out.ichg.Data(idx));
 fprintf('CC: %.3f A (referință %.3f A), U=%.2f V\n',I,p.chargeCC,mean(out.uchg.Data(idx)));
 assert(abs(I-p.chargeCC)<0.12*p.chargeCC && out.soc.Data(end)>out.soc.Data(1));
@@ -31,8 +41,7 @@ end
 end
 
 function test_vehicul
-[mdl,p]=model_tractiune();
-redeschide(mdl);
+[mdl,p]=redeschide('cca_tractiune_YM720');
 out=sim(mdl);
 r=raport_tractiune(out,p,fullfile(fileparts(mfilename('fullpath')),'rezultate'));
 assert(r.vmax_kmh>47 && r.vmax_kmh<53 && abs(r.vfinal_kmh)<1,'Urmărire viteză P3.');
@@ -47,7 +56,9 @@ for k=1:p.N
 end
 end
 
-function redeschide(mdl)
-file=get_param(mdl,'FileName');
-close_system(mdl,0); open_system(file); % testul folosește SLX-ul salvat, cu Model Workspace propriu
+function [mdl,p]=redeschide(mdl)
+file=fullfile(fileparts(mfilename('fullpath')),'modele',[mdl '.slx']);
+if bdIsLoaded(mdl),close_system(mdl,0);end
+open_system(file);
+ws=get_param(mdl,'ModelWorkspace'); p=getVariable(ws,'p');
 end
