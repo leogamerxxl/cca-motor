@@ -1,31 +1,37 @@
 function sonda2()
-% Sonda 6: blocul Drive Cycle Source (Powertrain Blockset) și Ideal Torque Sensor.
-fprintf('Powertrain licență: %d, instalat: %d\n', license('test','Powertrain_Blockset'), ~isempty(ver('autoblks')));
-new_system('s6');
-cands = {};
-for lib = {'autolibshared','autolibdrivecycle','powertrainlib','autoblkssharedlib','vdynlibcommon'}
-    try, load_system(lib{1}); b = find_system(lib{1},'LookUnderMasks','on','FollowLinks','on','Regexp','on','Name','(?i)drive cycle');
-         fprintf('%s: %s\n', lib{1}, strjoin(regexprep(b,'\s+',' '),' ; ')); cands = [cands; b(:)]; %#ok<AGROW>
-    catch e, fprintf('%s: %s\n', lib{1}, e.message); end
+% Sonda 7: ce acceptă masca Drive Cycle Source pentru „Workspace variable”.
+load_system('autolibshared');
+lib = 'autolibshared/Drive Cycle Source';
+mi = get_param(lib,'MaskInitialization'); fprintf('--- MaskInitialization (%d caractere)\n%s\n---\n', numel(mi), mi);
+try, cb = get_param(lib,'MaskCallbacks'); fprintf('callbacks: %s\n', strjoin(cb(~cellfun(@isempty,cb)),' || ')); catch, end
+% funcțiile apelate din mască (dacă sunt fișiere .m lizibile)
+toks = unique(regexp(mi,'(autoblks\w*|\w*[Dd]rive[Cc]ycle\w*)\s*\(','tokens'));
+for k = 1:numel(toks)
+    f = which(toks{k}{1}); fprintf('\nfuncție %s -> %s\n', toks{k}{1}, f);
+    if endsWith(f,'.m'), t = fileread(f); fprintf('%s\n', t(1:min(end,6000))); end
 end
-w = which('-all','autolibshared'); fprintf('autolibshared: %s\n', strjoin(w,' ; '));
-cands = unique(cands);
-for i = 1:numel(cands)
-    fprintf('\n### %s\n', regexprep(cands{i},'\s+',' '));
+prof = [0 0; 1.8 50; 3.8 50; 5.6 0; 6.6 0];
+cases = {
+ 'p.profil km/h', 'p.profil', 'km/h', struct('profil',prof);
+ 'p.profil m/s',  'p.profil', 'm/s',  struct('profil',[prof(:,1) prof(:,2)/3.6]);
+ 'profil km/h',   'profil',   'km/h', prof;
+ 'ts km/h',       'profilTs', 'km/h', timeseries(prof(:,2),prof(:,1));
+};
+for i = 1:size(cases,1)
+    m = sprintf('dc%d',i); new_system(m); ws = get_param(m,'ModelWorkspace');
+    switch cases{i,2}
+        case 'p.profil', assignin(ws,'p',cases{i,4});
+        otherwise, assignin(ws,cases{i,2},cases{i,4});
+    end
     try
-        h = add_block(cands{i}, sprintf('s6/d%d',i)); dp = get_param(h,'DialogParameters'); f = fieldnames(dp);
-        for j = 1:numel(f)
-            v = get_param(h,f{j}); if ~ischar(v), v='<nc>'; end
-            o = ''; if isfield(dp.(f{j}),'Enum') && ~isempty(dp.(f{j}).Enum), o = [' {' strjoin(regexprep(dp.(f{j}).Enum,'\s+',' '),' | ') '}']; end
-            if numel(o) > 900, o = [o(1:900) '...}']; end
-            fprintf('  %-26s = %s%s\n', f{j}, regexprep(v,'\s+',' '), o);
-        end
-        ph = get_param(h,'PortHandles'); fprintf('  porturi in=%d out=%d\n', numel(ph.Inport), numel(ph.Outport));
-    catch e, fprintf('  eroare: %s\n', e.message); end
+        add_block(lib,[m '/D'],'cycleVar','Workspace variable','wsVar',cases{i,2},'srcUnit',cases{i,3},'outUnit','m/s','dt','1e-4');
+        add_block('simulink/Sinks/Terminator',[m '/T']); add_line(m,'D/1','T/1');
+        set_param(m,'StopTime','1'); set_param(m,'SimulationCommand','update');
+        fprintf('%-14s OK\n', cases{i,1});
+    catch e
+        fprintf('%-14s EȘEC: %s\n', cases{i,1}, e.identifier);
+        c = e; while ~isempty(c.cause), c = c.cause{1}; fprintf('    cauza: %s | %s\n', c.identifier, regexprep(c.message,'\s+',' ')); end
+        for s = e.stack(1:min(end,4))', fprintf('    la %s:%d\n', s.file, s.line); end
+    end
 end
-load_system('fl_lib');
-h = add_block('fl_lib/Mechanical/Mechanical Sensors/Ideal Torque Sensor','s6/T');
-ph = get_param(h,'PortHandles'); c = [ph.LConn ph.RConn];
-fprintf('\nIdeal Torque Sensor: LConn=%d RConn=%d\n', numel(ph.LConn), numel(ph.RConn));
-for j = 1:numel(c), fprintf('  conn %d %s\n', j, get_param(c(j),'ConnectionType')); end
 end
