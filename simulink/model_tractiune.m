@@ -15,7 +15,7 @@ end
 base=fileparts(mfilename('fullpath'));
 switch regim
     case 'tractiune',mdl='cca_tractiune_YM720'; varianta='comutatie'; p.stopSim=p.stopPWM;
-    case 'mediu',mdl='cca_tractiune_YM720_mediu'; varianta='mediu'; p.Ts=p.TsMediu; p.stopSim=p.profil(end,1);
+    case 'mediu',mdl='cca_tractiune_YM720_mediu'; varianta='mediu'; p.Ts=p.TsMediu; p.stopSim=NaN;
     case 'incarcator',mdl='cca_incarcator_P50B'; varianta='comutatie'; p.stopSim=0.12;
     otherwise,error('Regim necunoscut: %s',regim);
 end
@@ -26,8 +26,9 @@ end
 load_system('simulink'); load_system('ee_lib'); load_system('fl_lib'); load_system('nesl_utility');
 new_system(mdl);
 ws=get_param(mdl,'ModelWorkspace'); assignin(ws,'p',p);
+if strcmp(varianta,'mediu'), stop='p.profil(end,1)'; else, stop='p.stopSim'; end   % varianta medie: tot profilul
 set_param(mdl,'SolverType','Fixed-step','Solver','FixedStepDiscrete','FixedStep','p.Ts', ...
-    'StopTime','p.stopSim','ReturnWorkspaceOutputs','on','SaveTime','off','SaveOutput','off');
+    'StopTime',stop,'ReturnWorkspaceOutputs','on','SaveTime','off','SaveOutput','off');
 block(mdl,'Solver','nesl_utility/Solver Configuration','UseLocalSolver','on','LocalSolverSampleTime','p.Ts');
 block(mdl,'Masa electrica','fl_lib/Electrical/Electrical Elements/Electrical Reference');
 block(mdl,'Baterie P50B','ee_lib/Sources/Battery (Table-Based)', ...
@@ -82,9 +83,19 @@ sample(mdl,'Viteza encoder','Omega/1','p.Ti','0'); sample(mdl,'Pozitie encoder',
 % din dialogul lui se poate alege și un ciclu standard (FTP75, WOT) sau un fișier .mat/.xlsx.
 % Fără Powertrain Blockset, același tabel intră într-un 1-D Lookup Table.
 if license('test','Powertrain_Blockset') && ~isempty(ver('autoblks'))
+    % Drive Cycle Source citește numai din spațiul de lucru de bază și cere date eșantionate uniform:
+    % la fiecare rulare (InitFcn) și la deschidere (PostLoadFcn) modelul reeșantionează p.profil din
+    % Model Workspace la 10 ms în variabila de bază cca_profil_viteza. Editarea lui p.profil ajunge astfel
+    % direct în simulare.
+    publica=['ws_=get_param(bdroot,''ModelWorkspace''); p_=ws_.getVariable(''p''); ' ...
+        't_=(0:0.01:p_.profil(end,1)).''; assignin(''base'',''cca_profil_viteza'',' ...
+        '[t_ interp1(p_.profil(:,1),p_.profil(:,2),t_)]); clear ws_ p_ t_'];
+    set_param(mdl,'InitFcn',publica,'PostLoadFcn',publica);
+    t_=(0:0.01:p.profil(end,1)).'; assignin('base','cca_profil_viteza',[t_ interp1(p.profil(:,1),p.profil(:,2),t_)]);
     load_system('autolibshared');
-    block(mdl,'Profil de viteza','autolibshared/Drive Cycle Source','cycleVar','Workspace variable', ...
-        'wsVar','p.profil','srcUnit','km/h','outUnit','m/s','dt','p.Ti');
+    block(mdl,'Profil de viteza','autolibshared/Drive Cycle Source');
+    set_param([mdl '/Profil de viteza'],'wsVar','cca_profil_viteza','srcUnit','km/h','outUnit','m/s','dt','p.Ti');
+    set_param([mdl '/Profil de viteza'],'cycleVar','Workspace variable');
 else
     block(mdl,'Profil de viteza','simulink/Lookup Tables/1-D Lookup Table', ...
         'BreakpointsForDimension1','p.profil(:,1)','Table','p.profil(:,2)/3.6');
