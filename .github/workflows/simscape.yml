@@ -55,6 +55,17 @@ jobs:
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('ciclu')
+      - name: Commit the measured results to the branch
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f simulink/rezultate/pmsm_ciclu.json simulink/rezultate/pmsm_ciclu.png simulink/rezultate/pmsm_pornire_pwm.png 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -m "Simulation results (MATLAB R2023b) from ${GITHUB_SHA::7}"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: Save measured cycle results
         uses: actions/upload-artifact@v4
         if: always()

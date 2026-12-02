@@ -16,11 +16,16 @@ if nargin<3,return;end
 if ~exist(folder,'dir'),mkdir(folder);end
 file=fopen(fullfile(folder,'pmsm_ciclu.json'),'w'); assert(file>=0);
 cleanup=onCleanup(@()fclose(file)); fprintf(file,'%s\n',jsonencode(r,'PrettyPrint',true));
-f=figure('Visible','off','Color','white','Position',[50 50 990 820]);
-tiledlayout(f,4,1,'TileSpacing','compact');
+f=figure('Visible','off','Color','white','Position',[50 50 990 1020]);
+tiledlayout(f,5,1,'TileSpacing','compact');
 nexttile; plot(t,target,'--',t,speed); ylabel('v [km/h]'); legend('Referință P3','Vehicul'); grid on;
 nexttile; plot(t,vc,t,vb); ylabel('U [V]'); legend('Circuit intermediar','Baterie');grid on;
 nexttile; plot(t,ib/p.Np); ylabel('I celulă [A]'); grid on;
+if any(strcmp(out.who,'T1'))
+    nexttile; plot(out.T_cerut.Time,out.T_cerut.Data,'--',out.T_electric.Time,out.T_electric.Data, ...
+        out.T1.Time,out.T1.Data,out.T_frana.Time,out.T_frana.Data/p.N);
+    ylabel('Cuplu pe motor [N·m]'); legend('cerut','electric limitat','măsurat (față)','frâna mecanică'); grid on;
+end
 nexttile; plot(t,out.iq_ref.Data,'--',t,out.iq1.Data,t,out.id1.Data); ylabel('i_{dq} [A]'); xlabel('t [s]');
 legend('i_q^*','i_q față','i_d față'); grid on;
 exportgraphics(f,fullfile(folder,'pmsm_ciclu.png'),'Resolution',150); close(f);
