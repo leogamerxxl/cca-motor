@@ -85,16 +85,18 @@ sample(mdl,'Viteza encoder','Omega/1','p.Ti','0'); sample(mdl,'Pozitie encoder',
 if license('test','Powertrain_Blockset') && ~isempty(ver('autoblks'))
     % Drive Cycle Source citește numai din spațiul de lucru de bază și cere date eșantionate uniform:
     % la fiecare rulare (InitFcn) și la deschidere (PostLoadFcn) modelul reeșantionează p.profil din
-    % Model Workspace la 10 ms în variabila de bază cca_profil_viteza. Editarea lui p.profil ajunge astfel
+    % Model Workspace la 10 ms (în m/s) în variabila de bază cca_profil_viteza. Editarea lui p.profil ajunge astfel
     % direct în simulare.
     publica=['ws_=get_param(bdroot,''ModelWorkspace''); p_=ws_.getVariable(''p''); ' ...
         't_=(0:0.01:p_.profil(end,1)).''; assignin(''base'',''cca_profil_viteza'',' ...
-        '[t_ interp1(p_.profil(:,1),p_.profil(:,2),t_)]); clear ws_ p_ t_'];
+        '[t_ interp1(p_.profil(:,1),p_.profil(:,2),t_)/3.6]); clear ws_ p_ t_'];
     set_param(mdl,'InitFcn',publica,'PostLoadFcn',publica);
-    t_=(0:0.01:p.profil(end,1)).'; assignin('base','cca_profil_viteza',[t_ interp1(p.profil(:,1),p.profil(:,2),t_)]);
+    t_=(0:0.01:p.profil(end,1)).'; assignin('base','cca_profil_viteza',[t_ interp1(p.profil(:,1),p.profil(:,2),t_)/3.6]);
     load_system('autolibshared');
     block(mdl,'Profil de viteza','autolibshared/Drive Cycle Source');
-    set_param([mdl '/Profil de viteza'],'wsVar','cca_profil_viteza','srcUnit','km/h','outUnit','m/s','dt','p.Ti');
+    % Blocul nu convertește unitățile (verificat pe R2023b): profilul i se dă direct în m/s. Pasul de ieșire se
+    % dă numeric, deoarece masca evaluează parametrii în spațiul de lucru de bază, unde p nu există.
+    set_param([mdl '/Profil de viteza'],'wsVar','cca_profil_viteza','srcUnit','m/s','outUnit','m/s','dt',num2str(p.Ti));
     set_param([mdl '/Profil de viteza'],'cycleVar','Workspace variable');
 else
     block(mdl,'Profil de viteza','simulink/Lookup Tables/1-D Lookup Table', ...
