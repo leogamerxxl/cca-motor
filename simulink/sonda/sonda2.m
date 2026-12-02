@@ -1,26 +1,28 @@
 function sonda2()
-% A patra sondă: cum se deschide ee_lib/Control și ce conține.
-load_system('ee_lib');
-c = 'ee_lib/Control';
-for prm = {'BlockType','LinkStatus','ReferenceBlock','OpenFcn','LoadFcn','MaskType','Mask'}
-    try, v = get_param(c,prm{1}); if ~ischar(v), v = mat2str(v); end; fprintf('%s = %s\n', prm{1}, v); catch e, fprintf('%s: %s\n', prm{1}, e.message); end
-end
-ch = find_system(c,'LookUnderMasks','all','FollowLinks','on','SearchDepth',2,'Type','Block');
-fprintf('copii (%d):\n', numel(ch)); fprintf('  %s\n', regexprep(ch{:},'\s+',' '));
-% Încercare: bibliotecile încărcate după deschiderea ee_lib/Control
-before = find_system('SearchDepth',0,'Type','block_diagram');
-try, open_system(c); catch e, fprintf('open_system: %s\n', e.message); end
-after = find_system('SearchDepth',0,'Type','block_diagram');
-fprintf('biblioteci noi: %s\n', strjoin(setdiff(after,before),', '));
-libs = setdiff(after,before);
-for k = 1:numel(libs)
-    b = find_system(libs{k},'LookUnderMasks','on','FollowLinks','on','Type','Block');
-    b = regexprep(b,'\s+',' '); b = b(cellfun(@(x) numel(strfind(x,'/'))<=2, b));
-    fprintf('\n%s (%d):\n', libs{k}, numel(b)); fprintf('  %s\n', b{:});
-end
-% Căutare după nume în fișierele bibliotecilor de pe calea MATLAB
-w = which('-all','ee_lib'); fprintf('\nee_lib: %s\n', strjoin(w,' ; '));
-for nm = {'eeControlLib','ee_control_lib','eelib_control','ee_lib_control','pe_lib'}
-    fprintf('%s -> %s\n', nm{1}, which(nm{1}));
+% A cincea sondă: blocurile de comandă din ee_sl_lib (deschisă de ee_lib/Control).
+load_system('ee_sl_lib');
+b = find_system('ee_sl_lib','LookUnderMasks','on','FollowLinks','on','Type','Block');
+lst = regexprep(b,'\s+',' ');
+keep = lst(cellfun(@(x) numel(strfind(x,'/'))<=2, lst)); fprintf('ee_sl_lib: %d blocuri\n', numel(keep)); fprintf('  %s\n', keep{:});
+new_system('s3');
+pat = '(?i)/(Park Transform|Inverse Park Transform|PWM Generator \(Three-phase, Two-level\)|PWM Generator|Discrete PI Controller.*|DQ Limiter|DQ Voltage Limiter)$';
+for i = 1:numel(b)
+    if isempty(regexp(lst{i}, pat, 'once')) || numel(strfind(lst{i},'/'))>2, continue; end
+    fprintf('\n### %s\n', lst{i});
+    try
+        h = add_block(b{i}, sprintf('s3/x%d',i));
+        dp = get_param(h,'DialogParameters'); f = fieldnames(dp);
+        for j = 1:numel(f)
+            v = get_param(h,f{j}); if ~ischar(v), v='<nc>'; end
+            o = ''; if isfield(dp.(f{j}),'Enum') && ~isempty(dp.(f{j}).Enum), o = [' {' strjoin(regexprep(dp.(f{j}).Enum,'\s+',' '),' | ') '}']; end
+            fprintf('  %-28s = %s%s\n', f{j}, regexprep(v,'\s+',' '), o);
+        end
+        ph = get_param(h,'PortHandles'); fprintf('  porturi in=%d out=%d LConn=%d RConn=%d\n', numel(ph.Inport), numel(ph.Outport), numel(ph.LConn), numel(ph.RConn));
+        ip = find_system(b{i},'LookUnderMasks','all','FollowLinks','on','SearchDepth',1,'BlockType','Inport');
+        op = find_system(b{i},'LookUnderMasks','all','FollowLinks','on','SearchDepth',1,'BlockType','Outport');
+        if ~isempty(ip), fprintf('  intrari: %s\n', strjoin(regexprep(get_param(ip,'Name'),'\s+',' '),' | ')); end
+        if ~isempty(op), fprintf('  iesiri: %s\n', strjoin(regexprep(get_param(op,'Name'),'\s+',' '),' | ')); end
+        try, fprintf('  descriere: %s\n', regexprep(get_param(h,'MaskDescription'),'\s+',' ')); catch, end
+    catch e, fprintf('  eroare: %s\n', e.message); end
 end
 end
