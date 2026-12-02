@@ -48,6 +48,21 @@ switch kind
           'g = reshape([hi.*12, (1-hi).*12].'',6,1);'
           'end'});
         outputs({'Porti','Id_A','Iq_A'},{'PWM trifazat/1','Park/1','Park/2'});
+    case 'incarcator'
+        inputs({'Ubat','Ibat','Ceas'});
+        constant('Tensiune CV','p.chargeCV'); sumerr('Eroare U','Tensiune CV','Ubat');
+        pi_block('PI tensiune','Eroare U','0.5/p.Rpack','20/p.Rpack','0','p.chargeCC','p.Tdc');
+        sumerr('Eroare I','PI tensiune','Ibat');
+        pi_block('PI curent','Eroare I','p.chargeL*2*pi*700','p.chargeL*(2*pi*700)^2/10', ...
+            '-p.chargeBus/2','p.chargeBus/2','p.Tdc');
+        chart('PWM si oprire',{'PI curent','Ubat','Ibat','Ceas'},'[p.chargeBus p.chargeFreq p.chargeCV p.chargeCut]',{
+          'function [g,done] = buck(u,v,i,t,k)'
+          'persistent stop; if isempty(stop), stop=false; end'
+          'if t>0.05 && v>=k(3)-0.25 && i<=k(4), stop=true; end'
+          'd = max(0,min(1,(v+u)/k(1)));'
+          'g = 12*double(~stop && d>1-abs(2*mod(t*k(2),1)-1)); done=double(stop);'
+          'end'});
+        outputs({'Poarta','Iref','Final'},{'PWM si oprire/1','PI tensiune/1','PWM si oprire/2'});
     case 'dcdc'
         inputs({'Udc','Ubat','I_L','Ceas'});
         constant('U ref','p.bus'); sumerr('Eroare U','U ref','Udc');

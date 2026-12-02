@@ -1,8 +1,17 @@
-function [mdl,p] = model_tractiune(p)
+function [mdl,p] = model_tractiune(p,regim)
 % Construiește și deschide ansamblul nativ Simscape Electrical R2023b.
 % „p” se salvează în Model Workspace; fișierul SLX rezultat este autonom.
-if nargin==0, p=parametri_tractiune(); end
-base=fileparts(mfilename('fullpath')); mdl='cca_tractiune_YM720';
+if nargin<2,regim='tractiune';end
+if nargin<1 || isempty(p)
+    p=parametri_tractiune();
+    if strcmp(regim,'incarcator'),p.soc0=p.chargeSOC;end
+end
+base=fileparts(mfilename('fullpath'));
+switch regim
+    case 'tractiune',mdl='cca_tractiune_YM720';
+    case 'incarcator',mdl='cca_incarcator_P50B';
+    otherwise,error('Regim necunoscut: %s',regim);
+end
 if bdIsLoaded(mdl)
     assert(strcmp(get_param(mdl,'Dirty'),'off'),'Salvați mai întâi modificările deschise în %s.',mdl);
     close_system(mdl,0);
@@ -19,6 +28,11 @@ block(mdl,'Baterie P50B','ee_lib/Sources/Battery (Table-Based)', ...
     'SOC_port','simscape.enum.tablebattery.enable.yes','SOC_vec','p.soc','V0_vec','p.ocv', ...
     'R0_vec','p.Rpack*ones(size(p.soc))','AH','p.Ah','stateOfCharge','p.soc0', ...
     'stateOfCharge_priority','High','stateOfCharge_specify','on');
+if strcmp(regim,'incarcator')
+    incarcator(mdl);
+    finalizare(mdl,base);
+    return
+end
 block(mdl,'Condensator DC','fl_lib/Electrical/Electrical Elements/Capacitor', ...
     'c','p.Cdc','vc','p.bus','vc_priority','High','vc_specify','on');
 sens='fl_lib/Electrical/Electrical Sensors/';
@@ -37,7 +51,7 @@ wire(mdl,'Udc control/1','Reglare DC-DC/1'); wire(mdl,'Ubat control/1','Reglare 
 block(mdl,'Curenti bobine','simulink/Signal Routing/Mux','Inputs',num2str(p.nleg));
 for k=1:p.nleg
     n=sprintf('Faza DC %d',k); faza_dc(mdl,n);
-    net(mdl,bat,[n '/left1']); net(mdl,bus,[n '/right1']); net(mdl,gnd,[n '/right2']);
+    net(mdl,bat,[n '/left1']); net(mdl,bus,[n '/left2']); net(mdl,gnd,[n '/left3']);
     wire(mdl,sprintf('Reglare DC-DC/%d',k),[n '/1']);
     wire(mdl,[n '/1'],sprintf('Curenti bobine/%d',k));
 end
@@ -65,7 +79,7 @@ axle={'Fata','Spate stanga','Spate dreapta'}; assert(numel(axle)==p.N);
 for k=1:p.N
     n=axle{k}; unitate(mdl,n);
     net(mdl,bus,[n '/left1']); net(mdl,gnd,[n '/left2']);
-    net(mdl,shaft,[n '/right1']); net(mdl,frame,[n '/right2']);
+    net(mdl,shaft,[n '/left3']); net(mdl,frame,[n '/left4']);
     src={'Reglare viteza si franare/1','Pozitie encoder/1','Viteza encoder/1','Udc control/1','Ceas PWM/1'};
     for j=1:numel(src), wire(mdl,src{j},sprintf('%s/%d',n,j)); end
     logsignal(mdl,[n '/1'],sprintf('iabc%d',k));
@@ -78,15 +92,46 @@ block(mdl,'Osciloscop tractiune','simulink/Sinks/Scope','NumInputPorts','4');
 for j=1:4
     src={'Omega/1','Udc/1','Ibat/1','Fata/1'}; wire(mdl,src{j},sprintf('Osciloscop tractiune/%d',j));
 end
+finalizare(mdl,base);
+end
+
+function finalizare(mdl,base)
 Simulink.BlockDiagram.arrangeSystem(mdl);
 set_param(mdl,'SimulationCommand','update');
 file=fullfile(base,'modele',[mdl '.slx']); save_system(mdl,file);
 if usejava('desktop'), open_system(mdl); end
 end
 
+function incarcator(mdl)
+% Etajul DC al încărcătorului: magistrala PFC pre-reglată, buck cu diodă, baterie reală în timp fizic.
+set_param(mdl,'StopTime','0.12');
+block(mdl,'Iesire PFC','fl_lib/Electrical/Electrical Sources/DC Voltage Source','v0','p.chargeBus');
+block(mdl,'Comutator','ee_lib/Semiconductors & Converters/Ideal Semiconductor Switch','Ron','p.Ron');
+block(mdl,'Dioda de nul','fl_lib/Electrical/Electrical Elements/Diode','Vf','0.8','Ron','p.Ron');
+block(mdl,'Bobina','fl_lib/Electrical/Electrical Elements/Inductor','l','p.chargeL','r','1e-3');
+block(mdl,'Senzor I','fl_lib/Electrical/Electrical Sensors/Current Sensor');
+block(mdl,'Senzor U','fl_lib/Electrical/Electrical Sensors/Voltage Sensor');
+net(mdl,'Masa electrica/e1','Solver/phys1','Iesire PFC/e2','Dioda de nul/e1','Baterie P50B/e2','Senzor U/e2');
+net(mdl,'Iesire PFC/e1','Comutator/e1'); net(mdl,'Comutator/e2','Dioda de nul/e2','Bobina/e1');
+net(mdl,'Bobina/e2','Senzor I/e1'); net(mdl,'Senzor I/e2','Baterie P50B/e1','Senzor U/e1');
+psout(mdl,'SOC','Baterie P50B/y1','1'); psout(mdl,'Curent','Senzor I/y1','A'); psout(mdl,'Tensiune','Senzor U/y1','V');
+block(mdl,'Timp','simulink/Sources/Digital Clock','SampleTime','p.Ts');
+% Medierea pe o perioadă PWM evită declanșarea pragului de tăiere pe ondulația bobinei.
+block(mdl,'Media I','simulink/Discrete/Discrete Filter', ...
+    'Numerator','ones(1,round(1/(p.chargeFreq*p.Ts)))/round(1/(p.chargeFreq*p.Ts))','Denominator','1','SampleTime','p.Ts');
+wire(mdl,'Curent/1','Media I/1');
+sample(mdl,'I citit','Media I/1','p.Tdc','0');
+sample(mdl,'U citita','Tensiune/1','p.Tdc','interp1(p.soc,p.ocv,p.soc0)');
+comanda_tractiune(mdl,'incarcator','CC-CV',[240 50 390 160]);
+wire(mdl,'U citita/1','CC-CV/1'); wire(mdl,'I citit/1','CC-CV/2'); wire(mdl,'Timp/1','CC-CV/3');
+psin(mdl,'Poarta','CC-CV/1','Comutator/u1','1');
+logsignal(mdl,'Curent/1','ichg'); logsignal(mdl,'Tensiune/1','uchg'); logsignal(mdl,'SOC/1','soc');
+logsignal(mdl,'CC-CV/2','icc_ref'); logsignal(mdl,'CC-CV/3','terminat');
+end
+
 function faza_dc(parent,n)
 sys=[parent '/' n]; add_block('built-in/Subsystem',sys);
-physical(sys,'Baterie','Left',1); physical(sys,'Bus','Right',1); physical(sys,'Minus','Right',2);
+physical(sys,'Baterie','Left',1); physical(sys,'Bus','Left',2); physical(sys,'Minus','Left',3);
 io(sys,'G',1,'Inport'); io(sys,'I_L',1,'Outport');
 block(sys,'Bobina','fl_lib/Electrical/Electrical Elements/Inductor','l','p.Ldc','r','1e-3');
 block(sys,'Senzor','fl_lib/Electrical/Electrical Sensors/Current Sensor');
@@ -99,7 +144,7 @@ end
 function unitate(parent,n)
 sys=[parent '/' n]; add_block('built-in/Subsystem',sys);
 physical(sys,'Plus','Left',1); physical(sys,'Minus','Left',2);
-physical(sys,'Rotor','Right',1); physical(sys,'Carcasa','Right',2);
+physical(sys,'Rotor','Left',3); physical(sys,'Carcasa','Left',4);
 ins={'Iq_ref','Theta','Omega','Udc','Ceas'}; outs={'Iabc','Id','Iq'};
 for k=1:numel(ins),io(sys,ins{k},k,'Inport');end
 for k=1:numel(outs),io(sys,outs{k},k,'Outport');end
@@ -138,7 +183,7 @@ end
 end
 
 function physical(sys,n,side,num)
-block(sys,n,'nesl_utility/Connection Port','Side',side,'Port',num2str(num));
+block(sys,n,'built-in/PMIOPort'); set_param([sys '/' n],'Side',side,'Port',num2str(num));
 end
 function io(sys,n,num,kind)
 block(sys,n,['built-in/' kind],'Port',num2str(num));
