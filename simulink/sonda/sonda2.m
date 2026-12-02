@@ -1,37 +1,31 @@
 function sonda2()
-% Sonda 7: ce acceptă masca Drive Cycle Source pentru „Workspace variable”.
-load_system('autolibshared');
-lib = 'autolibshared/Drive Cycle Source';
-mi = get_param(lib,'MaskInitialization'); fprintf('--- MaskInitialization (%d caractere)\n%s\n---\n', numel(mi), mi);
-try, cb = get_param(lib,'MaskCallbacks'); fprintf('callbacks: %s\n', strjoin(cb(~cellfun(@isempty,cb)),' || ')); catch, end
-% funcțiile apelate din mască (dacă sunt fișiere .m lizibile)
-toks = unique(regexp(mi,'(autoblks\w*|\w*[Dd]rive[Cc]ycle\w*)\s*\(','tokens'));
-for k = 1:numel(toks)
-    f = which(toks{k}{1}); fprintf('\nfuncție %s -> %s\n', toks{k}{1}, f);
-    if endsWith(f,'.m'), t = fileread(f); fprintf('%s\n', t(1:min(end,6000))); end
-end
+% Sonda 8: Drive Cycle Source — ordinea parametrilor, spațiul de lucru și formatul datelor.
+load_system('autolibshared'); lib = 'autolibshared/Drive Cycle Source';
+w = which('autosharedicon'); fprintf('autosharedicon: %s\n', w);
 prof = [0 0; 1.8 50; 3.8 50; 5.6 0; 6.6 0];
-cases = {
- 'p.profil km/h', 'p.profil', 'km/h', struct('profil',prof);
- 'p.profil m/s',  'p.profil', 'm/s',  struct('profil',[prof(:,1) prof(:,2)/3.6]);
- 'profil km/h',   'profil',   'km/h', prof;
- 'ts km/h',       'profilTs', 'km/h', timeseries(prof(:,2),prof(:,1));
-};
-for i = 1:size(cases,1)
-    m = sprintf('dc%d',i); new_system(m); ws = get_param(m,'ModelWorkspace');
-    switch cases{i,2}
-        case 'p.profil', assignin(ws,'p',cases{i,4});
-        otherwise, assignin(ws,cases{i,2},cases{i,4});
-    end
-    try
-        add_block(lib,[m '/D'],'cycleVar','Workspace variable','wsVar',cases{i,2},'srcUnit',cases{i,3},'outUnit','m/s','dt','1e-4');
-        add_block('simulink/Sinks/Terminator',[m '/T']); add_line(m,'D/1','T/1');
-        set_param(m,'StopTime','1'); set_param(m,'SimulationCommand','update');
-        fprintf('%-14s OK\n', cases{i,1});
-    catch e
-        fprintf('%-14s EȘEC: %s\n', cases{i,1}, e.identifier);
-        c = e; while ~isempty(c.cause), c = c.cause{1}; fprintf('    cauza: %s | %s\n', c.identifier, regexprep(c.message,'\s+',' ')); end
-        for s = e.stack(1:min(end,4))', fprintf('    la %s:%d\n', s.file, s.line); end
+fmts = {'ts', timeseries(prof(:,2),prof(:,1)); 'arr', prof; 'st', struct('time',prof(:,1),'signals',struct('values',prof(:,2)))};
+k = 0;
+for where = {'model','base'}
+    for f = 1:size(fmts,1)
+        for expr = {'var','p.var'}
+            k = k + 1; m = sprintf('dc%d',k); new_system(m);
+            val = fmts{f,2}; if strcmp(expr{1},'p.var'), val = struct('var',val); nm = 'p'; ex = 'p.var'; else, nm = 'var'; ex = 'var'; end
+            if strcmp(where{1},'model'), assignin(get_param(m,'ModelWorkspace'),nm,val); else, assignin('base',nm,val); end
+            try
+                add_block(lib,[m '/D']);
+                set_param([m '/D'],'wsVar',ex,'srcUnit','km/h','outUnit','m/s','dt','1e-4');
+                set_param([m '/D'],'cycleVar','Workspace variable');
+                add_block('simulink/Sinks/To Workspace',[m '/T'],'VariableName','v','SaveFormat','Array');
+                add_line(m,'D/1','T/1'); set_param(m,'StopTime','4','Solver','FixedStepDiscrete','FixedStep','1e-4');
+                o = sim(m,'ReturnWorkspaceOutputs','on'); v = o.get('v');
+                fprintf('%-5s %-4s %-6s OK  v(2 s) = %.3f m/s (aștept %.3f)\n', where{1}, fmts{f,1}, ex, v(round(2/1e-4)+1), 50/3.6);
+            catch e
+                c = e; while ~isempty(c.cause), c = c.cause{1}; end
+                fprintf('%-5s %-4s %-6s EȘEC %s | %s\n', where{1}, fmts{f,1}, ex, c.identifier, regexprep(c.message,'\s+',' '));
+            end
+            if strcmp(where{1},'base'), evalin('base',['clear ' nm]); end
+            close_system(m,0);
+        end
     end
 end
 end
