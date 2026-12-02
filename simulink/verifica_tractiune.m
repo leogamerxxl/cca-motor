@@ -42,7 +42,7 @@ end
 
 function test_vehicul
 [mdl,p]=redeschide('cca_tractiune_YM720');
-out=sim(mdl);
+out=sim(mdl,'SimulationMode','accelerator');
 r=raport_tractiune(out,p,fullfile(fileparts(mfilename('fullpath')),'rezultate'));
 assert(r.vmax_kmh>47 && r.vmax_kmh<53 && abs(r.vfinal_kmh)<1,'Urmărire viteză P3.');
 assert(r.Udc_range_V(1)>0.88*p.bus && r.Udc_range_V(2)<1.12*p.bus,'Tensiune DC.');
