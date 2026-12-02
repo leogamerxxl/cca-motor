@@ -1,5 +1,11 @@
 function [mdl,p] = model_tractiune(p,regim)
 % Construiește și deschide ansamblul nativ Simscape Electrical R2023b.
+%   model_tractiune            -> 'tractiune': comutație reală (Converter (Three-Phase), PWM la 10/20 kHz,
+%                                 pas 1 µs); fereastră scurtă de pornire în care se văd PWM-ul și curenții de fază
+%   model_tractiune([],'mediu')-> aceeași schemă și aceeași comandă, cu convertoarele native cu valori medii
+%                                 (Average-Value Voltage Source Converter / Average-Value DC-DC Converter),
+%                                 pas 10 µs: ciclul P3 complet în câteva minute
+%   model_tractiune([],'incarcator') -> încărcătorul CC-CV
 % „p” se salvează în Model Workspace; fișierul SLX rezultat este autonom.
 if nargin<2,regim='tractiune';end
 if nargin<1 || isempty(p)
@@ -8,8 +14,9 @@ if nargin<1 || isempty(p)
 end
 base=fileparts(mfilename('fullpath'));
 switch regim
-    case 'tractiune',mdl='cca_tractiune_YM720';
-    case 'incarcator',mdl='cca_incarcator_P50B';
+    case 'tractiune',mdl='cca_tractiune_YM720'; varianta='comutatie'; p.stopSim=p.stopPWM;
+    case 'mediu',mdl='cca_tractiune_YM720_mediu'; varianta='mediu'; p.Ts=p.TsMediu; p.stopSim=p.stop;
+    case 'incarcator',mdl='cca_incarcator_P50B'; varianta='comutatie'; p.stopSim=0.12;
     otherwise,error('Regim necunoscut: %s',regim);
 end
 if bdIsLoaded(mdl)
@@ -20,7 +27,7 @@ load_system('simulink'); load_system('ee_lib'); load_system('fl_lib'); load_syst
 new_system(mdl);
 ws=get_param(mdl,'ModelWorkspace'); assignin(ws,'p',p);
 set_param(mdl,'SolverType','Fixed-step','Solver','FixedStepDiscrete','FixedStep','p.Ts', ...
-    'StopTime','p.stop','ReturnWorkspaceOutputs','on','SaveTime','off','SaveOutput','off');
+    'StopTime','p.stopSim','ReturnWorkspaceOutputs','on','SaveTime','off','SaveOutput','off');
 block(mdl,'Solver','nesl_utility/Solver Configuration','UseLocalSolver','on','LocalSolverSampleTime','p.Ts');
 block(mdl,'Masa electrica','fl_lib/Electrical/Electrical Elements/Electrical Reference');
 block(mdl,'Baterie P50B','ee_lib/Sources/Battery (Table-Based)', ...
@@ -45,14 +52,19 @@ net(mdl,bus,'Masura Udc/e1');
 psout(mdl,'SOC','Baterie P50B/y1','1'); psout(mdl,'Ibat','Masura Ibat/y1','A');
 psout(mdl,'Ubat','Masura Ubat/y1','V'); psout(mdl,'Udc','Masura Udc/y1','V');
 block(mdl,'Ceas PWM','simulink/Sources/Digital Clock','SampleTime','p.Ts');
-comanda_tractiune(mdl,'dcdc','Reglare DC-DC',[240 50 390 160]);
+comanda_tractiune(mdl,'dcdc','Reglare DC-DC',[240 50 390 160],varianta);
 sample(mdl,'Udc control','Udc/1','p.Tdc','p.bus'); sample(mdl,'Ubat control','Ubat/1','p.Tdc','p.Unom');
 wire(mdl,'Udc control/1','Reglare DC-DC/1'); wire(mdl,'Ubat control/1','Reglare DC-DC/2');
 block(mdl,'Curenti bobine','simulink/Signal Routing/Mux','Inputs',num2str(p.nleg));
+if strcmp(varianta,'mediu')
+    block(mdl,'Factori de umplere','simulink/Signal Routing/Demux','Outputs',num2str(p.nleg));
+    wire(mdl,'Reglare DC-DC/1','Factori de umplere/1');
+end
 for k=1:p.nleg
-    n=sprintf('Faza DC %d',k); faza_dc(mdl,n);
+    n=sprintf('Faza DC %d',k); faza_dc(mdl,n,varianta);
     net(mdl,bat,[n '/left1']); net(mdl,bus,[n '/left2']); net(mdl,gnd,[n '/left3']);
-    wire(mdl,sprintf('Reglare DC-DC/%d',k),[n '/1']);
+    if strcmp(varianta,'mediu'), wire(mdl,sprintf('Factori de umplere/%d',k),[n '/1']);
+    else, wire(mdl,sprintf('Reglare DC-DC/%d',k),[n '/1']); end
     wire(mdl,[n '/1'],sprintf('Curenti bobine/%d',k));
 end
 sample(mdl,'I faze control','Curenti bobine/1','p.Tdc','0');
@@ -77,7 +89,7 @@ sample(mdl,'SOC control','SOC/1','p.Ti','p.soc0'); wire(mdl,'SOC control/1','Reg
 psin(mdl,'Comanda sarcina','Reglare viteza si franare/2','Cuplu rezistent/u1','N*m');
 axle={'Fata','Spate stanga','Spate dreapta'}; assert(numel(axle)==p.N);
 for k=1:p.N
-    n=axle{k}; unitate(mdl,n);
+    n=axle{k}; unitate(mdl,n,varianta);
     net(mdl,bus,[n '/left1']); net(mdl,gnd,[n '/left2']);
     net(mdl,shaft,[n '/left3']); net(mdl,frame,[n '/left4']);
     src={'Reglare viteza si franare/1','Pozitie encoder/1','Viteza encoder/1','Udc control/1','Ceas PWM/1'};
@@ -132,19 +144,32 @@ logsignal(mdl,'Curent/1','ichg'); logsignal(mdl,'Tensiune/1','uchg'); logsignal(
 logsignal(mdl,'CC-CV/2','icc_ref'); logsignal(mdl,'CC-CV/3','terminat');
 end
 
-function faza_dc(parent,n)
+function faza_dc(parent,n,varianta)
+% O fază a DC-DC-ului bidirecțional: bobina + o semipunte. Varianta 'mediu' înlocuiește semipuntea cu
+% blocul nativ Average-Value DC-DC Converter (coborâtor văzut dinspre magistrală: U_ieșire = D_sus·Udc),
+% comandat cu același factor de umplere; rezistența R_on păstrează pierderile de conducție.
 sys=[parent '/' n]; add_block('built-in/Subsystem',sys);
 physical(sys,'Baterie','Left',1); physical(sys,'Bus','Left',2); physical(sys,'Minus','Left',3);
 io(sys,'G',1,'Inport'); io(sys,'I_L',1,'Outport');
 block(sys,'Bobina','fl_lib/Electrical/Electrical Elements/Inductor','l','p.Ldc','r','1e-3');
 block(sys,'Senzor','fl_lib/Electrical/Electrical Sensors/Current Sensor');
 net(sys,'Baterie/phys1','Senzor/e1'); net(sys,'Senzor/e2','Bobina/e1');
-semipunte(sys,'SiC','Bus/phys1','Bobina/e2','Minus/phys1','G/1');
+if strcmp(varianta,'mediu')
+    block(sys,'Semipunte medie','ee_lib/Semiconductors & Converters/Converters/Average-Value DC-DC Converter', ...
+        'converter_type','ee.enum.converters.dcdctype.buck');
+    block(sys,'R conductie','fl_lib/Electrical/Electrical Elements/Resistor','R','p.Ron');
+    net(sys,'Bus/phys1','Semipunte medie/e1'); net(sys,'Minus/phys1','Semipunte medie/e2','Semipunte medie/e4');
+    net(sys,'Semipunte medie/e3','R conductie/e1'); net(sys,'R conductie/e2','Bobina/e2');
+    psin(sys,'Factor de umplere','G/1','Semipunte medie/u1','1');
+else
+    semipunte(sys,'SiC','Bus/phys1','Bobina/e2','Minus/phys1','G/1');
+end
 psout(sys,'Curent','Senzor/y1','A'); wire(sys,'Curent/1','I_L/1');
 Simulink.BlockDiagram.arrangeSystem(sys);
 end
 
-function unitate(parent,n)
+function unitate(parent,n,varianta)
+% Un motor: invertor nativ trifazat + senzor de curent trifazat + PMSM + comanda vectorială.
 sys=[parent '/' n]; add_block('built-in/Subsystem',sys);
 physical(sys,'Plus','Left',1); physical(sys,'Minus','Left',2);
 physical(sys,'Rotor','Left',3); physical(sys,'Carcasa','Left',4);
@@ -155,19 +180,31 @@ block(sys,'YM720','ee_lib/Electromechanical/Permanent Magnet/PMSM', ...
     'zero_sequence','ee.enum.park.zerosequence.exclude','nPolePairs','p.pp','Rs','p.Rs',...
     'Ld','p.Ld','Lq','p.Lq','pm_flux_linkage','p.psi','J','p.Jrot');
 net(sys,'YM720/m1','Rotor/phys1'); net(sys,'YM720/m2','Carcasa/phys1');
-block(sys,'Faze abc','ee_lib/Connectors & References/Phase Splitter');
 block(sys,'Senzor abc','ee_lib/Sensors & Transducers/Current Sensor (Three-Phase)');
-net(sys,'Faze abc/abc1','Senzor abc/abc1'); net(sys,'Senzor abc/abc2','YM720/abc1');
+net(sys,'Senzor abc/abc2','YM720/abc1');
 psout(sys,'Curenti','Senzor abc/y1','A'); wire(sys,'Curenti/1','Iabc/1');
 sample(sys,'Esantionare abc','Curenti/1','p.Ti','0');
-comanda_tractiune(sys,'foc','Comanda vectoriala',[80 50 230 180]);
+comanda_tractiune(sys,'foc','Comanda vectoriala',[80 50 230 180],varianta);
 src={'Esantionare abc','Theta','Omega','Iq_ref','Udc','Ceas'};
 for k=1:numel(src),wire(sys,[src{k} '/1'],sprintf('Comanda vectoriala/%d',k));end
 wire(sys,'Comanda vectoriala/2','Id/1'); wire(sys,'Comanda vectoriala/3','Iq/1');
-block(sys,'Comenzi brate','simulink/Signal Routing/Demux','Outputs','[2 2 2]');
-wire(sys,'Comanda vectoriala/1','Comenzi brate/1');
-for k=1:3
-    semipunte(sys,['Brat ' char(64+k)],'Plus/phys1',sprintf('Faze abc/e%d',k),'Minus/phys1',sprintf('Comenzi brate/%d',k));
+conv='ee_lib/Semiconductors & Converters/Converters/';
+if strcmp(varianta,'mediu')
+    % Tensiunea de fază medie = m · Udc/2, cu m = indicele de modulație din comanda vectorială.
+    block(sys,'Invertor mediu',[conv 'Average-Value Voltage Source Converter (Three-Phase)']);
+    psin(sys,'Modulatie','Comanda vectoriala/1','Invertor mediu/u1','1');
+    net(sys,'Invertor mediu/abc1','Senzor abc/abc1');
+    net(sys,'Plus/phys1','Invertor mediu/e1'); net(sys,'Minus/phys1','Invertor mediu/e2');
+else
+    % Punte trifazată cu 6 comutatoare SiC (R_on); porțile [a+ a- b+ b- c+ c-] vin prin multiplexorul nativ.
+    block(sys,'Invertor trifazat',[conv 'Converter (Three-Phase)'],'Ron','p.Ron','Vth','0.5');
+    block(sys,'Multiplexor porti',[conv 'Six-Pulse Gate Multiplexer']);
+    block(sys,'Porti separate','simulink/Signal Routing/Demux','Outputs','6');
+    wire(sys,'Comanda vectoriala/1','Porti separate/1');
+    for k=1:6, psin(sys,sprintf('Poarta %d',k),sprintf('Porti separate/%d',k),sprintf('Multiplexor porti/u%d',k),'1'); end
+    net(sys,'Multiplexor porti/g1','Invertor trifazat/g1');
+    net(sys,'Invertor trifazat/abc1','Senzor abc/abc1');
+    net(sys,'Plus/phys1','Invertor trifazat/e1'); net(sys,'Minus/phys1','Invertor trifazat/e2');
 end
 Simulink.BlockDiagram.arrangeSystem(sys);
 end
@@ -239,7 +276,7 @@ switch key{1}
     case 'phys' % port unic, inclusiv conectorii de subsistem
     otherwise
         suffix=struct('m','mechanical.rotational.rotational','e','electrical.electrical',...
-            'abc','electrical.three_phase','u','domain.input','y','domain.output');
+            'abc','electrical.three_phase','g','electrical.twelve_phase','u','domain.input','y','domain.output');
         keep=arrayfun(@(x) endsWith(get_param(x,'ConnectionType'),suffix.(key{1})),h);
         h=h(keep);
 end

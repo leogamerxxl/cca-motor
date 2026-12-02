@@ -30,12 +30,29 @@ p.Tregen = min(p.Tdrive,P.T.T_rec_max);
 p.Pdrive = min(P.T.P_lim_motor,s.mot.P_max_kW*1000);
 p.w50 = s.R3.V1*p.gear/p.r; p.ramp = s.R3.t1;
 p.hold = 2; p.stop = 2*p.ramp + p.hold + s.ip.simulare.C_t_oprire;
-% Ipoteze de identificat la banc; curenții dq sunt valori de vârf pe fază.
-% Rs preluat ca ordin de mărime din ipotezele proiectului pentru Y750R.
-% p, Ld=Lq și fluxul sunt ipoteze YM720; nu se importă Ra, La sau k ale MCC.
-p.pp = 10; p.Rs = 0.025; p.Ld = 65e-6; p.Lq = 65e-6; p.psi = 0.070;
+% Parametrii electrici ai PMSM (curenții dq sunt valori de vârf pe fază).
+% YASA nu publică pp, Ld, Lq și fluxul pentru YM720: acestea sunt ipoteze, verificate mai jos față de
+% catalog (cuplul maxim la viteza de colț și n_max trebuie realizabile cu Udc = 800 V și curentul maxim).
+p.pp = 10; p.Ld = 65e-6; p.Lq = 65e-6; p.psi = 0.070;
 p.Kt = 1.5*p.pp*p.psi;
+% Rs din datele etapei 3: la punctul nominal (M_n, P_n) pierderile totale sunt P_n(1/eta_n - 1), din care
+% cota_Cu în înfășurări = 1,5 Rs i_q,n^2  =>  Rs = cota_Cu * P_n (1/eta_n - 1) / (1,5 (M_n/Kt)^2).
+iq_n = s.mot.M_n_Nm/p.Kt;
+p.Rs = s.ip.cota_Cu*s.mot.P_n_kW*1e3*(1/s.ip.eta_n-1)/(1.5*iq_n^2);
+% Verificări față de catalog: tensiunea de fază maximă (vârf) în zona liniară cu injecție min-max este Udc/sqrt(3).
+Vmax = p.bus/sqrt(3); Imax = s.mot.M_max_Nm/p.Kt;
+w_colt = s.mot.P_max_kW*1e3/s.mot.M_max_Nm;               % viteza de colț [rad/s] = P_max / M_max
+we = p.pp*w_colt;
+v_colt = hypot(p.Rs*Imax - we*p.Lq*Imax, we*p.psi);       % i_d = 0, i_q = I_max
+w_max = s.mot.n_max_rpm*pi/30; we_max = p.pp*w_max;
+psi_min = p.psi - p.Ld*Imax;                              % slăbire de câmp maximă (i_d = -I_max)
+p.verificare = struct('Imax_A',Imax,'w_colt_rad_s',w_colt,'U_colt_V',v_colt,'Umax_faza_V',Vmax, ...
+    'n_max_atins_rpm',30/pi*Vmax/(p.pp*max(psi_min,eps)),'Rs_Ohm',p.Rs);
+assert(v_colt <= Vmax, 'PMSM: cuplul maxim nu este realizabil la viteza de colț (%.0f V > %.0f V).', v_colt, Vmax);
+assert(we_max*max(psi_min,0) <= Vmax, 'PMSM: n_max nu este atins nici cu slăbire de câmp maximă.');
 p.Ts = 1e-6; p.Ti = 1/p.finv; p.Tdc = 1/p.fdc;
+p.TsMediu = 1e-5;   % pasul variantei cu valori medii (fără comutație): de 10 ori mai mic decât perioada PWM
+p.stopPWM = 0.1;    % fereastra simulată de varianta cu comutație (pornirea, cu PWM și curenții de fază)
 p.wi = 2*pi*500; p.wdc = 2*pi*1000; p.wbus = 2*pi*50;
 p.ww = s.ip.simulare.C_wn_viteza;
 assert(all(diff(p.soc)>0) && all(diff(p.ocv)>0) && p.nleg==4);

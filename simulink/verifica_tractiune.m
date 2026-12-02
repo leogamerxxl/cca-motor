@@ -3,10 +3,11 @@ function verifica_tractiune(etapa)
 if nargin==0,etapa='toate';end
 switch etapa
     case 'toate'
-        verifica_tractiune('construire'); verifica_tractiune('incarcator'); verifica_tractiune('ciclu');
+        verifica_tractiune('construire'); verifica_tractiune('incarcator');
+        verifica_tractiune('pornire'); verifica_tractiune('ciclu');
     case 'construire'
         failures={};
-        for r={'incarcator','tractiune'}
+        for r={'incarcator','tractiune','mediu'}
             try, model_tractiune([],r{1});
             catch err
                 disp(getReport(err,'extended','hyperlinks','off')); failures{end+1}=err.message; %#ok<AGROW>
@@ -14,6 +15,7 @@ switch etapa
         end
         assert(isempty(failures),'Compilare: %s',strjoin(failures,' / '));
     case 'incarcator',test_incarcator();
+    case 'pornire',test_pornire();
     case 'ciclu',test_vehicul();
     otherwise,error('Etapă necunoscută: %s',etapa);
 end
@@ -40,9 +42,26 @@ for current=[p.chargeCC/2, 0.4*p.chargeCut]
 end
 end
 
-function test_vehicul
+function test_pornire
+% Varianta cu comutație: pornirea în primele p.stopPWM secunde, cu PWM real în cele trei punți.
 [mdl,p]=redeschide('cca_tractiune_YM720');
-out=sim(mdl,'SimulationMode','accelerator');
+out=sim(mdl);
+w=out.omega.Data; ib=out.ibat.Data; vc=out.udc.Data;
+iq=out.iq1.Data; iqr=out.iq_ref.Data; id=out.id1.Data; t=out.iq1.Time;
+late=t>0.5*t(end);
+fprintf('Pornire PWM: omega %.2f rad/s, Ibat medie %.1f A, Udc %.1f ... %.1f V, iq %.1f A (ref %.1f A), id %.1f A\n', ...
+    w(end),mean(ib),min(vc),max(vc),mean(iq(late)),mean(iqr(late)),mean(id(late)));
+assert(w(end)>0 && mean(ib)>0 && all(isfinite(vc)),'Pornire.');
+assert(abs(mean(iq(late))-mean(iqr(late)))<0.1*max(abs(mean(iqr(late))),20),'Urmărirea i_q.');
+assert(abs(mean(id(late)))<0.1*max(abs(mean(iqr(late))),20),'i_d = 0.');
+abc=squeeze(out.iabc1.Data); if size(abc,1)==3, abc=abc.'; end
+assert(max(abs(sum(abc,2)))<0.1,'Curenți de fază.');
+end
+
+function test_vehicul
+% Varianta cu valori medii: ciclul P3 complet (accelerare, palier, frânare recuperativă).
+[mdl,p]=redeschide('cca_tractiune_YM720_mediu');
+out=sim(mdl);
 r=raport_tractiune(out,p,fullfile(fileparts(mfilename('fullpath')),'rezultate'));
 assert(r.vmax_kmh>47 && r.vmax_kmh<53 && abs(r.vfinal_kmh)<1,'Urmărire viteză P3.');
 assert(r.Udc_range_V(1)>0.88*p.bus && r.Udc_range_V(2)<1.12*p.bus,'Tensiune DC.');
