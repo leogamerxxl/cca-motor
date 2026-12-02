@@ -11,10 +11,11 @@
 %  rezultate/rezultate_exemple_curs.json și jurnalul complet rezultate/jurnal_exemple_curs.txt.
 
 aici = fileparts(mfilename('fullpath'));
+addpath(aici, fullfile(aici, '..'));            % exemplele + parametri_simulink din simulink/
 addpath(aici);
 % scripturile etapelor 2-4 (necesare și când referințele sunt deja calculate, REFERINTE_CALCULATE = true)
-addpath(fullfile(aici, '..', 'etapa2-calcule', 'matlab'), fullfile(aici, '..', 'etapa3-tema-motor', 'matlab'), ...
-        fullfile(aici, '..', 'etapa4-convertoare', 'matlab'));
+addpath(fullfile(aici, '..', '..', 'etapa2-calcule', 'matlab'), fullfile(aici, '..', '..', 'etapa3-tema-motor', 'matlab'), ...
+        fullfile(aici, '..', '..', 'etapa4-convertoare', 'matlab'));
 % în MATLAB, simulatorul din verificare_octave/ nu trebuie să ascundă funcțiile Simulink reale
 if ~exist('OCTAVE_VERSION', 'builtin') && ~isempty(strfind(which('add_block'), 'verificare_octave'))
     rmpath(fullfile(aici, 'verificare_octave'));

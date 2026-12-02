@@ -5,7 +5,7 @@
 %  electrice ale fiecărui model.  Rulare: din simulink/verificare_octave:  octave-cli test_constructori.m
 %  (variabila FISIER_REFERINTE, opțională, păstrează simulările de referință între rulări).
 aici = fileparts(mfilename('fullpath'));
-addpath(fullfile(aici, '..'));
+addpath(fullfile(aici, '..'), fullfile(aici, '..', '..'));   % exemple_curs/ și simulink/
 addpath(aici);                         % simulatorul are prioritate față de funcțiile reale
 warning('off', 'Octave:shadowed-function');
 if exist('FISIER_REFERINTE', 'var') && exist(FISIER_REFERINTE, 'file')

@@ -4,8 +4,17 @@ octave-workspace
 *.asv
 slprj/
 *.slxc
-# rezultatele și modelele generate local de ruleaza_simulink
+# Modelele și rezultatele generate local nu se urmăresc; excepție: cele construite și verificate de
+# GitHub Actions pe MATLAB R2023b (le adaugă automat workflow-ul simscape.yml)
 simulink/rezultate/*
 !simulink/rezultate/.gitkeep
+!simulink/rezultate/pmsm_ciclu.json
+!simulink/rezultate/pmsm_ciclu.png
+!simulink/rezultate/pmsm_pornire_pwm.png
 simulink/modele/*
 !simulink/modele/.gitkeep
+!simulink/modele/cca_tractiune_YM720.slx
+!simulink/modele/cca_tractiune_YM720_mediu.slx
+!simulink/modele/cca_incarcator_P50B.slx
+simulink/exemple_curs/modele/
+simulink/exemple_curs/rezultate/

@@ -25,5 +25,6 @@ if any(strcmp('incarcator',selectie))
 end
 if ~isempty(legacy)
     MODELE=legacy;
+    addpath(fullfile(aici,'exemple_curs'));
     ruleaza_exemple_curs
 end
