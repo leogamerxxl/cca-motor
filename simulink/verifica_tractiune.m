@@ -10,13 +10,29 @@ end
 
 function test_incarcator
 [mdl,p]=model_tractiune([],'incarcator');
+redeschide(mdl);
 out=sim(mdl); idx=out.ichg.Time>0.08; I=mean(out.ichg.Data(idx));
 fprintf('CC: %.3f A (referință %.3f A), U=%.2f V\n',I,p.chargeCC,mean(out.uchg.Data(idx)));
 assert(abs(I-p.chargeCC)<0.12*p.chargeCC && out.soc.Data(end)>out.soc.Data(1));
+% Două porniri independente la SOC ridicat păstrează capacitatea și timpul fizice.
+for current=[p.chargeCC/2, 0.4*p.chargeCut]
+    p.soc0=interp1(p.ocv,p.soc,p.chargeCV-current*p.Rpack);
+    entry=Simulink.SimulationInput(mdl);
+    entry=entry.setVariable('p',p,'Workspace',mdl);
+    cv=sim(entry); stable=cv.ichg.Time>0.09;
+    v=mean(cv.uchg.Data(stable)); i=mean(cv.ichg.Data(stable));
+    fprintf('CV: SOC0 %.6f, Ubat %.3f V, Ibat %.3f A, final=%g\n',p.soc0,v,i,cv.terminat.Data(end));
+    if current>p.chargeCut
+        assert(abs(v-p.chargeCV)<0.6 && i>p.chargeCut && i<p.chargeCC && cv.terminat.Data(end)==0,'Regim CV.');
+    else
+        assert(cv.terminat.Data(end)==1 && abs(i)<0.2,'Terminare CC-CV.');
+    end
+end
 end
 
 function test_vehicul
 [mdl,p]=model_tractiune();
+redeschide(mdl);
 out=sim(mdl);
 r=raport_tractiune(out,p,fullfile(fileparts(mfilename('fullpath')),'rezultate'));
 assert(r.vmax_kmh>47 && r.vmax_kmh<53 && abs(r.vfinal_kmh)<1,'Urmărire viteză P3.');
@@ -29,4 +45,9 @@ for k=1:p.N
     if size(abc,1)==3, abc=abc.'; end
     assert(size(abc,2)==3 && all(isfinite(abc),'all') && max(abs(sum(abc,2)))<0.1,'Curenți de fază.');
 end
+end
+
+function redeschide(mdl)
+file=get_param(mdl,'FileName');
+close_system(mdl,0); open_system(file); % testul folosește SLX-ul salvat, cu Model Workspace propriu
 end

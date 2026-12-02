@@ -13,7 +13,7 @@ de serie din documentare.
 | [`etapa2-calcule`](etapa2-calcule) | Puterea mașinii electrice, energia pe ciclu, bateria (Matlab, Python, Excel) | P2, P3 |
 | [`etapa3-tema-motor`](etapa3-tema-motor) | Tema de proiect, schema bloc, modelul MCC al mașinii, pierderi, hărți de randament, încălzire, simulări | P4, C3 |
 | [`etapa4-convertoare`](etapa4-convertoare) | DC-DC bidirecțional, chopperul invertorului, încărcătorul CC-CV, simulări cu comutație | P5-P6 |
-| [`simulink`](simulink) | Constructorii modelelor Simulink (MATLAB R2023b, Specialized Power Systems) | C3 ex. 2, P4–P6 |
+| [`simulink`](simulink) | Tracțiune trifazată YM720 și încărcător P50B (Simscape Electrical R2023b), plus exemplele de curs | C3 ex. 2, P4–P6 |
 
 Programele Matlab rulează și în GNU Octave 8; fiecare etapă are și o implementare Python independentă, cu care
 rezultatele au fost comparate. Prezentarea se regenerează cu `python3 scripts/prezentare_proiect.py`.

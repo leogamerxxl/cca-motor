@@ -117,11 +117,14 @@ net(mdl,'Bobina/e2','Senzor I/e1'); net(mdl,'Senzor I/e2','Baterie P50B/e1','Sen
 psout(mdl,'SOC','Baterie P50B/y1','1'); psout(mdl,'Curent','Senzor I/y1','A'); psout(mdl,'Tensiune','Senzor U/y1','V');
 block(mdl,'Timp','simulink/Sources/Digital Clock','SampleTime','p.Ts');
 % Medierea pe o perioadă PWM evită declanșarea pragului de tăiere pe ondulația bobinei.
-block(mdl,'Media I','simulink/Discrete/Discrete Filter', ...
-    'Numerator','ones(1,round(1/(p.chargeFreq*p.Ts)))/round(1/(p.chargeFreq*p.Ts))','Denominator','1','SampleTime','p.Ts');
-wire(mdl,'Curent/1','Media I/1');
-sample(mdl,'I citit','Media I/1','p.Tdc','0');
-sample(mdl,'U citita','Tensiune/1','p.Tdc','interp1(p.soc,p.ocv,p.soc0)');
+for signal={'Curent','Tensiune'}
+    n=['Medie ' signal{1}];
+    block(mdl,n,'simulink/Discrete/Discrete Filter','Numerator', ...
+        'ones(1,round(1/(p.chargeFreq*p.Ts)))/round(1/(p.chargeFreq*p.Ts))','Denominator','1','SampleTime','p.Ts');
+    wire(mdl,[signal{1} '/1'],[n '/1']);
+end
+sample(mdl,'I citit','Medie Curent/1','p.Tdc','0');
+sample(mdl,'U citita','Medie Tensiune/1','p.Tdc','interp1(p.soc,p.ocv,p.soc0)');
 comanda_tractiune(mdl,'incarcator','CC-CV',[240 50 390 160]);
 wire(mdl,'U citita/1','CC-CV/1'); wire(mdl,'I citit/1','CC-CV/2'); wire(mdl,'Timp/1','CC-CV/3');
 psin(mdl,'Poarta','CC-CV/1','Comutator/u1','1');
@@ -202,7 +205,7 @@ net(sys,src,[n '/u1']);
 end
 function logsignal(sys,src,name)
 block(sys,['Log ' name],'simulink/Sinks/To Workspace','VariableName',name,'SaveFormat','Timeseries', ...
-    'MaxDataPoints','inf','SampleTime','p.Ts','Decimation','25');
+    'MaxDataPoints','inf','SampleTime','p.Ts','Decimation','23');
 wire(sys,src,['Log ' name '/1']);
 end
 function block(sys,n,src,varargin)

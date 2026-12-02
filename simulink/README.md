@@ -1,12 +1,40 @@
-# Modelele Simulink ale proiectului (MATLAB R2023b)
+# Tracțiune trifazată în Simscape Electrical · MATLAB R2023b
 
-Toate modelele se **construiesc automat** din scripturi (blocurile, parametrii și legăturile sunt create cu
-`add_block` / `set_param` / `add_line`), apoi se simulează și se compară cu calculele Matlab din etapele 3 și 4.
-După rulare, fișierele `.slx` din [`modele/`](modele) se deschid ca orice model Simulink și pot fi modificate.
-Valorile din blocuri sunt cele calculate în proiect (nu se introduc de mână): `parametri_simulink.m` le ia din
-scripturile etapelor 2–4.
+Din folderul `simulink/`:
 
-## Cerințe
+```matlab
+model_tractiune     % construiește și deschide schema editabilă
+model_tractiune([],'incarcator')  % deschide încărcătorul fizic CC–CV
+ruleaza_simulink    % rulează tracțiunea și încărcătorul, scrie graficul și bilanțul P3
+```
+
+Modelul `modele/cca_tractiune_YM720.slx` păstrează structura numerică `p` în Model Workspace. Dublu-click pe **Fata**, **Spate stanga** sau **Spate dreapta** pentru invertorul cu trei brațe, senzorul de curent trifazat, blocul PMSM și comanda vectorială. În **Comanda vectoriala** se pot urmări curenții d/q și regulatoarele PI. Osciloscopul de la nivelul principal afișează viteza arborelui [rad/s], tensiunea continuă [V], curentul bateriei [A] și curenții de fază față [A].
+
+| Element | Parametrizare |
+|---|---|
+| Baterie | Molicel INR-21700-P50B, varianta „vehicul mediu” din etapa 2. 190s31p = 5 890 celule, 155 Ah, 684 V nominal, 106,02 kWh. Limite la borne 475–798 V. SOC inițial 50%. |
+| Bloc Battery (Table-Based) | Curba de descărcare la 0,2C din etapa 4, scalată pe ultima capacitate citită, corectată aproximativ cu I·R și ancorată la limite. DCIR 12,8 mΩ/celulă la 50% SOC, echivalent 78,45 mΩ/pachet, constant. Model izoterm de celule identice. |
+| DC–DC bidirecțional | Patru bobine de circa 107 µH. Patru semipunți comandate la 20 kHz, defazate cu 90°. PI de tensiune pe magistrala de 800 V, PI pe cei patru curenți de bobină. Condensatorul dimensionat în etapa 4 pornește preîncărcat. |
+| Motor și invertor | Câte un PMSM și șase comutatoare cu diode antiparalel pentru fiecare din cele trei motoare. La 10 kHz, modulatoarele folosesc injecție de mod comun, iar PI-urile pe d și q folosesc măsurători trifazate și unghiul electric. Comutație idealizată, timp mort nul. |
+| Arbore și ciclu | Cele trei rotoare antrenează aceeași inerție de vehicul raportată prin 4:1. Repartiție egală a cuplului, rulare în linie dreaptă, rezistență la rulare și aerodinamică. Ciclul 0–50–0 km/h păstrează rampele P3 și palierul scurt de 2 s din simularea de ansamblu. Excesul cererii de frânare se transmite frânei mecanice. |
+
+### Încărcătorul P50B
+
+În `cca_incarcator_P50B.slx`, sursa continuă de 880 V reprezintă ieșirea redresorului PFC de 22 kW din etapa 4. Un comutator, o diodă de liberă circulație și o bobină de circa 605 µH alimentează același model de pachet. PI-ul exterior limitează tensiunea la 798 V și curentul cerut la 26,75 A. PI-ul interior reglează curentul, modulatorul comandă chopperul, iar logica de terminare oprește încărcarea la 1,55 A în zona CV. Fereastra implicită de 0,12 s arată comutația la pornire. Capacitatea reală de 155 Ah se păstrează; pentru observarea fazei CV se poate porni de la un SOC apropiat de 1.
+
+### Precizia datelor de motor
+
+Catalogul YM720 publică 350 Nm și 180 kW în regim continuu, 700 Nm și 350 kW pentru 30 s, respectiv 10 000 rot/min. În `parametri_tractiune.m`, **10 perechi de poli, Rs = 25 mΩ/fază, Ld = Lq = 65 µH, flux PM = 0,070 Wb și J = 0,20 kg·m² sunt ipoteze de simulare**. Curentul q este de vârf pe fază, cu Kt = 1,05 Nm/A. Rs are ca reper un alt motor YASA din documentarea proiectului. Înlocuiți valorile cu fișa înfășurării YM720 utilizate sau cu măsurători pentru comparația la banc. P3 rămâne sub viteza de slăbire a câmpului. Pentru încercări la 10 000 rot/min sunt necesare slăbirea de câmp, hărțile de saturație și pierderile în fier. Rezultatele energetice din acest model exclud pierderile de comutație și efectele termice.
+
+Fișe de producător: [YASA YM720](https://yasa.com/yasa-series-motors/) · [Molicel P50B](https://www.molicel.com/inr-21700-p50b/).
+
+`rezultate/pmsm_ciclu.png` și `rezultate/pmsm_ciclu.json` prezintă urmărirea referinței, intervalele tensiunilor și curenților, energia absorbită și recuperată la borne. Curentul pozitiv al bateriei înseamnă descărcare.
+
+## Exemple de curs C3 și P5–P6
+
+Constructorii istorici de mai jos se lansează explicit cu `ruleaza_exemple_curs`.
+
+### Cerințe
 
 - MATLAB **R2023b** cu **Simulink** și **Simscape Electrical** – biblioteca
   **Specialized Power Systems** (`sps_lib`, cu `powergui`), aceeași cu care sunt făcute exemplele de curs
@@ -19,12 +47,12 @@ scripturile etapelor 2–4.
 În MATLAB, în folderul `simulink/`:
 
 ```matlab
-ruleaza_simulink                         % toate modelele
-MODELE = {'c3_A', 'masina'}; ruleaza_simulink   % doar unele
+ruleaza_exemple_curs                         % toate modelele
+MODELE = {'c3_A', 'masina'}; ruleaza_exemple_curs   % doar unele
 ```
 
 Fiecare model se rulează separat (o eroare la un model nu le oprește pe celelalte). La final se afișează un rezumat,
-iar în [`rezultate/`](rezultate) apar: `jurnal_simulink.txt` (tot ce s-a afișat), `rezultate_simulink.json` și câte o
+iar în [`rezultate/`](rezultate) apar: `jurnal_exemple_curs.txt` (tot ce s-a afișat), `rezultate_exemple_curs.json` și câte o
 figură PNG pentru fiecare model.
 
 | Cheie | Model (`modele/*.slx`) | Ce conține | Comparat cu | Durata estimată |
@@ -58,7 +86,7 @@ valori; durata de calcul crește proporțional cu palierul.
 - polaritatea surselor de curent comandate (sarcina DC-DC și „celelalte două motoare”) este verificată după simulare;
   dacă este inversă, modelul se reconstruiește automat cu bornele schimbate.
 
-## Starea verificării
+### Verificarea exemplelor istorice
 
 Scripturile **nu au putut fi rulate în Simulink** în mediul în care au fost scrise (nu există MATLAB/Simulink).
 Au fost verificate astfel:
@@ -72,4 +100,4 @@ Au fost verificate astfel:
 
 Dacă la rularea în MATLAB apare o eroare, mesajul indică blocul și parametrul (de exemplu
 `Blocul "Masina": FieldType = "Permanent magnet" nu a putut fi setat: ...`), iar tot jurnalul este în
-`rezultate/jurnal_simulink.txt`.
+`rezultate/jurnal_exemple_curs.txt`.

@@ -279,16 +279,9 @@ def main():
     # ------------------------------------------------------------------ Simulink
     w("## 8. Modelele Simulink (MATLAB R2023b)")
     w("")
-    w("În folderul [`simulink`](simulink), `ruleaza_simulink` construiește automat, simulează și compară cu calculele "
-      "Matlab șase modele: modelul MCC din C3 cu blocuri Simulink (scenariile A și D), mașina ca bloc **DC Machine** "
-      "(Specialized Power Systems, ca în exemplul de curs), DC-DC-ul bidirecțional cu 4 faze, încărcătorul CC-CV cu "
-      "histerezis și sistemul complet (baterie → DC-DC → punte H → DC Machine + vehicul, pe ciclul P3). Fișierele `.slx` "
-      "rezultate se deschid și se modifică normal în Simulink.")
+    w("Simularea de proiect folosește blocuri fizice Simscape Electrical: bateria Molicel P50B 190s31p, DC–DC bidirecțional intercalat, trei invertoare trifazate și trei PMSM parametrizate pentru studiul YM720. Ciclul P3 include tracțiune și frânare recuperativă. Încărcătorul CC–CV folosește aceeași baterie.")
     w("")
-    w("**Starea:** modelele nu au fost încă rulate în MATLAB (mediul în care a fost scris proiectul nu are MATLAB). Structura lor "
-      "(căile blocurilor, parametrii, porturile și nodurile electrice) a fost verificată în GNU Octave cu un simulator al funcțiilor "
-      "Simulink ([`simulink/verificare_octave`](simulink/verificare_octave)). Rezultatele apar după rularea `ruleaza_simulink` în "
-      "MATLAB R2023b, în `simulink/rezultate/`.")
+    w("În [simulink](simulink), `ruleaza_simulink` rulează modelele de proiect. Exemplele MCC și SPS se pot reproduce cu `ruleaza_exemple_curs`. Ipotezele electrice ale YM720, semnele mărimilor și verificările pe date măsurate în simulare sunt descrise în [ghidul de simulare](simulink/README.md).")
     w("")
 
     # ------------------------------------------------------------------ concluzii

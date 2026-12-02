@@ -16,4 +16,4 @@ else
     if exist('FISIER_REFERINTE', 'var'), save('-v7', FISIER_REFERINTE, 'P', 'Z', 'Rd', 'Ri'); end
     REFERINTE_CALCULATE = true;
 end
-ruleaza_simulink;
+ruleaza_exemple_curs;
