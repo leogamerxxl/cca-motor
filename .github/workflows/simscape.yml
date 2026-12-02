@@ -12,7 +12,7 @@ permissions:
 jobs:
   model:
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: matlab-actions/setup-matlab@v2
@@ -35,6 +35,10 @@ jobs:
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('incarcator')
+      - name: Check drive startup with the full switching network
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; load_system('modele/cca_tractiune_YM720.slx'); s=sim('cca_tractiune_YM720','StopTime','0.08'); disp([s.omega.Data(end), mean(s.ibat.Data), min(s.udc.Data), max(s.udc.Data)]); assert(s.omega.Data(end)>0 && mean(s.ibat.Data)>0 && all(isfinite(s.udc.Data)))
       - name: Verify the P3 traction and regeneration cycle
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
