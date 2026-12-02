@@ -3,36 +3,91 @@
 Din folderul `simulink/`:
 
 ```matlab
-model_tractiune     % construiește și deschide schema editabilă
-model_tractiune([],'incarcator')  % deschide încărcătorul fizic CC–CV
-ruleaza_simulink    % rulează tracțiunea și încărcătorul, scrie graficul și bilanțul P3
+model_tractiune                   % varianta cu comutație: PWM real, pas 1 µs, pornirea (0,1 s)
+model_tractiune([],'mediu')       % aceeași schemă cu convertoare cu valori medii: ciclul P3 complet (6,6 s)
+model_tractiune([],'incarcator')  % încărcătorul CC–CV
+ruleaza_simulink                  % rulează ciclul (varianta medie), pornirea cu PWM și încărcătorul
+verifica_tractiune                % aceleași rulări, cu verificările automate din GitHub Actions
 ```
 
-Modelul `modele/cca_tractiune_YM720.slx` păstrează structura numerică `p` în Model Workspace. Dublu-click pe **Fata**, **Spate stanga** sau **Spate dreapta** pentru invertorul cu trei brațe, senzorul de curent trifazat, blocul PMSM și comanda vectorială. În **Comanda vectoriala** se pot urmări curenții d/q și regulatoarele PI. Osciloscopul de la nivelul principal afișează viteza arborelui [rad/s], tensiunea continuă [V], curentul bateriei [A] și curenții de fază față [A].
+## Ce conține schema
 
-| Element | Parametrizare |
-|---|---|
-| Baterie | Molicel INR-21700-P50B, varianta „vehicul mediu” din etapa 2. 190s31p = 5 890 celule, 155 Ah, 684 V nominal, 106,02 kWh. Limite la borne 475–798 V. SOC inițial 50%. |
-| Bloc Battery (Table-Based) | Curba de descărcare la 0,2C din etapa 4, scalată pe ultima capacitate citită, corectată aproximativ cu I·R și ancorată la limite. DCIR 12,8 mΩ/celulă la 50% SOC, echivalent 78,45 mΩ/pachet, constant. Model izoterm de celule identice. |
-| DC–DC bidirecțional | Patru bobine de circa 107 µH. Patru semipunți comandate la 20 kHz, defazate cu 90°. PI de tensiune pe magistrala de 800 V, PI pe cei patru curenți de bobină. Condensatorul dimensionat în etapa 4 pornește preîncărcat. |
-| Motor și invertor | Câte un PMSM și șase comutatoare cu diode antiparalel pentru fiecare din cele trei motoare. La 10 kHz, modulatoarele folosesc injecție de mod comun, iar PI-urile pe d și q folosesc măsurători trifazate și unghiul electric. Comutație idealizată, timp mort nul. |
-| Arbore și ciclu | Cele trei rotoare antrenează aceeași inerție de vehicul raportată prin 4:1. Repartiție egală a cuplului, rulare în linie dreaptă, rezistență la rulare și aerodinamică. Ciclul 0–50–0 km/h păstrează rampele P3 și palierul scurt de 2 s din simularea de ansamblu. Excesul cererii de frânare se transmite frânei mecanice. |
+Totul este construit din **blocuri native**: elementele fizice din Simscape / Simscape Electrical, comanda din
+Simulink și din biblioteca de comandă Simscape Electrical (`ee_lib/Control`). **Nu există blocuri MATLAB Function**
+și nici modele de mașină de curent continuu.
+
+```
+Baterie (Table-Based) ─► DC-DC bidirecțional 4 faze ─► condensator 800 V ─┬─► Invertor ─► PMSM YM720 (față)
+   Molicel P50B 190s31p     (20 kHz, decalat 90°)                         ├─► Invertor ─► PMSM YM720 (spate st.)
+                                                                          └─► Invertor ─► PMSM YM720 (spate dr.)
+                                                         cele trei rotoare ─► inerția vehiculului + rezistențe
+```
+
+| Bloc din model | Bloc nativ folosit | Date |
+|---|---|---|
+| Baterie P50B | `Battery (Table-Based)` | curba de descărcare măsurată la 0,2C (etapa 4), DCIR 12,8 mΩ/celulă, 190s31p = 155 Ah, 684 V nominal, 475–798 V |
+| Faza DC 1…4 | bobină + semipunte (`Ideal Semiconductor Switch` + diodă); în varianta medie `Average-Value DC-DC Converter` | L ≈ 107 µH, C bus, f = 20 kHz din etapa 4; R_on SiC |
+| Invertor (în Fata / Spate …) | `Converter (Three-Phase)` + `Six-Pulse Gate Multiplexer`; în varianta medie `Average-Value Voltage Source Converter (Three-Phase)` | 10 kHz, R_on SiC |
+| YM720 | `PMSM` | vezi „Datele motorului” |
+| Senzor abc | `Current Sensor (Three-Phase)` | |
+| Inerție vehicul / Encoder / Cuplu rezistent | `Inertia`, `Ideal Rotational Motion Sensor`, `Ideal Torque Source` | masa vehiculului raportată prin reductorul 4:1, r = 0,35 m |
+
+### Comanda (dublu-click pe un motor → **Comanda vectoriala**)
+
+Comandă vectorială (FOC) cu i_d* = 0, în ordinea în care o face un invertor real:
+
+1. `Park Transform` (Simscape Electrical, axa d aliniată cu faza a, ca blocul PMSM): i_abc, θ_e = p·θ → i_d, i_q;
+2. două regulatoare PI (`Discrete PID Controller`), unul pe d și unul pe q, la 10 kHz;
+3. decuplarea tensiunilor cu blocuri Gain / Product / Sum: v_d = PI_d − ω_e L_q i_q, v_q = PI_q + ω_e (L_d i_d + ψ);
+4. `Inverse Park Transform` → tensiunile de referință abc [V];
+5. `PWM Generator (Three-phase, Two-level)` cu modulație vectorială (SVM) → cele 6 porți ale invertorului
+   (varianta medie folosește ieșirea „ModWave” a aceluiași generator).
+
+**Reglare viteza si franare**: PI de viteză → cuplul cerut; limitele de cuplu la motor și la recuperare
+(cuplul maxim, puterea maximă / ω, reducerea lângă U_min / U_max și lângă SOC 0 / 1) sunt făcute cu
+`MinMax`, `Divide`, `Saturation`, `Product` și `Saturation Dynamic`; diferența de cuplu la frânare merge la frâna
+mecanică. **Reglare DC-DC**: PI de tensiune pe magistrală → referința de curent pe fază → PI de curent pe fiecare
+fază → factor de umplere → `PWM Generator` nativ, cu purtătoarea fazei k întârziată cu (k−1)·T/4.
+
+### Cele două variante
+
+| | `cca_tractiune_YM720` (comutație) | `cca_tractiune_YM720_mediu` (valori medii) |
+|---|---|---|
+| Invertoare / DC-DC | punți cu comutatoare, PWM real | convertoare native cu valori medii, comandate de aceeași comandă |
+| Pas | 1 µs | 10 µs |
+| Simulat implicit | pornirea, 0,1 s | ciclul P3 complet 0–50–0 km/h, 6,6 s |
+| Arată | PWM, ondulații, curenții de fază reali | urmărirea vitezei, energia absorbită și recuperată, SOC |
+
+Ciclul complet cu comutație are 6,6 milioane de pași și nu se termină în timp rezonabil (pe GitHub a rulat peste
+85 de minute fără să se termine); de aceea ciclul se rulează pe varianta medie, iar varianta cu comutație arată
+ce se întâmplă în interiorul unei perioade PWM.
+
+### Datele motorului
+
+Din catalogul YM720 (etapa 3): 350 Nm / 180 kW continuu, 700 Nm / 350 kW timp de 30 s, 10 000 rot/min, 800 V.
+YASA nu publică parametrii electrici, deci în `parametri_tractiune.m`:
+
+- **Rs = 22,5 mΩ este calculat** din datele etapei 3: la punctul nominal pierderile sunt P_n(1/η_n − 1) = 7,5 kW,
+  din care 50 % în înfășurări, la i_q,n = M_n / K_t;
+- **10 perechi de poli, L_d = L_q = 65 µH, ψ = 0,070 Wb și J = 0,20 kg·m² sunt ipoteze**, verificate automat față
+  de catalog: cu 700 Nm la viteza de colț P_max / M_max = 500 rad/s tensiunea necesară este 404 V ≤ 462 V
+  (= 800 V/√3), iar cu slăbire de câmp maximă se poate ajunge la ≈ 16 500 rot/min > 10 000 rot/min.
+  Dacă se schimbă ipotezele și una din condiții nu mai este îndeplinită, construirea modelului se oprește cu un mesaj.
+
+Ciclul P3 rămâne sub viteza de colț, deci nu are nevoie de slăbire de câmp. Rezultatele energetice nu includ
+pierderile de comutație, pierderile în fier și efectele termice.
+
+Fișe de producător: [YASA YM720](https://yasa.com/yasa-series-motors/) · [Molicel P50B](https://www.molicel.com/inr-21700-p50b/).
 
 ### Încărcătorul P50B
 
 În `cca_incarcator_P50B.slx`, sursa continuă de 880 V reprezintă ieșirea redresorului PFC de 22 kW din etapa 4. Un comutator, o diodă de liberă circulație și o bobină de circa 605 µH alimentează același model de pachet. PI-ul exterior limitează tensiunea la 798 V și curentul cerut la 26,75 A. PI-ul interior reglează curentul, modulatorul comandă chopperul, iar logica de terminare oprește încărcarea la 1,55 A în zona CV. Fereastra implicită de 0,12 s arată comutația la pornire. Capacitatea reală de 155 Ah se păstrează; pentru observarea fazei CV se poate porni de la un SOC apropiat de 1.
 
-### Precizia datelor de motor
+## Exemple de curs C3 și P5–P6 (nu sunt modelul proiectului)
 
-Catalogul YM720 publică 350 Nm și 180 kW în regim continuu, 700 Nm și 350 kW pentru 30 s, respectiv 10 000 rot/min. În `parametri_tractiune.m`, **10 perechi de poli, Rs = 25 mΩ/fază, Ld = Lq = 65 µH, flux PM = 0,070 Wb și J = 0,20 kg·m² sunt ipoteze de simulare**. Curentul q este de vârf pe fază, cu Kt = 1,05 Nm/A. Rs are ca reper un alt motor YASA din documentarea proiectului. Înlocuiți valorile cu fișa înfășurării YM720 utilizate sau cu măsurători pentru comparația la banc. P3 rămâne sub viteza de slăbire a câmpului. Pentru încercări la 10 000 rot/min sunt necesare slăbirea de câmp, hărțile de saturație și pierderile în fier. Rezultatele energetice din acest model exclud pierderile de comutație și efectele termice.
-
-Fișe de producător: [YASA YM720](https://yasa.com/yasa-series-motors/) · [Molicel P50B](https://www.molicel.com/inr-21700-p50b/).
-
-`rezultate/pmsm_ciclu.png` și `rezultate/pmsm_ciclu.json` prezintă urmărirea referinței, intervalele tensiunilor și curenților, energia absorbită și recuperată la borne. Curentul pozitiv al bateriei înseamnă descărcare.
-
-## Exemple de curs C3 și P5–P6
-
-Constructorii istorici de mai jos se lansează explicit cu `ruleaza_exemple_curs`.
+Constructorii istorici de mai jos reproduc exemplele de curs (mașina de curent continuu din `MCC_CCA.slx`, chopperele) și
+se lansează explicit cu `ruleaza_exemple_curs`. **Acționarea proiectului este cea cu PMSM de mai sus**; modelele `masina`
+și `ansamblu` de mai jos folosesc o mașină de curent continuu echivalentă și o punte H și sunt păstrate doar ca exemple de curs.
 
 ### Cerințe
 
