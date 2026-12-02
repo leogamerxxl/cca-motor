@@ -57,6 +57,36 @@ Subsistemul `Reglare viteza si franare`: PI de viteză → cuplul cerut; limitel
 mecanică. Subsistemul `Reglare DC-DC`: PI de tensiune pe circuitul intermediar → referința de curent pe fază → PI de curent pe fiecare
 fază → factor de umplere → `PWM Generator` nativ, cu purtătoarea fazei k întârziată cu (k−1)·T/4.
 
+### Profilul de viteză (reglabil)
+
+Referința de viteză vine din blocul **`Drive Cycle Source`** (Powertrain Blockset), urmat de un Gain care o transformă
+din m/s în viteza motorului (×k_rd/r). Implicit blocul citește tabelul **`p.profil`** = [timp s, viteză km/h], adică
+ciclul P3 scurtat. Profilul se schimbă în trei feluri:
+
+1. în `parametri_tractiune.m`, de exemplu `p.profil = [0 0; 5 30; 15 30; 20 60; 30 60; 40 0; 42 0];`, apoi
+   `model_tractiune([],'mediu')` (durata simulării urmează automat ultimul moment din tabel);
+2. fără reconstruire: în Model Explorer → Model Workspace se editează `p.profil` și se schimbă Stop Time;
+3. în dialogul blocului `Profil de viteza` se alege alt ciclu (FTP75, Wide Open Throttle sau un fișier .mat / .xlsx).
+
+Ciclurile standard sunt lungi (FTP75: 2 474 s), iar modelul electric cu valori medii are nevoie de câteva minute de
+calcul pentru fiecare secundă de ciclu (pas 10 µs, trei motoare cu comanda vectorială). Un ciclu standard întreg ar dura
+deci multe ore: pentru el se reduce Stop Time la porțiunea care interesează. Fără Powertrain Blockset, constructorul pune în loc un `1-D Lookup Table` cu același `p.profil`.
+
+### Osciloscoapele
+
+| Osciloscop | Semnale |
+|---|---|
+| `Scope viteza km_h` | viteza de referință și viteza vehiculului [km/h] |
+| `Scope cuplu [N*m]` | cuplul cerut de regulatorul de viteză și cuplul electric limitat (pe motor), cuplul **măsurat** pe arborele fiecărui motor (`Ideal Torque Sensor`), cuplul frânei mecanice |
+| `Scope tensiuni [V]` | tensiunea bateriei și a circuitului intermediar |
+| `Scope curent baterie [A]` | curentul bateriei (pozitiv la descărcare) |
+| `Scope SOC` | starea de încărcare |
+| `Scope curenti dq fata [A]` | i_q de referință, i_q și i_d ale motorului din față |
+| `Scope curenti faza fata [A]` | curenții de fază a, b, c ai motorului din față |
+
+Aceleași mărimi se salvează și în rezultatul `out` al lui `sim` (`vref_kmh`, `v_kmh`, `T_cerut`, `T_electric`,
+`T_frana`, `T1`…`T3`, `ubat`, `udc`, `ibat`, `soc`, `iq_ref`, `id1`, `iq1`, `iabc1`, …).
+
 ### Cele două variante
 
 | | `cca_tractiune_YM720` (comutație) | `cca_tractiune_YM720_mediu` (valori medii) |
