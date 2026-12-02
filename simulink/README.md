@@ -4,33 +4,41 @@ Din folderul `simulink/`:
 
 ```matlab
 model_tractiune                   % varianta cu comutație: PWM real, pas 1 µs, pornirea (0,1 s)
-model_tractiune([],'mediu')       % aceeași schemă cu convertoare cu valori medii: ciclul P3 complet (6,6 s)
-model_tractiune([],'incarcator')  % încărcătorul CC–CV
-ruleaza_simulink                  % rulează ciclul (varianta medie), pornirea cu PWM și încărcătorul
+model_tractiune([],'mediu')       % aceeași schemă, convertoare cu valori medii: ciclul P3 scurtat (palier 2 s, 6,6 s)
+model_tractiune([],'incarcator')  % încărcătorul CC-CV
+ruleaza_simulink                  % construiește modelele în modele/ și rulează ciclul (varianta medie), pornirea
+                                  % cu PWM și încărcătorul; rezultatele ciclului: rezultate/pmsm_ciclu.json și .png
 verifica_tractiune                % aceleași rulări, cu verificările automate din GitHub Actions
 ```
 
+Cerințe: MATLAB R2023b cu Simulink, Simscape și Simscape Electrical (nu este nevoie de Specialized Power Systems) și
+tot depozitul (datele se citesc din `etapa2-calcule`, `etapa3-tema-motor`, `etapa4-convertoare`). Fișierele `.slx` din
+`modele/` sunt construite de GitHub Actions pe R2023b din aceste scripturi; `model_tractiune` le reconstruiește local.
+
+Convenția de semn: curentul bateriei este pozitiv la descărcare (de la baterie spre invertoare); cuplul și viteza
+sunt pozitive la mers înainte, deci la frânarea recuperativă cuplul electric și curentul bateriei sunt negative.
+
 ## Ce conține schema
 
-Totul este construit din **blocuri native**: elementele fizice din Simscape / Simscape Electrical, comanda din
+Totul este construit din **blocuri native**: elementele fizice din Simscape (biblioteca de bază) și Simscape Electrical, comanda din
 Simulink și din biblioteca de comandă Simscape Electrical (`ee_lib/Control`). **Nu există blocuri MATLAB Function**
 și nici modele de mașină de curent continuu.
 
 ```
 Baterie (Table-Based) ─► DC-DC bidirecțional 4 faze ─► condensator 800 V ─┬─► Invertor ─► PMSM YM720 (față)
-   Molicel P50B 190s31p     (20 kHz, decalat 90°)                         ├─► Invertor ─► PMSM YM720 (spate st.)
+   Molicel P50B 190s31p     (20 kHz, faze defazate 90°)                         ├─► Invertor ─► PMSM YM720 (spate st.)
                                                                           └─► Invertor ─► PMSM YM720 (spate dr.)
-                                                         cele trei rotoare ─► inerția vehiculului + rezistențe
+                                                         cele trei rotoare ─► inerția vehiculului + cuplul rezistent
 ```
 
 | Bloc din model | Bloc nativ folosit | Date |
 |---|---|---|
 | Baterie P50B | `Battery (Table-Based)` | curba de descărcare măsurată la 0,2C (etapa 4), DCIR 12,8 mΩ/celulă, 190s31p = 155 Ah, 684 V nominal, 475–798 V |
-| Faza DC 1…4 | bobină + semipunte (`Ideal Semiconductor Switch` + diodă); în varianta medie `Average-Value DC-DC Converter` | L ≈ 107 µH, C bus, f = 20 kHz din etapa 4; R_on SiC |
-| Invertor (în Fata / Spate …) | `Converter (Three-Phase)` + `Six-Pulse Gate Multiplexer`; în varianta medie `Average-Value Voltage Source Converter (Three-Phase)` | 10 kHz, R_on SiC |
+| Faza DC 1…4 | bobină + semipunte (`Ideal Semiconductor Switch` + diodă); în varianta medie `Average-Value DC-DC Converter` | L ≈ 107 µH, f = 20 kHz din etapa 4 (condensatorul circuitului intermediar, 1,78 mF, este blocul `Condensator DC`); R_on SiC |
+| `Invertor trifazat` / `Invertor mediu` (în `Fata`, `Spate stanga`, `Spate dreapta`) | `Converter (Three-Phase)` + `Six-Pulse Gate Multiplexer`; în varianta medie `Average-Value Voltage Source Converter (Three-Phase)` | 10 kHz; R_on SiC doar în varianta cu comutație (în varianta medie invertorul nu are pierderi de conducție) |
 | YM720 | `PMSM` | vezi „Datele motorului” |
 | Senzor abc | `Current Sensor (Three-Phase)` | |
-| Inerție vehicul / Encoder / Cuplu rezistent | `Inertia`, `Ideal Rotational Motion Sensor`, `Ideal Torque Source` | masa vehiculului raportată prin reductorul 4:1, r = 0,35 m |
+| `Inertie vehicul` / `Encoder` / `Cuplu rezistent` | `Inertia`, `Ideal Rotational Motion Sensor`, `Ideal Torque Source` | masa vehiculului raportată prin reductorul 4:1, r = 0,35 m |
 
 ### Comanda (dublu-click pe un motor → **Comanda vectoriala**)
 
@@ -43,10 +51,10 @@ Comandă vectorială (FOC) cu i_d* = 0, în ordinea în care o face un invertor 
 5. `PWM Generator (Three-phase, Two-level)` cu modulație vectorială (SVM) → cele 6 porți ale invertorului
    (varianta medie folosește ieșirea „ModWave” a aceluiași generator).
 
-**Reglare viteza si franare**: PI de viteză → cuplul cerut; limitele de cuplu la motor și la recuperare
+Subsistemul `Reglare viteza si franare`: PI de viteză → cuplul cerut; limitele de cuplu la motor și la recuperare
 (cuplul maxim, puterea maximă / ω, reducerea lângă U_min / U_max și lângă SOC 0 / 1) sunt făcute cu
 `MinMax`, `Divide`, `Saturation`, `Product` și `Saturation Dynamic`; diferența de cuplu la frânare merge la frâna
-mecanică. **Reglare DC-DC**: PI de tensiune pe magistrală → referința de curent pe fază → PI de curent pe fiecare
+mecanică. Subsistemul `Reglare DC-DC`: PI de tensiune pe circuitul intermediar → referința de curent pe fază → PI de curent pe fiecare
 fază → factor de umplere → `PWM Generator` nativ, cu purtătoarea fazei k întârziată cu (k−1)·T/4.
 
 ### Cele două variante
@@ -55,10 +63,10 @@ fază → factor de umplere → `PWM Generator` nativ, cu purtătoarea fazei k �
 |---|---|---|
 | Invertoare / DC-DC | punți cu comutatoare, PWM real | convertoare native cu valori medii, comandate de aceeași comandă |
 | Pas | 1 µs | 10 µs |
-| Simulat implicit | pornirea, 0,1 s | ciclul P3 complet 0–50–0 km/h, 6,6 s |
+| Simulat implicit | pornirea, 0,1 s | ciclul P3 scurtat 0–50–0 km/h (palier 2 s), 6,6 s |
 | Arată | PWM, ondulații, curenții de fază reali | urmărirea vitezei, energia absorbită și recuperată, SOC |
 
-Ciclul complet cu comutație are 6,6 milioane de pași și nu se termină în timp rezonabil (pe GitHub a rulat peste
+Ciclul cu comutație are 6,6 milioane de pași și nu se termină în timp rezonabil (pe GitHub a rulat peste
 85 de minute fără să se termine); de aceea ciclul se rulează pe varianta medie, iar varianta cu comutație arată
 ce se întâmplă în interiorul unei perioade PWM.
 
@@ -69,13 +77,14 @@ YASA nu publică parametrii electrici, deci în `parametri_tractiune.m`:
 
 - **Rs = 22,5 mΩ este calculat** din datele etapei 3: la punctul nominal pierderile sunt P_n(1/η_n − 1) = 7,5 kW,
   din care 50 % în înfășurări, la i_q,n = M_n / K_t;
-- **10 perechi de poli, L_d = L_q = 65 µH, ψ = 0,070 Wb și J = 0,20 kg·m² sunt ipoteze**, verificate automat față
-  de catalog: cu 700 Nm la viteza de colț P_max / M_max = 500 rad/s tensiunea necesară este 404 V ≤ 462 V
+- **10 perechi de poli, L_d = L_q = 65 µH și ψ = 0,070 Wb sunt ipoteze** (J = 0,20 kg·m² este estimarea din etapa 3),
+  verificate automat față de catalog: cu 700 Nm la viteza de colț P_max / M_max = 500 rad/s tensiunea necesară este ≈ 424 V ≤ 462 V
   (= 800 V/√3), iar cu slăbire de câmp maximă se poate ajunge la ≈ 16 500 rot/min > 10 000 rot/min.
   Dacă se schimbă ipotezele și una din condiții nu mai este îndeplinită, construirea modelului se oprește cu un mesaj.
 
 Ciclul P3 rămâne sub viteza de colț, deci nu are nevoie de slăbire de câmp. Rezultatele energetice nu includ
-pierderile de comutație, pierderile în fier și efectele termice.
+pierderile de comutație, pierderile în fier și efectele termice; în varianta medie nici pierderile de conducție din
+invertoare, deci energia absorbită pe ciclu este ușor subestimată.
 
 Fișe de producător: [YASA YM720](https://yasa.com/yasa-series-motors/) · [Molicel P50B](https://www.molicel.com/inr-21700-p50b/).
 
@@ -87,7 +96,7 @@ Fișe de producător: [YASA YM720](https://yasa.com/yasa-series-motors/) · [Mol
 
 Constructorii istorici de mai jos reproduc exemplele de curs (mașina de curent continuu din `MCC_CCA.slx`, chopperele) și
 se lansează explicit cu `ruleaza_exemple_curs`. **Acționarea proiectului este cea cu PMSM de mai sus**; modelele `masina`
-și `ansamblu` de mai jos folosesc o mașină de curent continuu echivalentă și o punte H și sunt păstrate doar ca exemple de curs.
+și `ansamblu` de mai jos folosesc o mașină de curent continuu echivalentă (`ansamblu` și o punte H) și sunt păstrate doar ca exemple de curs.
 
 ### Cerințe
 

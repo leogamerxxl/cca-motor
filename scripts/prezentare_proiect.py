@@ -264,7 +264,7 @@ def main():
       f"ΔI_bat {ro(tr['dI_bat'], 1)} A (intercalare); recuperare {ro(rec['I_bat_med'], 0)} A; U_dc {ro(Dc['U_dc_min'], 1)}…{ro(Dc['U_dc_max'], 1)} V "
       f"la schimbările de sarcină (pante de {ro(cv['simulare']['dcdc']['t_rampa']*1e3, 0)} ms) |")
     w(f"| Chopper în punte H (invertorul echivalent), {ro(Hc['f_pwm']/1e3, 0)} kHz | ΔI = U_dc/(8·L_a·f) = {ro(Hc['dI_max'], 1)} A "
-      f"({ro(100*Hc['dI_max_rel'], 1)} % din I_max) | în modelul Simulink de ansamblu |")
+      f"({ro(100*Hc['dI_max_rel'], 1)} % din I_max) | în exemplul de curs Simulink `ansamblu` (`ruleaza_exemple_curs`) |")
     w(f"| Încărcător {ro(Ci['P_AC']/1e3, 0)} kW: PFC {ro(Ci['U_dc'], 0)} V + coborâtor cu histerezis | CC {ro(Ci['I_CC'], 2)} A ({ro(Ci['C_rate'], 2)}C) până la "
       f"{ro(Ci['U_CV'], 0)} V, CV până la {ro(Ci['I_taiere'], 2)} A; L = {ro(Ci['L']*1e6, 0)} µH (h = {ro(Ci['h'], 1)} A); "
       f"10 → 100 %: {ro(Ci['t_total']/3600, 2)} h | trecerea CC → CV la {ro(Ic['t_CC']*1e3, 1)} ms (mediu: {ro(cv['simulare']['incarcare']['t_CC_s']*1e3, 0)} ms, timp scalat), "
@@ -289,16 +289,16 @@ def main():
     w("| Model | Ce arată | Durata simulată |")
     w("|---|---|---|")
     w("| `cca_tractiune_YM720` | comutația reală (PWM 10/20 kHz, pas 1 µs): curenții de fază, ondulațiile, pornirea | 0,1 s |")
-    w("| `cca_tractiune_YM720_mediu` | aceeași schemă și comandă, cu convertoarele native cu valori medii (pas 10 µs): ciclul P3 0–50–0 km/h cu frânare recuperativă | 6,6 s |")
-    w("| `cca_incarcator_P50B` | încărcătorul CC-CV: CC, CV și oprirea la curentul de tăiere | 0,12 s |")
+    w("| `cca_tractiune_YM720_mediu` | aceeași schemă și comandă, cu convertoarele native cu valori medii (pas 10 µs): ciclul P3 scurtat 0–50–0 km/h (palier 2 s) cu frânare recuperativă | 6,6 s |")
+    w("| `cca_incarcator_P50B` | încărcătorul CC-CV: implicit pornirea în CC; CV și oprirea la curentul de tăiere pornind de la SOC ridicat | 0,12 s |")
     w("")
     w("Rezistența de fază R_s = 22,5 mΩ este calculată din randamentul nominal și cota pierderilor în înfășurări (etapa 3); "
       "numărul de perechi de poli, inductivitățile și fluxul magneților nu sunt publicate de YASA și sunt ipoteze verificate "
-      "automat față de catalog (700 Nm la viteza de colț de 500 rad/s cer 404 V ≤ 462 V la 800 V, iar 10 000 rot/min se pot "
+      "automat față de catalog (700 Nm la viteza de colț de 500 rad/s cer ≈ 424 V ≤ 462 V (= 800 V/√3), iar 10 000 rot/min se pot "
       "atinge cu slăbire de câmp).")
     w("")
     w("În [simulink](simulink), `ruleaza_simulink` rulează modelele de proiect; exemplele de curs cu mașina de curent continuu "
-      "se reproduc separat cu `ruleaza_exemple_curs`. Ipotezele, semnele mărimilor și verificările sunt descrise în "
+      "se reproduc separat cu `ruleaza_exemple_curs`. Ipotezele, convenția de semn și verificările sunt descrise în "
       "[ghidul de simulare](simulink/README.md).")
     w("")
 

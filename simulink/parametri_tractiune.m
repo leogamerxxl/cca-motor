@@ -43,7 +43,7 @@ p.Rs = s.ip.cota_Cu*s.mot.P_n_kW*1e3*(1/s.ip.eta_n-1)/(1.5*iq_n^2);
 Vmax = p.bus/sqrt(3); Imax = s.mot.M_max_Nm/p.Kt;
 w_colt = s.mot.P_max_kW*1e3/s.mot.M_max_Nm;               % viteza de colț [rad/s] = P_max / M_max
 we = p.pp*w_colt;
-v_colt = hypot(p.Rs*Imax - we*p.Lq*Imax, we*p.psi);       % i_d = 0, i_q = I_max
+v_colt = hypot(we*p.Lq*Imax, p.Rs*Imax + we*p.psi);       % i_d = 0: v_d = -ω_e L_q i_q, v_q = R_s i_q + ω_e ψ
 w_max = s.mot.n_max_rpm*pi/30; we_max = p.pp*w_max;
 psi_min = p.psi - p.Ld*Imax;                              % slăbire de câmp maximă (i_d = -I_max)
 p.verificare = struct('Imax_A',Imax,'w_colt_rad_s',w_colt,'U_colt_V',v_colt,'Umax_faza_V',Vmax, ...

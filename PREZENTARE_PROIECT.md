@@ -153,7 +153,7 @@ Harta de randament: η_max = 96,00 % la 4 917 rot/min și 347 Nm; η ≥ 95 % pe
 | Bloc | Calcul | Simulare cu comutație |
 |---|---|---|
 | DC-DC bidirecțional, 4 faze, 20 kHz, Wolfspeed CAB760M12HM3 (semipunte SiC 1200 V) | P = 559 kW; D = 1 − U_bat/U_dc = 0,05…0,406 (trecere directă peste U_bat = 760 V); I_bat max 1 202 A; L = U_bat·D/(ΔI·f_s) = 107,1 µH/fază; C ≥ 1 775 µF; pierderi 2,60 kW | tracțiune: D = 0,2344 (teoretic 0,2345), ΔI pe fază 68,3 A (formula 67,1), ΔI_bat 9,0 A (intercalare); recuperare −392 A; U_dc 791,6…811,9 V la schimbările de sarcină (pante de 2 ms) |
-| Chopper în punte H (invertorul echivalent), 10 kHz | ΔI = U_dc/(8·L_a·f) = 18,3 A (3,9 % din I_max) | în modelul Simulink de ansamblu |
+| Chopper în punte H (invertorul echivalent), 10 kHz | ΔI = U_dc/(8·L_a·f) = 18,3 A (3,9 % din I_max) | în exemplul de curs Simulink `ansamblu` (`ruleaza_exemple_curs`) |
 | Încărcător 22 kW: PFC 880 V + coborâtor cu histerezis | CC 26,75 A (0,17C) până la 798 V, CV până la 1,55 A; L = 605 µH (h = 8,0 A); 10 → 100 %: 5,31 h | trecerea CC → CV la 20,6 ms (mediu: 20 ms, timp scalat), oprire la 74,9 ms (74,7) |
 
 Încărcarea completă (model mediu): CC 5,16 h, total 5,31 h; din rețea 100,22 kWh, stocat 96,94 kWh.
@@ -167,12 +167,12 @@ Acționarea este modelată direct cu blocurile native Simscape Electrical, nu cu
 | Model | Ce arată | Durata simulată |
 |---|---|---|
 | `cca_tractiune_YM720` | comutația reală (PWM 10/20 kHz, pas 1 µs): curenții de fază, ondulațiile, pornirea | 0,1 s |
-| `cca_tractiune_YM720_mediu` | aceeași schemă și comandă, cu convertoarele native cu valori medii (pas 10 µs): ciclul P3 0–50–0 km/h cu frânare recuperativă | 6,6 s |
-| `cca_incarcator_P50B` | încărcătorul CC-CV: CC, CV și oprirea la curentul de tăiere | 0,12 s |
+| `cca_tractiune_YM720_mediu` | aceeași schemă și comandă, cu convertoarele native cu valori medii (pas 10 µs): ciclul P3 scurtat 0–50–0 km/h (palier 2 s) cu frânare recuperativă | 6,6 s |
+| `cca_incarcator_P50B` | încărcătorul CC-CV: implicit pornirea în CC; CV și oprirea la curentul de tăiere pornind de la SOC ridicat | 0,12 s |
 
-Rezistența de fază R_s = 22,5 mΩ este calculată din randamentul nominal și cota pierderilor în înfășurări (etapa 3); numărul de perechi de poli, inductivitățile și fluxul magneților nu sunt publicate de YASA și sunt ipoteze verificate automat față de catalog (700 Nm la viteza de colț de 500 rad/s cer 404 V ≤ 462 V la 800 V, iar 10 000 rot/min se pot atinge cu slăbire de câmp).
+Rezistența de fază R_s = 22,5 mΩ este calculată din randamentul nominal și cota pierderilor în înfășurări (etapa 3); numărul de perechi de poli, inductivitățile și fluxul magneților nu sunt publicate de YASA și sunt ipoteze verificate automat față de catalog (700 Nm la viteza de colț de 500 rad/s cer ≈ 424 V ≤ 462 V (= 800 V/√3), iar 10 000 rot/min se pot atinge cu slăbire de câmp).
 
-În [simulink](simulink), `ruleaza_simulink` rulează modelele de proiect; exemplele de curs cu mașina de curent continuu se reproduc separat cu `ruleaza_exemple_curs`. Ipotezele, semnele mărimilor și verificările sunt descrise în [ghidul de simulare](simulink/README.md).
+În [simulink](simulink), `ruleaza_simulink` rulează modelele de proiect; exemplele de curs cu mașina de curent continuu se reproduc separat cu `ruleaza_exemple_curs`. Ipotezele, convenția de semn și verificările sunt descrise în [ghidul de simulare](simulink/README.md).
 
 ## 9. Concluzii
 
