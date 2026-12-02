@@ -162,9 +162,17 @@ Harta de randament: η_max = 96,00 % la 4 917 rot/min și 347 Nm; η ≥ 95 % pe
 
 ## 8. Modelele Simulink (MATLAB R2023b)
 
-Simularea de proiect folosește blocuri fizice Simscape Electrical: bateria Molicel P50B 190s31p, DC–DC bidirecțional intercalat, trei invertoare trifazate și trei PMSM parametrizate pentru studiul YM720. Ciclul P3 include tracțiune și frânare recuperativă. Încărcătorul CC–CV folosește aceeași baterie.
+Acționarea este modelată direct cu blocurile native Simscape Electrical, nu cu echivalentul de curent continuu din C3: bateria `Battery (Table-Based)` cu curba măsurată a celulei Molicel P50B (190s31p), DC-DC-ul bidirecțional cu 4 faze intercalate, iar pentru fiecare din cele trei motoare YM720 un invertor `Converter (Three-Phase)` și un bloc `PMSM`. Comanda vectorială este construită din blocuri: `Park Transform`, regulatoare PI pe d și q, decuplare, `Inverse Park Transform` și `PWM Generator (Three-phase, Two-level)` cu modulație vectorială (SVM); limitele de cuplu și de putere și împărțirea frânării între motor și frâna mecanică sunt făcute tot cu blocuri Simulink.
 
-În [simulink](simulink), `ruleaza_simulink` rulează modelele de proiect. Exemplele MCC și SPS se pot reproduce cu `ruleaza_exemple_curs`. Ipotezele electrice ale YM720, semnele mărimilor și verificările pe date măsurate în simulare sunt descrise în [ghidul de simulare](simulink/README.md).
+| Model | Ce arată | Durata simulată |
+|---|---|---|
+| `cca_tractiune_YM720` | comutația reală (PWM 10/20 kHz, pas 1 µs): curenții de fază, ondulațiile, pornirea | 0,1 s |
+| `cca_tractiune_YM720_mediu` | aceeași schemă și comandă, cu convertoarele native cu valori medii (pas 10 µs): ciclul P3 0–50–0 km/h cu frânare recuperativă | 6,6 s |
+| `cca_incarcator_P50B` | încărcătorul CC-CV: CC, CV și oprirea la curentul de tăiere | 0,12 s |
+
+Rezistența de fază R_s = 22,5 mΩ este calculată din randamentul nominal și cota pierderilor în înfășurări (etapa 3); numărul de perechi de poli, inductivitățile și fluxul magneților nu sunt publicate de YASA și sunt ipoteze verificate automat față de catalog (700 Nm la viteza de colț de 500 rad/s cer 404 V ≤ 462 V la 800 V, iar 10 000 rot/min se pot atinge cu slăbire de câmp).
+
+În [simulink](simulink), `ruleaza_simulink` rulează modelele de proiect; exemplele de curs cu mașina de curent continuu se reproduc separat cu `ruleaza_exemple_curs`. Ipotezele, semnele mărimilor și verificările sunt descrise în [ghidul de simulare](simulink/README.md).
 
 ## 9. Concluzii
 
