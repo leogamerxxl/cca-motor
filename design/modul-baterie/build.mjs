@@ -52,15 +52,15 @@ const STRAP_Y = 199;
 
 // Assemblies. `ride` names the spring that moves an item; `piece` the assembly it highlights with.
 const RIDES = {
-  legatura: [0, 0, 80],
-  senzori: [0, 0, 125],
-  bms: [0, 85, 0],
-  bare: [0, 0, 62],
-  latP: [0, 48, 0],
-  latM: [0, -48, 0],
+  legatura: [0, 0, 150],
+  senzori: [0, 0, 175],
+  bms: [0, 95, 0],
+  bare: [0, 0, 112],
+  latP: [0, 52, 0],
+  latM: [0, -52, 0],
   capP: [45, 0, 0],
-  capM: [-45, 0, 0],
-  bloc: [0, 0, 44],
+  capM: [-52, 0, 0],
+  bloc: [0, 0, 38],
   racire: [0, 0, 0],
   stand: [0, 0, 0],
 };
