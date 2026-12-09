@@ -308,6 +308,23 @@ const Q_Ah = e2(`${V}.baterie.Cap_Ah`);
 const un = AUT.un_motor ?? {};
 const soc3 = AUT.soc_final ?? (AUT.rezerva_pct != null ? AUT.rezerva_pct / 100 : null);
 const soc1 = un.soc_final ?? (un.rezerva_pct != null ? un.rezerva_pct / 100 : null);
+// Rezerva cerută (30 %) este o rezervă de ENERGIE: partea din energia bateriei rămasă la SOC-ul final,
+// ∫_0^soc OCV dq / ∫_0^1 OCV dq cu curba OCV a modelului (aceeași formulă ca simulink/stare_ci.py rezerva_energie).
+// Se ia valoarea scrisă de verifica_vehicul (rezerva_energie_pct) dacă există.
+const fractieEnergie = (sq) => {
+	const sb = TR?.soc, uo = TR?.ocv;
+	if (sq == null || !Array.isArray(sb) || !Array.isArray(uo)) return null;
+	const E = [0];
+	for (let k = 0; k < sb.length - 1; k++) E.push(E[k] + ((sb[k + 1] - sb[k]) * (uo[k] + uo[k + 1])) / 2);
+	const x = Math.min(Math.max(sq, sb[0]), sb[sb.length - 1]);
+	let k = 0;
+	while (k < sb.length - 2 && sb[k + 1] <= x) k++;
+	const u = uo[k] + ((uo[k + 1] - uo[k]) * (x - sb[k])) / (sb[k + 1] - sb[k]);
+	return (E[k] + ((uo[k] + u) / 2) * (x - sb[k])) / E[E.length - 1];
+};
+const en3 = AUT.rezerva_energie_pct != null ? AUT.rezerva_energie_pct / 100 : fractieEnergie(soc3);
+const en1 = un.rezerva_energie_pct != null ? un.rezerva_energie_pct / 100 : fractieEnergie(soc1);
+if (en3 == null || en1 == null) avertismente.push('nu se poate calcula rezerva de energie (lipsesc soc/ocv din parametri_tractiune.json)');
 if (soc3 == null) avertismente.push('lipsește simulink:vehicul_autonomie.soc_final');
 if (soc1 == null) avertismente.push('lipsește simulink:vehicul_autonomie.un_motor.soc_final');
 
@@ -384,12 +401,14 @@ Object.assign(date, {
 			consum_Wh_km: AUT.consum_Wh_km ?? null,
 			soc_final: soc3,
 			Q_scos_Ah: soc3 != null && Q_Ah != null ? (1 - soc3) * Q_Ah : null,
+			E_rest: en3,
 		},
 		unul: {
 			E_kWh: un.energie_kWh ?? null,
 			consum_Wh_km: un.consum_Wh_km ?? null,
 			soc_final: soc1,
 			Q_scos_Ah: soc1 != null && Q_Ah != null ? (1 - soc1) * Q_Ah : null,
+			E_rest: en1,
 		},
 		// regimul staționar la 50 km/h (etapa 3): cuplul și pierderile pe motor
 		T_motor_3: pal(3).T_motor ?? null,

@@ -392,7 +392,7 @@ def build_materials(glow=True):
     M["garnitura"] = principled("Garnitura_neagra", (0.02, 0.02, 0.022), 0.0, 0.5)
     M["fir_al"] = principled("Fir_Al_bond", (0.88, 0.88, 0.9), 1.0, 0.22)
     M["suport"] = grain(principled("Suport_celule_PC", (0.03, 0.032, 0.036), 0.0, 0.40), 2000, 0.03)
-    M["capac_pachet"] = grain(principled("Capac_pachet_vopsit", (0.16, 0.165, 0.175), 0.7, 0.34, coat=0.3,
+    M["capac_pachet"] = grain(principled("Capac_pachet_vopsit", (0.075, 0.078, 0.085), 0.6, 0.36, coat=0.3,
                                          coat_rough=0.12), 3000, 0.04)
     # celule luminoase (opțiunea „glow”): emisie cyan pe capetele celulelor
     glow_str = 3.0 if glow else 0.0
@@ -403,6 +403,9 @@ def build_materials(glow=True):
     # suportul superior al celulelor, translucid și luminat din interior (doar în varianta „glow”)
     M["suport_glow"] = principled("Suport_celule_glow", (0.02, 0.06, 0.10), 0.0, 0.35, emis=(0.10, 0.55, 1.0),
                                   emis_str=0.22 if glow else 0.0)
+    # varianta „glow” a barelor de sus: rețeaua de benzi luminează cyan (citirea „tehnologică” din 6.webp)
+    M["bara_glow"] = principled("Bara_glow", (0.3, 0.6, 0.8), 0.5, 0.3, emis=(0.10, 0.58, 1.0),
+                                emis_str=1.4 if glow else 0.0)
     M["capac_celula"] = grain(principled("Capac_plus_nichel", (0.78, 0.76, 0.72), 1.0, 0.18), 3000, 0.03)
     M["hartie_izolatoare"] = grain(principled("Inel_hartie_izolatoare", (0.86, 0.80, 0.62), 0.0, 0.55), 4000, 0.06)
     M["polimer_gri"] = grain(principled("Polimer_PA66_GF", (0.10, 0.105, 0.11), 0.0, 0.45), 2600, 0.04,
@@ -1756,8 +1759,9 @@ def build_module(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), s=1.0,
     part(f"{tag}_Celule_10s31p", mesh_cells_block(M, "celule_glow" if glow else "celule", glow), root)
     part(f"{tag}_Suport_superior", mesh_holder(M, "suport_sup_glow" if glow else "suport_sup", L["upperBottom"],
                                                L["upperTop"], 9.6, glow), root, expl=E(0, 0, 55))
-    bs = part(f"{tag}_Bare_sus", mesh_busbars(M, "bare_sus", TOP_GROUPS, L["upperTop"], L["topBar"], 7.2,
-                                               "cupru_bara", ladder=8.2), root, expl=E(0, 0, 105))
+    bs = part(f"{tag}_Bare_sus", mesh_busbars(M, "bare_sus_glow" if glow else "bare_sus", TOP_GROUPS, L["upperTop"],
+                                               L["topBar"], 7.2, "bara_glow" if glow else "cupru_bara", ladder=8.2),
+              root, expl=E(0, 0, 105))
     if not light:
         part(f"{tag}_Fire_bond", mesh_bonds(M), bs)
     for k, j in enumerate((0, L["rows"] - 1)):
@@ -1899,7 +1903,7 @@ def mesh_tray(M):
         for r in range(9):
             x = rows[r] + PK["slot"] / 2 + PK["cross"] / 2
             box(bm, (x, 0, f + 44.0), (PK["cross"], W - 2 * sw, 88.0), 1)
-        return finish(bm, "Pachet_cuva", [M["alu_turnat"], M["alu_periat_x"], M["otel_negru"]], angle=30, bevel=1.5,
+        return finish(bm, "Pachet_cuva", [M["alu_grafit"], M["alu_periat_x"], M["otel_negru"]], angle=30, bevel=1.5,
                       bseg=2)
     return cached("pachet_cuva", mk)
 
@@ -2753,7 +2757,7 @@ def studio_mats():
     sm = {}
     sm["gri"] = principled("Fundal_gri", (0.42, 0.43, 0.45), 0.0, 0.75)
     sm["alb"] = principled("Fundal_alb", (0.72, 0.72, 0.73), 0.0, 0.7)
-    sm["albastru"] = principled("Podea_albastra_lucioasa", (0.012, 0.022, 0.04), 0.0, 0.16, spec=0.5)
+    sm["albastru"] = principled("Podea_albastra_lucioasa", (0.012, 0.022, 0.04), 0.0, 0.26, spec=0.5)
     sm["negru_lucios"] = principled("Podea_neagra_lucioasa", (0.006, 0.006, 0.007), 0.0, 0.16, spec=0.5)
     sm["masa"] = grain(principled("Masa_aluminiu_periat", (0.25, 0.26, 0.28), 1.0, 0.32, aniso=0.6), 600, 0.05,
                        stretch=(1, 90, 1))
@@ -2902,7 +2906,7 @@ def shot_motor_explodat(M, SM):
     area(st, "L_lateral_st", (-1.8, 0.2, 0.2), T0, 0.2, 1.4, E=1.5, color=(0.92, 0.96, 1.0), spread=45)
     area(st, "L_umplere", (0.1, -2.2, 0.0), T0, 2.0, 1.0, E=0.25, spread=120)
     # camera puțin sub axă: capătul apropiat (stânga) apare mai sus -> linia coboară spre dreapta, ca în 5.webp
-    cam = camera(st, "C_motor_explodat", (-1.02, -1.22, -0.16), (0.03, 0.0, 0.0), 47.0, 9.0, (0.0, 0.0, 0.0),
+    cam = camera(st, "C_motor_explodat", (-1.02, -1.22, -0.16), (0.03, 0.0, 0.0), 44.0, 9.0, (0.0, 0.0, 0.0),
                  shift=(0.0, 0.0), roll=4.0)
     SHOT["motor_explodat"] = dict(colls=["A_motor_explodat", "S_motor_explodat"], cam=cam, world=w,
                                   roots=[(root, 1.0)], samples=40,
@@ -2966,12 +2970,13 @@ def shot_unitate_spate(M, SM):
     w = world_studio("W_negru_us", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.012, 0.012, 0.014), DARK_BOXES, 1.0)
     cyclorama(st, "Podea_neagra", SM["negru_lucios"], 20.0, 10.0, 8.0, 3.0, 6.0, z0=-0.20)
     T0 = (0.30, 0.0, 0.25)
-    area(st, "L_cheie", (-0.5, -1.4, 1.9), T0, 1.8, 0.9, E=2.4, color=(1.0, 0.98, 0.95), spread=80)
+    area(st, "L_cheie", (-0.5, -1.4, 1.9), T0, 1.8, 0.9, E=1.6, color=(1.0, 0.98, 0.95), spread=80)
+    area(st, "L_reductor", (1.2, -1.2, 0.9), (0.75, 0.0, 0.2), 1.0, 0.6, E=1.6, color=(1.0, 0.98, 0.95), spread=70)
     area(st, "L_contur_sus", (0.7, 1.6, 1.5), T0, 3.0, 0.2, E=5.0, color=(0.92, 0.96, 1.0), spread=40)
     area(st, "L_contur_st", (-1.5, 1.0, 0.6), T0, 0.2, 2.0, E=3.0, color=(1.0, 0.96, 0.92), spread=40)
     area(st, "L_lateral_dr", (2.1, -0.6, 0.6), T0, 0.3, 1.8, E=2.0, color=(1.0, 0.95, 0.9), spread=45)
     area(st, "L_umplere", (0.0, -2.4, 0.3), T0, 2.0, 1.0, E=0.25, spread=120)
-    cam = camera(st, "C_unitate_spate", (-0.95, -1.80, 0.95), (0.36, 0.0, 0.26), 52.0, 8.0, (0.25, 0.0, 0.25))
+    cam = camera(st, "C_unitate_spate", (-0.85, -1.85, 0.95), (0.42, 0.0, 0.27), 50.0, 8.0, (0.30, 0.0, 0.25))
     SHOT["unitate_spate"] = dict(colls=["A_unitate_spate", "S_unitate_spate"], cam=cam, world=w,
                                  roots=[(root, 1.0)], samples=40,
                                  comp=dict(bloom=0.10, threshold=1.6, size=6, vignette=0.35))
@@ -3009,8 +3014,8 @@ def shot_platforma(M, SM):
                      [(-120.0, 60.0, 90.0, 30.0, 1.0), (90.0, 30.0, 140.0, 12.0, 1.2), (180.0, 20.0, 30.0, 30.0, 0.7),
                       (0.0, 20.0, 30.0, 30.0, 0.7)], 1.0)
     T0 = (0.0, 0.0, 0.45)
-    area(st, "L_cheie", (-1.5, -2.5, 5.2), T0, 5.0, 3.0, E=1.5, color=(0.92, 0.96, 1.0), spread=90)
-    area(st, "L_contur", (-4.5, 3.0, 2.4), T0, 6.0, 0.6, E=2.6, color=(0.85, 0.92, 1.0), spread=50)
+    area(st, "L_cheie", (-1.5, -2.5, 5.2), T0, 5.0, 3.0, E=0.9, color=(0.92, 0.96, 1.0), spread=90)
+    area(st, "L_contur", (-4.5, 3.0, 2.4), T0, 6.0, 0.6, E=2.2, color=(0.85, 0.92, 1.0), spread=50, glossy=False)
     area(st, "L_lateral", (5.0, 2.0, 1.6), T0, 0.6, 4.0, E=1.4, color=(1.0, 0.97, 0.92), spread=60)
     area(st, "L_umplere", (4.0, -4.5, 1.5), T0, 4.0, 2.0, E=0.35, spread=120)
     cam = camera(st, "C_platforma", (4.6, -4.7, 4.05), (-0.05, 0.05, 0.36), 36.0, 14.0, None)
@@ -3026,8 +3031,8 @@ def shot_celula_macro(M, SM):
     mod = build_module(None, "Modul", M, rot=Euler((0, 0, rz)), s=1.0, glow=False, light=False)
     zt = MOD["topBar"]
     cell = build_cell_hero(mod, "Celula_P50B", M, loc=(300.0, -66.0, zt), rot=Euler((0, 0, math.radians(30))))
-    cell2 = build_cell_hero(mod, "Celula_P50B_culcata", M, loc=(255.0, -95.0, zt + CELL["d"] / 2),
-                            rot=Euler((math.radians(90), 0, math.radians(-62))))
+    cell2 = build_cell_hero(mod, "Celula_P50B_culcata", M, loc=(392.0, -22.0, zt + CELL["d"] / 2),
+                            rot=Euler((math.radians(90), 0, math.radians(-100))))
     st = new_collection("S_celula_macro")
     cyclorama(st, "Masa", SM["negru_lucios"], 6.0, 3.0, 3.0, 0.5, 1.2)
     w = world_studio("W_macro", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.015, 0.016, 0.02), DARK_BOXES, 1.0)
@@ -3041,8 +3046,8 @@ def shot_celula_macro(M, SM):
     area(st, "L_contur_st", tuple(T0 + Vector((-0.50, 0.25, 0.10))), tuple(T0), 0.05, 0.4, E=4.0,
          color=(1.0, 0.94, 0.88), spread=40)
     area(st, "L_umplere", tuple(T0 + Vector((0.40, -0.45, 0.05))), tuple(T0), 0.4, 0.4, E=0.3, spread=120)
-    cam_loc = Vector(Wp((415.0, -330.0, zt + 120.0)))
-    cam = camera(st, "C_celula_macro", tuple(cam_loc), tuple(T0 + Vector((0.0, 0.0, -0.012))), 100.0, 2.8,
+    cam_loc = Vector(Wp((520.0, -560.0, zt + 300.0)))
+    cam = camera(st, "C_celula_macro", tuple(cam_loc), tuple(T0 + Vector((0.012, 0.0, -0.008))), 100.0, 2.8,
                  tuple(T0 + Vector((0.0, 0.0, 0.0))))
     SHOT["celula_macro"] = dict(colls=["A_celula_macro", "S_celula_macro"], cam=cam, world=w,
                                 roots=[(mod, 0.0), (cell, 0.0), (cell2, 0.0)], samples=40,

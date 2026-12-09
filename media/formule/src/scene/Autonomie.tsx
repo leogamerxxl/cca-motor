@@ -62,11 +62,11 @@ const TOK: Tok[] = [
 	{id: 'dt', el: <span><Mn>d</Mn><Mv>t</Mv></span>},
 ];
 
-/** Starea de încărcare (0..1) a bateriei de-a lungul scenei. */
+/** Energia rămasă în baterie (0..1) de-a lungul scenei; cerința de 30 % este o rezervă de energie. */
 const soc = (f: number) => {
-	if (f < T_REW0) return track(f, [[T_RUN1, 1], [T_SOS1, A.trei.soc_final, E.lin]]);
-	if (f < T_RUN2) return track(f, [[T_REW0, A.trei.soc_final], [T_REW1, 1, E.inOut]]);
-	return track(f, [[T_RUN2, 1], [T_SOS2, A.unul.soc_final, E.lin]]);
+	if (f < T_REW0) return track(f, [[T_RUN1, 1], [T_SOS1, A.trei.E_rest, E.lin]]);
+	if (f < T_RUN2) return track(f, [[T_REW0, A.trei.E_rest], [T_REW1, 1, E.inOut]]);
+	return track(f, [[T_RUN2, 1], [T_SOS2, A.unul.E_rest, E.lin]]);
 };
 const dist = (f: number) => {
 	if (f < T_REW0) return track(f, [[T_RUN1, 0], [T_SOS1, A.distanta_km, E.lin]]);
@@ -278,8 +278,8 @@ export const Autonomie: React.FC = () => {
 						{frana}
 					</g>
 
-					<Impact frame={f} la={T_SOS1} x={1600} y={barY0 + barH * (1 - A.trei.soc_final)} r={120} color={C.magenta} />
-					<Impact frame={f} la={T_SOS2} x={1600} y={barY0 + barH * (1 - A.unul.soc_final)} r={110} color={C.verde} />
+					<Impact frame={f} la={T_SOS1} x={1600} y={barY0 + barH * (1 - A.trei.E_rest)} r={120} color={C.magenta} />
+					<Impact frame={f} la={T_SOS2} x={1600} y={barY0 + barH * (1 - A.unul.E_rest)} r={110} color={C.magenta} />
 
 					{/* indicatorul SOC */}
 					<g opacity={fin}>
@@ -336,11 +336,11 @@ export const Autonomie: React.FC = () => {
 							n={
 								<span>
 									<span style={{fontFamily: 'KaTeX_Size1'}}>∫</span>
-									<Vi b="i" s="bat" /> <Mn>d</Mn>
+									<Vi b="P" s="bat" /> <Mn>d</Mn>
 									<Mv>t</Mv>
 								</span>
 							}
-							d={<Vi b="Q" s="bat" />}
+							d={<Vi b="W" s="bat" />}
 							size={0.72}
 						/>
 					</div>
@@ -350,7 +350,7 @@ export const Autonomie: React.FC = () => {
 			{/* verdictele */}
 			{f >= T_SOS1 && f < T_REW0 + 6 ? (
 				<Eticheta x={BX} y={240} size={40} weight={800} color={C.magenta} scale={pop(f, T_SOS1, 30, 8)}>
-					1 − {ro(A.trei.Q_scos_Ah, 1)} Ah / {ro(A.Q_Ah, 0)} Ah = {ro(A.trei.soc_final * 100, 1)} % &lt; {ro(REZ * 100, 0)} % ✗
+					SOC {ro(A.trei.soc_final * 100, 1)} % → energie rămasă {ro(A.trei.E_rest * 100, 1)} % &lt; {ro(REZ * 100, 0)} % ✗
 				</Eticheta>
 			) : null}
 			{f >= T_REW0 && f < T_RUN2 + 10 ? (
@@ -359,8 +359,8 @@ export const Autonomie: React.FC = () => {
 				</Eticheta>
 			) : null}
 			{f >= T_SOS2 && f < T_REGEN + 4 ? (
-				<Eticheta x={BX} y={240} size={40} weight={800} color={C.verde} scale={pop(f, T_SOS2, 30, 8)}>
-					1 − {ro(A.unul.Q_scos_Ah, 1)} Ah / {ro(A.Q_Ah, 0)} Ah = {ro(A.unul.soc_final * 100, 1)} % ≥ {ro(REZ * 100, 0)} % ✓
+				<Eticheta x={BX} y={240} size={40} weight={800} color={C.amber} scale={pop(f, T_SOS2, 30, 8)}>
+					SOC {ro(A.unul.soc_final * 100, 1)} % → energie {ro(A.unul.E_rest * 100, 1)} % &lt; {ro(REZ * 100, 0)} % ✗ (aproape)
 				</Eticheta>
 			) : null}
 
@@ -397,10 +397,9 @@ export const Autonomie: React.FC = () => {
 			<FlashEcran frame={f} la={[T_SOS1, T_SOS2]} color={f < T_SOS2 ? '#ff3d9a' : '#ffffff'} />
 			<Titlu frame={f} nr={10} text="Autonomia și rezerva bateriei" />
 			<Concluzie frame={f} la={T_FINAL} size={33}>
-				Cu 3 motoare cuplate, pierderile de mers în gol lasă doar <b style={{color: C.magenta}}>{ro(A.trei.soc_final * 100, 1)} %</b> &lt; {ro(REZ * 100, 0)} % după{' '}
-				{ro(A.distanta_km, 0)} km;
+				Cu 3 motoare cuplate rămân doar <b style={{color: C.magenta}}>{ro(A.trei.E_rest * 100, 1)} %</b> din energie după {ro(A.distanta_km, 0)} km;
 				<br />
-				decuplând motoarele nefolosite: <b style={{color: C.verde}}>{ro(A.unul.soc_final * 100, 1)} %</b> ✓. La frânare,{' '}
+				decuplând motoarele nefolosite urcă la <b style={{color: C.amber}}>{ro(A.unul.E_rest * 100, 1)} %</b> — tot sub {ro(REZ * 100, 0)} %. La frânare,{' '}
 				<b style={{color: C.verde}}>{ro(A.cota_rec * 100, 0)} %</b> din forță e recuperată electric.
 			</Concluzie>
 		</AbsoluteFill>
