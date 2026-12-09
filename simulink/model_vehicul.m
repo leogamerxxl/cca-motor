@@ -140,7 +140,7 @@ B('Baterie P50B 190s31p',dsb);
 bat=[mdl '/Baterie P50B 190s31p'];
 dp=get_param(bat,'DialogParameters'); nume=fieldnames(dp);
 for k=1:numel(nume), fprintf('  %-16s %s\n',nume{k},dp.(nume{k}).Prompt); end
-seteaza(bat,{'BattChargeMax','pv.Ah_cel','Em','pv.ocv_cel','CapLUTBp','pv.soc_bp','RInt','pv.R_tab', ...
+seteaza(bat,{'CapacityCtrl','Parameter','OutputVlt','Unfiltered','BattChargeMax','pv.Ah_cel','Em','pv.ocv_cel','CapLUTBp','pv.soc_bp','RInt','pv.R_tab', ...
     'BattTempBp','pv.T_bp','CapSOCBp','pv.soc_R','Ns','pv.Ns','Np','pv.Np','BattCapInit','pv.Ah_cel*pv.soc0'});
 K('Temperatura baterie [K]','pv.Tbat');
 ph=get_param(bat,'PortHandles'); fprintf('Datasheet Battery: %d intrări, %d ieșiri\n',numel(ph.Inport),numel(ph.Outport));
@@ -202,13 +202,12 @@ save_system(mdl,fullfile(base,'modele',[mdl '.slx']));
 end
 
 function seteaza(b,pereche)
-% Parametrii blocului Datasheet Battery, cu mesaj clar dacă un nume diferă în versiunea instalată.
-for k=1:2:numel(pereche)
-    try
-        set_param(b,pereche{k},pereche{k+1});
-    catch e
-        error('Datasheet Battery: parametrul %s nu a putut fi setat (%s).',pereche{k},e.message);
-    end
+% Parametrii blocului Datasheet Battery se setează într-un singur apel: tabelele și punctele lor de
+% sprijin trebuie să aibă aceleași dimensiuni când se evaluează masca (setate pe rând, nu se potrivesc).
+try
+    set_param(b,pereche{:});
+catch e
+    error('Datasheet Battery: parametrii nu au putut fi setați (%s).',e.message);
 end
 end
 
