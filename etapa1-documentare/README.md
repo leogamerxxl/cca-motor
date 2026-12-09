@@ -1,4 +1,6 @@
-# Etapa 1 – Documentare
+[← Pas anterior](../README.md) · [Acasă](../README.md) · [Pas următor →](../etapa-calcul-1/README.md)
+
+# Etapa 1 – Documentare (Pas 1, suportul P1)
 
 **Tipul de vehicul ales:** automobil electric de înaltă performanță (GT / super-sport).
 **Vehicul de referință:** Mercedes-AMG Concept GT XX (concept, iunie 2025) și versiunea sa de serie,
@@ -14,7 +16,13 @@ Fișierul de lucru este [`CCA_Etapa1_Documentare.xlsx`](CCA_Etapa1_Documentare.x
 
 Fișierul se regenerează cu `python3 build_etapa1.py CCA_Etapa1_Documentare.xlsx`.
 
-Etapa următoare (calculele P2 / P3 – puterea mașinii electrice, energia și bateria): [`../etapa2-calcule`](../etapa2-calcule/README.md).
+Pasul următor este calculul de dinamică al vehiculului de referință (cursul C1): [`../etapa-calcul-1`](../etapa-calcul-1/README.md).
+Apoi urmează calculele P2 / P3 (puterea mașinii electrice, energia și bateria): [`../etapa2-calcule`](../etapa2-calcule/README.md).
+
+**De ce 11 vehicule în tabel, dar 10 în calcule.** Tabelul are 11 vehicule de la 10 producători: Mercedes-AMG apare de
+două ori, cu conceptul GT XX și cu GT 63 de serie. Tema se calculează pentru vehiculul mediu al vehiculelor **de serie**
+(vezi observațiile de mai jos), deci conceptul GT XX nu intră în medie. Rămân 10 vehicule; datele lor sunt în
+[`../etapa2-calcule/date/date_documentare.csv`](../etapa2-calcule/date/date_documentare.csv).
 
 ## Tabel comparativ (rezumat)
 
@@ -51,9 +59,10 @@ automat, așa că o parte din valorile lor rămân marcate „S” (sursă secun
 - Valorile marcate „S” (sursă secundară) în Excel trebuie verificate pe pagina producătorului înainte de predare
   (Tesla, Maserati, Xiaomi, Yangwang – masă/tensiune, Lotus – masă, Concept GT XX – baterie).
 
-## Date pentru etapa 5
+## Date pentru calculul de dinamică (Pas 2, `etapa-calcul-1`)
 
-Date pentru calculul de dinamică longitudinală (cursul C1) – Mercedes-AMG GT 63 4MATIC+ 4-Door Coupé.
+Date pentru calculul de dinamică longitudinală (cursul C1, folderul [`../etapa-calcul-1`](../etapa-calcul-1/README.md)) –
+Mercedes-AMG GT 63 4MATIC+ 4-Door Coupé.
 Sursa principală: [comunicatul de lansare Mercedes-Benz Media, 20.05.2026](https://media.mercedes-benz.com/en/article/c8b7109f-2287-4070-b776-9204da1513ef)
 (tabel tehnic) și [articolul despre motorul cu flux axial](https://media.mercedes-benz.com/en/article/bebac2af-acdc-465a-9538-adb0bf3d8ccf).
 

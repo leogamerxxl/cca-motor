@@ -1,7 +1,13 @@
-# Etapa 1 de calcul – dinamica longitudinală a vehiculului
+[← Pas anterior](../etapa1-documentare/README.md) · [Acasă](../README.md) · [Pas următor →](../etapa2-calcule/README.md)
+
+# Etapa 1 de calcul – dinamica longitudinală a vehiculului (Pas 2, cursul C1)
 
 **Vehicul:** Mercedes-AMG GT 63 4MATIC+ 4-Door Coupé (versiunea de serie a Concept AMG GT XX)
 **Metodă:** relațiile (1)–(50) din „Noțiuni generale de dinamica vehiculului” (curs CCA C1, L. Popescu, UPB)
+
+Acest calcul este un control pe vehiculul de referință, cu ipotezele cursului C1. Tema proiectului se dimensionează
+în pasul următor, [`../etapa2-calcule`](../etapa2-calcule/README.md), pentru vehiculul mediu și cu ipotezele
+suporturilor P2–P3 (de aceea unele valori diferă; legătura este explicată acolo).
 
 | Fișier | Conținut |
 |---|---|

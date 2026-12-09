@@ -1,4 +1,6 @@
-# Etapa 2 – Calcule de dimensionare (Proiect P2 și P3)
+[← Pas anterior](../etapa-calcul-1/README.md) · [Acasă](../README.md) · [Pas următor →](../etapa3-tema-motor/README.md)
+
+# Etapa 2 – Calcule de dimensionare (Pas 3, Proiect P2 și P3)
 
 Calculele cerute în suporturile **CCA – Proiect P2** (07.10.2026) și **CCA – Proiect P3** (14.10.2026):
 
@@ -11,6 +13,10 @@ Calculele cerute în suporturile **CCA – Proiect P2** (07.10.2026) și **CCA �
 Conform suportului („se preiau datele medii rezultate din faza de documentare”), tema se calculează pentru
 **vehiculul mediu** al celor 10 vehicule de serie din tabelul etapei 1. Același calcul este făcut și pentru vehiculul
 de referință **Mercedes-AMG GT 63 4MATIC+ 4-Door Coupé**, pentru comparație.
+
+Calculele de aici sunt cele cerute de suporturi și rămân neschimbate. Câteva presupuneri de lucru din P2 au fost
+înlocuite mai târziu, când s-au ales motorul și convertoarele. Ele sunt marcate în text cu o notă
+„Preliminar – în proiectul final”.
 
 ## Fișiere
 
@@ -51,6 +57,11 @@ nu are erori de formulă. Calculele au fost verificate și independent, pas cu p
 | V1, η, rezervă | 50 km/h, 80 %, 30 % | curs (P3); η = 80 % corespunde pierderilor de 15–20 % ale acționării electrice pe ciclurile de omologare |
 | U_bat,max admis | 800 V | tensiunea maximă admisă este minimul tensiunilor admise de componente; motoarele YASA alese sunt date pentru 400–800 V (alte motoare ale clasei: EMRAX 830 V, Turntide 850 V); bateriile reale au 700–800 V nominal (Lotus Emeya 705 V) |
 | Masa bateriei | ≤ 30 % din M | curs (P3, slide 9) |
+
+> **Preliminar – în proiectul final:** n_max = 15 000 rot/min este o presupunere de lucru din P2. Motorul ales,
+> YASA YM720, are n_max = 10 000 rot/min, deci reductorul final este 1:4, nu 1:6,27
+> (vezi [Pas 4](../etapa3-tema-motor/README.md#1-tema-de-proiect-p4-slide-3)). Ipoteza U_bat,max admis = 800 V rămâne:
+> din ea rezultă cele 190 de celule în serie.
 
 ## P2 – Datele din documentare
 
@@ -161,8 +172,12 @@ sfârșitul probei 0–100 km/h) – puterea maximă – apoi la v_max constant�
 4. **Reductorul:** cu n_max = 15 000 rot/min la v_max rezultă i_rd ≈ 0,16, adică 1/i_rd ≈ 6,3, apropiat de valorile
    reale ale clasei (Lucid Air Sapphire: 1/i_rd = 7 față / 6,8 spate). Turația de bază (la Va) este ≈ 4 750 rot/min,
    deci mașina trebuie să lucreze la putere constantă pe un domeniu de turație ≈ 3,2 : 1 (slăbire de câmp).
-5. Cuplul și puterea calculate sunt pentru tot vehiculul; repartizarea pe 2–4 motoare (față / spate) se face la schema
-   acționării (etapa 4).
+5. Cuplul și puterea calculate sunt pentru tot vehiculul; repartizarea pe 2–4 motoare (față / spate) se face la tema
+   de proiect (Pas 4, `etapa3-tema-motor`).
+
+> **Preliminar – în proiectul final:** raportul 1/i_rd ≈ 6,27 și turația de bază de ≈ 4 750 rot/min vin din
+> n_max = 15 000 rot/min. Cu motorul ales (10 000 rot/min) raportul este 1:4
+> (vezi [Pas 4](../etapa3-tema-motor/README.md#1-tema-de-proiect-p4-slide-3)).
 
 Sensibilitatea față de µa și ρ (vehicul mediu):
 
@@ -195,6 +210,12 @@ din documentare folosesc **mașini sincrone cu magneți permanenți** (MCA), de 
   ≈ 0,78 · U_bat (≈ 370 V, respectiv ≈ 533 V);
 - **frecvența de alimentare** este fm = p · n / 60 (p = numărul de perechi de poli): de exemplu, cu p = 4, fm = 1 000 Hz
   la n_max = 15 000 rot/min și ≈ 317 Hz la turația de bază.
+
+> **Preliminar – în proiectul final:** invertoarele nu sunt alimentate direct din baterie. Un DC-DC bidirecțional
+> cu 4 faze ține circuitul intermediar la 800 V pe tot domeniul bateriei (475–798 V), iar fiecare PMSM are invertorul
+> lui (vezi [Pas 5](../etapa4-convertoare/README.md)). Mașina este modelată numai ca PMSM, cu p = 10 perechi de
+> poli (vezi [Pas 4](../etapa3-tema-motor/README.md#4-modelul-pmsm-și-parametrii-lui)). Varianta MCC din suportul P2
+> nu este folosită.
 
 „Parametrii MCC sau MCA rezultă din datele de catalog furnizor” (P2, slide 7). Comparația cu motoare de tracțiune
 din cataloage (valori de vârf / continue din fișele producătorilor):
@@ -233,7 +254,7 @@ Aderența se verifică **pe fiecare punte**: la accelerarea cu a = 7,59 m/s² sa
   ales în P2. Pentru motoarele YM720 reductoarele au 1/i_rd ≈ 4,2 (nu 6,3), iar cuplul cerut motoarelor crește în
   aceeași proporție.
   Doar motoarele radiale de turație mare (Helix SPM177, 25 000 rot/min) permit 1/i_rd ≥ 6,3. Raportul final se alege la
-  etapa 4, odată cu motorul.
+  tema de proiect (Pas 4, `etapa3-tema-motor`), odată cu motorul: 1:4.
 - **Tensiunea:** YASA declară 400–800 V, de aceea bateria are 190 de celule în serie (cel mult 798 V complet
   încărcată, 684 V nominal).
 
@@ -389,6 +410,11 @@ Sports Cars”.
 | | Curentul din baterie la P_max (U_nom / U_min) | 948 / 1 365 A | 990 / 1 426 A |
 <!-- /AUTO:sinteza -->
 
+> **Preliminar – în proiectul final:** rândurile „Turația de bază / maximă”, „Reductor” și „Convertor / invertor” din
+> sinteză sunt cele din P2. Proiectul final are 3 × YM720 cu n_max = 10 000 rot/min și reductor 1:4
+> ([Pas 4](../etapa3-tema-motor/README.md)), plus un DC-DC de 800 V între baterie și cele trei invertoare
+> ([Pas 5](../etapa4-convertoare/README.md)).
+
 ## Legătura cu calculul de dinamică din `etapa-calcul-1`
 
 Folderul [`../etapa-calcul-1`](../etapa-calcul-1/README.md) calculează dinamica longitudinală a GT 63 cu relațiile din
@@ -400,9 +426,9 @@ GT 63) este mult sub puterea continuă de 530 kW.
 
 ## Observații pentru etapele următoare
 
-- **Etapa 4 (schema acționării):** puterea și cuplul de mai sus se împart pe motoare (de exemplu 1 față + 2 spate, ca la
-  GT 63). Invertorul trebuie să funcționeze pe tot domeniul de tensiune al bateriei, de la 475 V (descărcată) la 798 V
-  (încărcată), și să suporte curentul de la tensiunea minimă.
-- **Etapa 5 (calcul și simulare):** modelul Simulink poate porni de la funcțiile `forte_rezistente.m`, `calcul_p2.m` și
-  `calcul_p3.m`. Pentru GT 63, rapoartele reale ale reductoarelor nu sunt publicate; dimensiunile anvelopelor
+- **Pas 4 (tema, `etapa3-tema-motor`):** puterea și cuplul de mai sus se împart pe motoare: 1 față + 2 spate, ca la
+  GT 63. Bateria lucrează pe tot domeniul de tensiune, de la 475 V (descărcată) la 798 V (încărcată); curentul cel mai
+  mare apare la tensiunea minimă. În proiectul final DC-DC-ul de 800 V preia acest domeniu (Pas 5, `etapa4-convertoare`).
+- **Pas 6 (simularea, `simulink`):** modelele Simulink folosesc funcțiile `forte_rezistente.m`, `calcul_p2.m` și
+  `calcul_p3.m` prin `parametri_simulink.m`. Pentru GT 63, rapoartele reale ale reductoarelor nu sunt publicate; dimensiunile anvelopelor
   (265/40 R20 față, 295/40 R20 spate, pentru jantele de bază) provin din catalogul ADAC (sursă secundară).

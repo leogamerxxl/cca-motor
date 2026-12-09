@@ -149,7 +149,9 @@ def fig_invertor(R, d):
     ax1.set(xlabel="t [ms]", ylabel="i [A]")
     ax1.set_title(f"Curenții de fază în punctul de dimensionare ({ro(Iv['n'][0], 0)} rot/min, {ro(Iv['T'][0], 1)} Nm, "
                   f"f_e = {ro(Ii['f_e'], 0)} Hz, f_pwm = {ro(Iv['f_pwm']/1e3, 0)} kHz)", fontsize=9.5)
-    ax1.legend(fontsize=7.5, ncol=3, loc="upper right")
+    lim = 1.3 * max(abs(Ii[k][m]).max() for k in ("IA", "IB", "IC"))
+    ax1.set_ylim(-lim, lim)                               # loc pentru legendă deasupra curbelor
+    ax1.legend(fontsize=7.5, ncol=3, loc="upper center")
     # detaliu: 3 perioade de comutație în jurul celei mai mari abateri de la fundamentală
     ax2 = fig.add_subplot(3, 1, 2)
     tt, ra = t[m], Ii["RA"][m]
@@ -166,6 +168,7 @@ def fig_invertor(R, d):
     ax2b.set_ylim(-0.2, 4)
     ax2b.set_yticks([0, 1])
     ax2b.set_ylabel("s_a", color=CUL[1])
+    ax2b.yaxis.set_label_coords(1.04, 0.12)
     ax2.legend(fontsize=7.5, loc="upper left")
     ax2.set_title(f"Detaliu: ondulația vârf-vârf {ro(Ii['dI_pp'], 1)} A în simulare, {ro(Ii['dI_pp_teoretic'], 1)} A "
                   f"în estimarea pe perioada de comutație", fontsize=9.5)
@@ -179,7 +182,7 @@ def fig_invertor(R, d):
     ax3.plot(Iv["m"], Iv["dI"], "o", color=CUL[1], ms=5, label="punctele de funcționare (tabelul de mai sus)")
     ax3.plot([Iv["m"][0]], [Ii["dI_pp"]], "x", color=TEXT, ms=8, mew=1.6, label="simulare (punctul de dimensionare)")
     ax3.set(xlabel="indicele de modulație m = |v|/(U_dc/2)", ylabel="ΔI vârf-vârf [A]")
-    ax3.legend(fontsize=7.5, loc="upper left")
+    ax3.legend(fontsize=7.5, loc="lower right")
     for a in (ax1, ax2, ax3):
         c4.grila(a)
     fig.suptitle("Invertorul trifazat SiC cu sarcina R-L-t.e.m. a PMSM (modulație cu injecție min-max)", fontsize=10.5)

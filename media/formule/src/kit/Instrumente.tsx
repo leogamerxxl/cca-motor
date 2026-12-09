@@ -73,8 +73,8 @@ export const Cadran: React.FC<{
 			{ticks}
 			{marcaje.map(([v, col, txt]) => {
 				const tt = (v - min) / (max - min);
-				const p0 = pe(0, 0, r - 26, tt);
-				const p1 = pe(0, 0, r + 12, tt);
+				const p0 = pe(0, 0, r - 14, tt);
+				const p1 = pe(0, 0, r + 14, tt);
 				const pt = pe(0, 0, r + 40, tt);
 				return (
 					<g key={`m${v}`}>

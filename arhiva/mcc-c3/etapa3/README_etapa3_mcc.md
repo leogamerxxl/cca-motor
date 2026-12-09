@@ -11,7 +11,7 @@ Calculele cerute în suportul **CCA – Proiect P4** (tema de proiect și schema
 - **P4, slide 4** – schema bloc a sistemului de propulsie și simularea pe ansamblu;
 - **C3, exercițiul 1** – programul Matlab de calcul al pierderilor și **hărțile de randament**;
 - **C3, exercițiul 2** – modelul mașinii cu calculul cuplului la ax (aici în Matlab cu RK4, iar în Simulink în
-  folderul [`../simulink/exemple_curs`](../simulink/exemple_curs/README.md); modelul proiectului, cu PMSM, este în [`../simulink`](../simulink/README.md)).
+  folderul [`../simulink/exemple_curs`](../simulink-exemple-curs/README.md); modelul proiectului, cu PMSM, este în [`../simulink`](../../../simulink/README.md)).
 
 Mașina aleasă în etapa 2 este **3 × YASA YM720** (mașină sincronă cu magneți permanenți, flux axial; 1 motor pe
 puntea față, 2 pe puntea spate). Comandată vectorial (i_d = 0 sub viteza de bază), o astfel de mașină se comportă ca
@@ -23,13 +23,13 @@ de curent continuu” al motorului – cu slăbirea câmpului realizată de inve
 
 | Fișier | Conținut |
 |---|---|
-| [`matlab/main_tema.m`](matlab/main_tema.m) | Tema de proiect și confirmările (P4, slide 3) |
-| [`matlab/main_pierderi.m`](matlab/main_pierderi.m) | C3, ex. 1: parametrii MCC, pornirea, diagrama de puteri, harta de randament, caracteristicile mecanice, încălzirea |
-| [`matlab/main_simulare.m`](matlab/main_simulare.m) | C3, ex. 2 și P4: simulările A, B, D și simularea pe ansamblu C |
-| [`matlab/ruleaza_tot.m`](matlab/ruleaza_tot.m) | Rulează tot fără figuri și scrie `rezultate/rezultate_matlab.json` |
+| [`matlab/main_tema.m`](matlab/vechi/main_tema.m) | Tema de proiect și confirmările (P4, slide 3) |
+| [`matlab/main_pierderi.m`](matlab/vechi/main_pierderi.m) | C3, ex. 1: parametrii MCC, pornirea, diagrama de puteri, harta de randament, caracteristicile mecanice, încălzirea |
+| [`matlab/main_simulare.m`](matlab/vechi/main_simulare.m) | C3, ex. 2 și P4: simulările A, B, D și simularea pe ansamblu C |
+| [`matlab/ruleaza_tot.m`](matlab/vechi/ruleaza_tot.m) | Rulează tot fără figuri și scrie `rezultate/rezultate_matlab.json` |
 | `matlab/identificare_mcc.m`, `punct_functionare.m`, `harta_randament.m`, … | Funcțiile de calcul (modelul MCC, pierderile, simulările cu RK4) |
-| [`date/motor_ales.json`](date/motor_ales.json), [`date/ipoteze_masina.json`](date/ipoteze_masina.json) | Datele de catalog ale motorului și ipotezele modelului (cu sursele) |
-| [`python/model_p4.py`](python/model_p4.py), [`python/calcule_p4.py`](python/calcule_p4.py) | A doua implementare (verificare), figurile și tabelele din acest README |
+| [`date/motor_ales.json`](../../../etapa3-tema-motor/date/motor_ales.json), [`date/ipoteze_masina.json`](date/ipoteze_masina_mcc.json) | Datele de catalog ale motorului și ipotezele modelului (cu sursele) |
+| [`python/model_p4.py`](python/model_p4_mcc.py), [`python/calcule_p4.py`](python/calcule_p4_mcc.py) | A doua implementare (verificare), figurile și tabelele din acest README |
 | [`figuri/`](figuri), [`rezultate/`](rezultate) | Graficele și rezultatele numerice (JSON) |
 
 **Rulare Matlab:** din folderul `matlab/`: `main_tema`, `main_pierderi`, `main_simulare` (afișează rezultatele și
@@ -115,7 +115,7 @@ față la accelerare este cu ≈ 10 % mai mare.
 
 | Bloc din schema de curs | Realizare în proiect | Unde se calculează / simulează |
 |---|---|---|
-| Sistem de stocare de energie | baterie Li-ion 190s31p (Molicel P50B), 475–798 V, 106 kWh | etapa 2 (P3), [`../etapa4-convertoare`](../etapa4-convertoare) |
+| Sistem de stocare de energie | baterie Li-ion 190s31p (Molicel P50B), 475–798 V, 106 kWh | etapa 2 (P3), [`../etapa4-convertoare`](../../../etapa4-convertoare) |
 | „Convertor DC-DC step-down” + regulator U_conv | DC-DC **bidirecțional** cu 4 faze intercalate: ridicător la tracțiune (U_conv = 800 V), coborâtor la frânare (în schema de curs: coborâtor) | etapa 4 (P5-P6) |
 | Chopper / invertor + regulator I_mot | 3 invertoare SiC; la echivalentul MCC: chopper în punte H (4 cadrane), PI de curent | § 9, etapa 4, Simulink |
 | Mașină electrică | 3 × YASA YM720 (model MCC echivalent) | § 4–9 |
@@ -137,7 +137,7 @@ Ecuațiile din curs, pentru un motor:
   Ω·x² − (U_n − ΔU_p)·x + R_a·T_E = 0.
 
 **Identificarea parametrilor** pornește de la punctul nominal din catalog (180 kW, 350 Nm) și de la ipotezele din
-[`date/ipoteze_masina.json`](date/ipoteze_masina.json) (fiecare cu sursa):
+[`date/ipoteze_masina.json`](date/ipoteze_masina_mcc.json) (fiecare cu sursa):
 
 | Ipoteză | Valoare | Sursa / justificarea |
 |---|---|---|
@@ -194,7 +194,7 @@ La sarcină mică (rulare cu 50 sau 100 km/h, 11,1–17,9 Nm pe motor) pierderil
 
 Există două hărți. Harta **6.1** este cea cerută în C3: ea folosește modelul MCC echivalent din § 4. Harta **6.2**
 este a mașinii reale, un PMSM descris în axele d-q. Ea are aceiași parametri ca modelul Simscape din
-[`../simulink`](../simulink/README.md) și este harta folosită de modelul de vehicul (consum, autonomie).
+[`../simulink`](../../../simulink/README.md) și este harta folosită de modelul de vehicul (consum, autonomie).
 
 ### 6.1 Modelul MCC echivalent (cerința din C3)
 
@@ -226,7 +226,7 @@ la fel ca blocul PMSM din Simscape):**
 - puterile: P2 = T_ax·Ω,  P1 = 1,5·(v_d·i_d + v_q·i_q) + P_Fe = P2 + P_Cu + P_Fe + P_fv,  η = P2/P1.
 
 **Parametrii și proveniența lor.** Valorile marcate „ipoteză” sunt scrise în
-[`date/ipoteze_masina.json`](date/ipoteze_masina.json) (cheia `pmsm`). Același fișier îl citește
+[`date/ipoteze_masina.json`](date/ipoteze_masina_mcc.json) (cheia `pmsm`). Același fișier îl citește
 `simulink/parametri_tractiune.m`, deci harta și simularea Simscape folosesc exact aceleași numere:
 
 <!-- AUTO:pmsm_parametri -->
@@ -250,7 +250,7 @@ la fel ca blocul PMSM din Simscape):**
 <!-- /AUTO:pmsm_parametri -->
 
 **Algoritmul, pentru fiecare punct al grilei** (120 de turații × 120 de cupluri, aceeași grilă ca harta 6.1;
-fișierele [`matlab/punct_pmsm.m`](matlab/punct_pmsm.m) și [`matlab/harta_randament_pmsm.m`](matlab/harta_randament_pmsm.m),
+fișierele [`matlab/punct_pmsm.m`](../../../etapa3-tema-motor/matlab/punct_pmsm.m) și [`matlab/harta_randament_pmsm.m`](../../../etapa3-tema-motor/matlab/harta_randament_pmsm.m),
 refăcute independent în `python/model_p4.py`):
 
 1. Ω = n·2π/60 și ω_e = p·Ω.
@@ -372,15 +372,15 @@ Toate simulările folosesc același integrator Runge-Kutta 4 cu pas fix (`rk4.m`
 ![Simularea D](figuri/sim_D_rampa.png)
 
 <!-- AUTO:simulari_text -->
-Simularea B confirmă dimensionarea: cu cuplul limitat de aderență (ca în P2) vehiculul accelerează 0–100 km/h în 3,71 s (P2: 3,66 s; diferența vine din inerția rotoarelor, J_rotor = 0,20 kg·m² pe motor, care în P2 a fost neglijată). Peste ≈ 100 km/h cuplul este limitat de puterea sistemului, 519 kW la axul celor 3 motoare (P_max din P2, pentru care sunt dimensionate bateria și DC-DC-ul), nu de cei 1 050 kW de vârf ai motoarelor; cu slăbirea câmpului vehiculul atinge v_max în 27,2 s. În scenariul D fluxul urmează legea ideală Φ = Φ_n·Ω_b/Ω (t.e.m. constantă), de aceea curentul tinde spre I_max. Scenariile A și D sunt refăcute și cu blocuri Simulink (modelele `c3_A`, `c3_D` din [`../simulink/exemple_curs`](../simulink/exemple_curs/README.md)); modelele nu au fost încă rulate în MATLAB.
+Simularea B confirmă dimensionarea: cu cuplul limitat de aderență (ca în P2) vehiculul accelerează 0–100 km/h în 3,71 s (P2: 3,66 s; diferența vine din inerția rotoarelor, J_rotor = 0,20 kg·m² pe motor, care în P2 a fost neglijată). Peste ≈ 100 km/h cuplul este limitat de puterea sistemului, 519 kW la axul celor 3 motoare (P_max din P2, pentru care sunt dimensionate bateria și DC-DC-ul), nu de cei 1 050 kW de vârf ai motoarelor; cu slăbirea câmpului vehiculul atinge v_max în 27,2 s. În scenariul D fluxul urmează legea ideală Φ = Φ_n·Ω_b/Ω (t.e.m. constantă), de aceea curentul tinde spre I_max. Scenariile A și D sunt refăcute și cu blocuri Simulink (modelele `c3_A`, `c3_D` din [`../simulink/exemple_curs`](../simulink-exemple-curs/README.md)); modelele nu au fost încă rulate în MATLAB.
 <!-- /AUTO:simulari_text -->
 
 ## 10. Simularea pe ansamblu (P4, slide 4)
 
 Baterie → DC-DC → 3 invertoare → 3 motoare → reductoare → roți, pe ciclul P3 scurtat, cu reglare în cascadă
 (viteză → cuplu → curent) și frânare recuperativă. Convertoarele sunt reprezentate aici prin randamente constante (modele
-medii). Cu comutație, DC-DC-ul și încărcătorul sunt simulate în [`../etapa4-convertoare`](../etapa4-convertoare);
-chopperul (invertorul echivalent) și ansamblul cu comutație există ca modele Simulink ([`../simulink/exemple_curs`](../simulink/exemple_curs/README.md)),
+medii). Cu comutație, DC-DC-ul și încărcătorul sunt simulate în [`../etapa4-convertoare`](../../../etapa4-convertoare);
+chopperul (invertorul echivalent) și ansamblul cu comutație există ca modele Simulink ([`../simulink/exemple_curs`](../simulink-exemple-curs/README.md)),
 încă nerulate în MATLAB.
 
 <!-- AUTO:ansamblu -->
@@ -414,7 +414,7 @@ Concluzie: cu η = 0,8 din P3 bateria este confirmată; simularea arată că rez
 ## 11. Modelele Simulink
 
 Modelul din C3 (ecuațiile MCC cu blocuri Simulink), mașina ca bloc **DC Machine** din Specialized Power Systems,
-convertoarele și sistemul complet se construiesc automat cu scripturile din [`../simulink/exemple_curs`](../simulink/exemple_curs/README.md) (MATLAB R2023b); acționarea proiectului cu PMSM și comandă vectorială este în [`../simulink`](../simulink/README.md).
+convertoarele și sistemul complet se construiesc automat cu scripturile din [`../simulink/exemple_curs`](../simulink-exemple-curs/README.md) (MATLAB R2023b); acționarea proiectului cu PMSM și comandă vectorială este în [`../simulink`](../../../simulink/README.md).
 
 ## 12. Limitările modelului
 

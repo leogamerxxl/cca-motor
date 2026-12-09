@@ -26,11 +26,11 @@ const PIECES = {
   rotiS: { name: "", move: [0, -42, 4] },
   fata: { name: "Unitatea față: YM720 + 1:4 + invertor + DCU", move: [72, 0, 24] },
   spate: { name: "Unitatea spate: 2 × YM720 + 2 × 1:4 + 2 invertoare", move: [-72, 0, 8] },
-  dcdc: { name: "Convertorul DC-DC 4 faze → 800 V", move: [0, -10, 50] },
+  dcdc: { name: "Convertorul DC-DC 4 faze → 800 V", move: [0, -10, 40] },
   bduCapac: { name: "", move: [0, 0, 32] },
   bdu: { name: "BDU: contactoare, preîncărcare, pirosiguranță, siguranță, șunt", move: [0, 0, 0] },
-  incarcator: { name: "Încărcătorul de 22 kW + priza AC", move: [0, 36, 52] },
-  aux: { name: "DC-DC auxiliar + bateria de 12 V", move: [16, -8, 34] },
+  incarcator: { name: "Încărcătorul de 22 kW + priza AC", move: [0, 36, 84] },
+  aux: { name: "DC-DC auxiliar + bateria de 12 V", move: [40, 0, 4] },
   baterie: { name: "Pachetul 190s31p (106 kWh)", move: [0, 0, 0] },
   cabluri: { name: "Cablurile HV", move: [0, 0, 0] },
   sasiu: { name: "Șasiul, brațele, planetarele", move: [0, 0, 0] },
@@ -237,7 +237,7 @@ block("sasiu", "sasiu.cross-front", planOf(216, -40, 222, 40, 0.6), RAIL.z0, RAI
 block("sasiu", "sasiu.cross-rear", planOf(-230, -40, -224, 40, 0.6), RAIL.z0, RAIL.z1, { tone: "mid" });
 block("sasiu", "sasiu.beam-front", planOf(180, -40, 192, 40, 0.6), RAIL.z0, 20, { tone: "mid" });
 block("sasiu", "sasiu.beam-rear", planOf(-160, -40, -144, 40, 0.6), RAIL.z0, 20, { tone: "mid" });
-const TRAY = planOf(119, -48, 147, 48, 1);
+const TRAY = planOf(126, -48, 138, 48, 1); // traversa din față (sub urcarea cablurilor spre unitatea față)
 block("sasiu", "sasiu.tray", TRAY, RAIL.z1, RAIL.z1 + 1.2, { tone: "mid", bevel: 0.3 });
 // suporturi de cauciuc sub motoare (tangente la carcasă)
 const MZ = ZW; // axele motoarelor = axele roților
@@ -271,6 +271,9 @@ for (const w of WHEELS) {
   const F = YF([w.x, 0, ZW]);
   const sd = s > 0 ? disc : [-disc[1], -disc[0]];
   const faceS = sd[1]; // fața dinspre +y (cea văzută la roțile din stânga)
+  // butucul roții: flanșa pe care stau discul și janta (legătura dintre fuzetă, disc și roată)
+  const hb = s > 0 ? [disc[1], yi] : [-yi, -disc[1]];
+  discOn("sasiu", "sasiu.hub", F, hb[0], hb[1], 8.2, { tone: "mid", owner: own });
   discOn("sasiu", "sasiu.brake-disc", F, sd[0], sd[1], 19, { tone: "hi", owner: own, extra: Dots(G.dotsOf(F, faceS, 16.5, 24, P, { all: true }), { size: 0.34, tone: "lo" }) + Ln(G.circleOf(F, faceS, 12, P), { tone: "faint" }) });
   // etrierul flotant încalecă marginea discului, sus-spate (118°–152° de la +x): corpul cu pistoane pe partea
   // interioară, puntea peste margine (r ≥ 19,5) și degetul pe partea exterioară; fanta lasă discul să treacă.
@@ -574,13 +577,17 @@ const AXZ = AZ0 + 10;
 block("aux", "aux.case", AX, AZ0, AXZ, { tone: "hi", bevel: 0.5, inner: Ln(k.sideSeam(AX, AZ0 + 2.5, P, 3), { tone: "faint" }), extra: lidMarks(AX, AXZ, 1) });
 const AXIN = planOf(194.6, -22, 197, -18, 0.3);
 block("aux", "aux.hv-in", AXIN, AUXZ - 1.4, AUXZ + 1.4, { tone: "mid", bevel: 0.2 });
-const STUD = [207.5, -17.5, AXZ + 1.6];
-turned("aux", "aux.stud", ZF([STUD[0], STUD[1], AXZ]), [[0, 1.3], [0.8, 1.3], [0.8, 0.8], [1.6, 0.8], [1.6, 0]], { tone: "mid" });
+// ieșirea de 12 V: un bolț pe fața din față a cutiei (+x)
+const STUD = [AX.x + AX.w + 1.6, -19, AZ0 + 6.5];
+turned("aux", "aux.stud", XF([AX.x + AX.w, STUD[1], STUD[2]]), [[0, 1.3], [0.8, 1.3], [0.8, 0.8], [1.6, 0.8], [1.6, 0]], { tone: "mid" });
 const B12 = planOf(197, -46, 219, -29, 1);
 const B12Z = AZ0 + 11;
 block("aux", "aux.battery", B12, AZ0, B12Z, { tone: "hi", steps: 3, bevel: 0.6, inner: Ln(k.sideSeam(B12, AZ0 + 8, P, 3), { tone: "faint" }), extra: Ln(k.planOutline(k.insetPlan(B12, 1.6), B12Z, P, 3), { tone: "faint" }) });
 const POSTZ = B12Z + 2.4;
 for (const x of [207.5, 214]) turned("aux", "aux.post", ZF([x, -33, B12Z]), [[0, 1.4], [1.6, 1.4], [1.6, 0.9], [2.4, 0.9], [2.4, 0]], { tone: "mid" });
+// borna laterală + a bateriei (baterie cu borne duble), pe fața dinspre cutia DC-DC-ului auxiliar
+const SIDE12 = [215.5, B12.y + B12.d, STUD[2]];
+turned("aux", "aux.side-post", YF(SIDE12), [[0, 1.5], [0.6, 1.5], [0.6, 0.9], [1.4, 0.9], [1.4, 0]], { tone: "mid" });
 
 // ================================================================== UNITATEA FAȚĂ
 const FX = 186; // axa motorului față
@@ -706,7 +713,7 @@ for (const [y0, y1, xt] of [
 }
 // 3. DC-DC → unitatea față: iese pe flancul stâng, merge pe capac prinsă cu cleme, urcă în spatele reductorului și
 // intră în invertor (al DC-DC-ului)
-const FZ = FICON.z0 + 3.6;
+const FZ = FICON.z0 + 1.95; // jos pe conector, ca cotul de sus să nu cadă pe cablul auxiliar
 const FCLAMPS = [];
 for (const x of [100]) for (const y of [8, 11.2]) FCLAMPS.push(clampAt("dcdc", [x, y, HZ], [1, 0, 0], HVR + 0.65, { bundle: "dcdc-fata" }));
 for (const [x, y] of [
@@ -717,10 +724,11 @@ for (const [x, y] of [
 }
 // 4. DC-DC → DC-DC auxiliar (al subansamblului aux): pe capac pe partea dreaptă, pe sub planetara stângă, apoi spre
 // fața DC-DC-ului auxiliar
+// Subansamblul aux iese spre față aproape orizontal, ca acest cablu să alunece pe sub planetara stângă.
 const ACLAMPS = [clampAt("aux", [100, -40, AUXZ], [1, 0, 0], 1.4, { bundle: "aux-hv" })];
 cable("aux", "aux.hv-jumper", [[AXIN.x, -20, AUXZ], [188, -20, AUXZ], [188, -40, AUXZ], [DAUX.x + DAUX.w, -40, AUXZ]], 0.6, { ride: "aux", shells: [false, true], free: [false, true], group: "aux", reverse: true, clamps: ACLAMPS, touch: ["aux.clamp*"], bundle: "aux-hv" });
 // 5. DC-DC auxiliar → borna + a bateriei de 12 V (cablu de 12 V, nu HV: gri)
-cable("aux", "aux.cable12", [[STUD[0], STUD[1], STUD[2]], [STUD[0], STUD[1], 43], [STUD[0], -33, 43], [STUD[0], -33, POSTZ]], 0.6, { ride: "aux", hv: false, bend: 2 });
+cable("aux", "aux.cable12", [STUD, [SIDE12[0], STUD[1], STUD[2]], [SIDE12[0], SIDE12[1] + 1.4, STUD[2]]], 0.6, { ride: "aux", hv: false, bend: 2 });
 // 6. Încărcător → cutia de joncțiune a pachetului (c.c., HV)
 cable("cabluri", "cabluri.obc-pachet", [[OCON.x, 54, PK.z1 + 4], [JB.x + JB.w, 54, PK.z1 + 4]], 0.7, { shells: [true, false], free: [true, false], group: "ac" });
 // 7. Priza AC → încărcător: 3 × 400 V c.a., 22 kW, tot HV (clasa B), deci portocaliu
@@ -757,7 +765,7 @@ const DATA = {
   order: ORDER,
 };
 const LABEL_TEXT =
-  "Grupul de propulsie al unei mașini electrice cu trei motoare, fără caroserie, pe un banc de asamblare cu patru plăci rotitoare: pachetul de baterie plat între roți, cu BDU-ul în față, în locul celui de-al 20-lea modul; convertorul DC-DC cu patru faze pe o tavă în față, cu cele patru module SiC, cele patru bobine și condensatorul DC-link deasupra; DC-DC-ul auxiliar și bateria de 12 V pe o tavă în colțul din față; unitatea față cu un motor YASA YM720, reductor cu roți dințate, unitate de decuplare și invertor; unitatea spate cu două motoare YM720, câte unul pe roată, cu reductoare planetare, și două invertoare, câte unul pe motor; încărcătorul de 22 kW pe capacul pachetului, cu priza AC pe longeron; cablurile HV portocalii, planetarele, brațele, fuzetele, discurile de frână cu etriere și cele patru roți cu jante cu spițe.";
+  "Grupul de propulsie al unei mașini electrice cu trei motoare, fără caroserie, pe un banc de asamblare cu patru plăci rotitoare: pachetul de baterie plat între roți, cu BDU-ul în față, în locul celui de-al 20-lea modul; convertorul DC-DC cu patru faze pe capacul pachetului, lângă BDU, cu cele patru module SiC, cele patru bobine și condensatorul DC-link deasupra; DC-DC-ul auxiliar și bateria de 12 V pe o tavă în colțul din față, legate printr-un cablu scurt la borna laterală; unitatea față cu un motor YASA YM720, reductor cu roți dințate, unitate de decuplare și invertor; unitatea spate cu două motoare YM720, câte unul pe roată, cu reductoare planetare, și două invertoare, câte unul pe motor; încărcătorul de 22 kW pe capacul pachetului, cu priza AC pe longeron; cablurile HV portocalii, planetarele, brațele, fuzetele, discurile de frână cu etriere și cele patru roți cu jante cu spițe.";
 const svg = k.figureSvg({ width: W, height: H, label: LABEL_TEXT, body: [...back, `<g class="gp-items">${groups.join("")}</g>`], className: "gp-svg" });
 
 const PARTS = ORDER.map((id, index) => `<button type="button" class="gp-part" data-part="${id}"><span class="gp-num">${String(index + 1).padStart(2, "0")}</span>${PIECES[id].name}</button>`).join("");

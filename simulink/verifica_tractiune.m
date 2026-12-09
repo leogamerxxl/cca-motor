@@ -59,10 +59,10 @@ fprintf('Pornire PWM: omega %.2f rad/s, Ibat medie %.1f A, Udc %.1f ... %.1f V, 
     w(end),mean(ib),min(vc),max(vc),mean(iq(late)),mean(iqr(late)),mean(id(late)));
 assert(w(end)>0 && mean(ib)>0 && all(isfinite(vc)),'Pornire.');
 assert(abs(mean(iq(late))-mean(iqr(late)))<0.1*max(abs(mean(iqr(late))),20),'Urmărirea i_q.');
-assert(abs(mean(id(late)))<0.1*max(abs(mean(iqr(late))),20),'i_d = 0.');
+assert(abs(mean(id(late)))<0.1*max(abs(mean(iqr(late))),20),'i_d = 0 sub viteza de bază.');
 abc=squeeze(out.iabc1.Data); if size(abc,1)==3, abc=abc.'; end
 assert(max(abs(sum(abc,2)))<0.1,'Curenți de fază.');
-figura_pornire(out,fullfile(fileparts(mfilename('fullpath')),'rezultate'));
+figura_pornire(out,fullfile(fileparts(mfilename('fullpath')),'rezultate'),p);
 T=out.T1.Data; fprintf('Cuplu măsurat fata: %.1f N*m (cerut electric %.1f N*m)\n',mean(T(late)),mean(out.T_electric.Data(late)));
 assert(mean(T(late))>0 && abs(mean(T(late))-mean(out.T_electric.Data(late)))<0.15*abs(mean(out.T_electric.Data(late))),'Cuplul măsurat.');
 scrie_json(struct('durata_s',t(end),'omega_final_rad_s',w(end),'Ibat_medie_A',mean(ib), ...
@@ -78,13 +78,13 @@ if ~exist(folder,'dir'),mkdir(folder);end
 f=fopen(fullfile(folder,nume),'w'); fprintf(f,'%s',jsonencode(r,'PrettyPrint',true)); fclose(f);
 end
 
-function figura_pornire(out,folder)
+function figura_pornire(out,folder,p)
 % Curenții de fază și d/q ai motorului din față în varianta cu PWM real.
 if ~exist(folder,'dir'),mkdir(folder);end
 abc=squeeze(out.iabc1.Data); if size(abc,1)==3, abc=abc.'; end
 t=out.iabc1.Time; z=t>=t(end)-0.02;
 f=figure('Visible','off','Color','white','Position',[50 50 990 700]); tiledlayout(f,3,1,'TileSpacing','compact');
-nexttile; plot(t(z),abc(z,:)); ylabel('i_{abc} față [A]'); legend('a','b','c'); grid on; title('Ultimele 20 ms ale pornirii, PWM 10 kHz');
+nexttile; plot(t(z),abc(z,:)); ylabel('i_{abc} față [A]'); legend('a','b','c'); grid on; title(sprintf('Ultimele 20 ms ale pornirii, PWM %g kHz',p.finv/1e3));
 nexttile; plot(out.iq_ref.Time,out.iq_ref.Data,'--',out.iq1.Time,out.iq1.Data,out.id1.Time,out.id1.Data);
 ylabel('i_{dq} [A]'); legend('i_q^*','i_q','i_d'); grid on;
 nexttile; plot(out.udc.Time,out.udc.Data,out.ubat.Time,out.ubat.Data); ylabel('U [V]'); xlabel('t [s]');

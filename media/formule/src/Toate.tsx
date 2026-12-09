@@ -7,6 +7,11 @@ import {Aderenta, ADERENTA_DURATA} from './scene/Aderenta';
 import {Tractiune, TRACTIUNE_DURATA} from './scene/Tractiune';
 import {Baterie, BATERIE_DURATA} from './scene/Baterie';
 import {Reductor, REDUCTOR_DURATA} from './scene/Reductor';
+import {Cuplu, CUPLU_DURATA} from './scene/Cuplu';
+import {Tensiune, TENSIUNE_DURATA} from './scene/Tensiune';
+import {Slabire, SLABIRE_DURATA} from './scene/Slabire';
+import {Pierderi, PIERDERI_DURATA} from './scene/Pierderi';
+import {Autonomie, AUTONOMIE_DURATA} from './scene/Autonomie';
 
 export const TAIETURA = 8;
 
@@ -36,7 +41,8 @@ const Taietura: React.FC = () => {
 	);
 };
 
-export const TOATE_DURATA = AER_DURATA + ADERENTA_DURATA + TRACTIUNE_DURATA + BATERIE_DURATA + REDUCTOR_DURATA;
+export const TOATE_DURATA =
+	AER_DURATA + ADERENTA_DURATA + TRACTIUNE_DURATA + BATERIE_DURATA + REDUCTOR_DURATA + CUPLU_DURATA + TENSIUNE_DURATA + SLABIRE_DURATA + PIERDERI_DURATA + AUTONOMIE_DURATA;
 
 export const Toate: React.FC = () => (
 	<TransitionSeries>
@@ -66,6 +72,36 @@ export const Toate: React.FC = () => (
 		</TransitionSeries.Overlay>
 		<TransitionSeries.Sequence name="Reductor" durationInFrames={REDUCTOR_DURATA}>
 			<Reductor />
+		</TransitionSeries.Sequence>
+		<TransitionSeries.Overlay durationInFrames={TAIETURA}>
+			<Taietura />
+		</TransitionSeries.Overlay>
+		<TransitionSeries.Sequence name="Cuplu" durationInFrames={CUPLU_DURATA}>
+			<Cuplu />
+		</TransitionSeries.Sequence>
+		<TransitionSeries.Overlay durationInFrames={TAIETURA}>
+			<Taietura />
+		</TransitionSeries.Overlay>
+		<TransitionSeries.Sequence name="Tensiune" durationInFrames={TENSIUNE_DURATA}>
+			<Tensiune />
+		</TransitionSeries.Sequence>
+		<TransitionSeries.Overlay durationInFrames={TAIETURA}>
+			<Taietura />
+		</TransitionSeries.Overlay>
+		<TransitionSeries.Sequence name="Slabire" durationInFrames={SLABIRE_DURATA}>
+			<Slabire />
+		</TransitionSeries.Sequence>
+		<TransitionSeries.Overlay durationInFrames={TAIETURA}>
+			<Taietura />
+		</TransitionSeries.Overlay>
+		<TransitionSeries.Sequence name="Pierderi" durationInFrames={PIERDERI_DURATA}>
+			<Pierderi />
+		</TransitionSeries.Sequence>
+		<TransitionSeries.Overlay durationInFrames={TAIETURA}>
+			<Taietura />
+		</TransitionSeries.Overlay>
+		<TransitionSeries.Sequence name="Autonomie" durationInFrames={AUTONOMIE_DURATA}>
+			<Autonomie />
 		</TransitionSeries.Sequence>
 	</TransitionSeries>
 );

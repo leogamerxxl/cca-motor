@@ -202,7 +202,7 @@ export const ro = (value, digits = 0) => {
 // Ce nu e publicat e ALES plauzibil și folosit consecvent: ecartamentele, garda la sol, cutiile convertoarelor,
 // cotele șasiului, ale brațelor și ale cablurilor.
 // Așezarea (ALEASĂ, nepublicată): BDU-ul stă în locul celui de-al 20-lea modul, în rândul din față, partea dreaptă,
-// ca în figura 6 (deci capacul are 19 nervuri de modul); DC-DC-ul de 800 V pe tava din față, partea dreaptă; DC-DC-ul
+// ca în figura 6 (deci capacul are 19 nervuri de modul); DC-DC-ul de 800 V pe capacul pachetului, chiar în spatele BDU-ului (bobinele și modulele SiC pe fața de sus, vizibile); DC-DC-ul
 // auxiliar și bateria de 12 V pe o tavă în colțul din față-dreapta; cele două invertoare spate (câte unul pe motor,
 // legate printr-o punte de bare DC) pe o placă între pachet și motoare; ieșirea încărcătorului intră printr-o cutie
 // de joncțiune în spatele capacului, legată în pachet după contactoarele principale ale BDU.

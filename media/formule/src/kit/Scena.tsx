@@ -137,6 +137,44 @@ export const Concluzie: React.FC<{frame: number; la: number; children: React.Rea
 	);
 };
 
+/** Legendă narativă (o frază scurtă) afișată între cadrele `de` și `pana`, cu apariție și stingere. */
+export const Legenda: React.FC<{frame: number; de: number; pana: number; x?: number; y?: number; size?: number; color?: string; children: React.ReactNode}> = ({
+	frame,
+	de,
+	pana,
+	x = 960,
+	y = 930,
+	size = 32,
+	color = C.text,
+	children,
+}) => {
+	if (frame < de || frame > pana) return null;
+	const s = pop(frame, de, 30, 12);
+	const o = Math.min(1, s * 1.4) * interpolate(frame, [pana - 8, pana], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+	return (
+		<div
+			style={{
+				position: 'absolute',
+				left: x,
+				top: y,
+				translate: '-50% -50%',
+				scale: `${0.9 + 0.1 * s}`,
+				opacity: o,
+				fontFamily: FONT_TEXT,
+				fontWeight: 600,
+				fontSize: size,
+				color,
+				whiteSpace: 'nowrap',
+				background: 'rgba(11,13,18,0.7)',
+				padding: '6px 18px',
+				borderRadius: 12,
+			}}
+		>
+			{children}
+		</div>
+	);
+};
+
 /** Text mic de etichetă (HTML), poziționat absolut. */
 export const Eticheta: React.FC<{
 	x: number;

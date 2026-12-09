@@ -302,8 +302,8 @@ export const Aderenta: React.FC = () => {
 					{f >= T_ALERGA && f < T_APASA ? <Fantome frame={f} pasi={[1, 2]} opacity={f >= T_SALT ? 0.5 : 0.25} render={(ff) => renderVolt(ff)} /> : null}
 					{f >= T_ALERGA ? renderVolt(f) : null}
 
-					{/* bara de aderență */}
-					<g>
+					{/* bara de aderență (se retrage când apare concluzia, ca să nu se vadă prin caseta ei) */}
+					<g opacity={1 - track(f, [[T_FINAL - 4, 0], [T_FINAL + 6, 1]])}>
 						<text x={560} y={938} fill={C.textSlab} fontSize={30} fontFamily="Inter" fontWeight={600} textAnchor="end">
 							aderență
 						</text>

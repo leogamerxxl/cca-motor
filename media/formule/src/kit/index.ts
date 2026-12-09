@@ -1,4 +1,5 @@
 export * from './anim';
+export * from './Apa';
 export * from './Efecte';
 export * from './fmt';
 export * from './Formula';

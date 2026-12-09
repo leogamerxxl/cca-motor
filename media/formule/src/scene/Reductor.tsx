@@ -126,6 +126,8 @@ export const Reductor: React.FC = () => {
 			<Fundal />
 			<Camera x={cam.x} y={cam.y} rot={cam.r}>
 				<Lume>
+					{/* la concluzie, ansamblul se strânge și urcă, ca brațul port-satelitului să nu intre sub casetă */}
+					<g transform={`translate(${CX} ${CY + track(f, [[T_FINAL - 8, 0], [T_FINAL + 10, -170, E.inOut]])}) scale(${track(f, [[T_FINAL - 8, 1], [T_FINAL + 10, 0.7, E.inOut]])}) translate(${-CX} ${-CY})`}>
 					<g transform={`translate(${CX} ${CY}) scale(${apar}) translate(${-CX} ${-CY})`}>
 						{/* coroana (inelul) — fixă, legată de carcasă */}
 						<g transform={`translate(${CX} ${CY})`}>
@@ -195,6 +197,8 @@ export const Reductor: React.FC = () => {
 							{voltPeSoare(f)}
 						</>
 					) : null}
+
+					</g>
 
 					<Impact frame={f} la={T_I} x={1372} y={112} r={90} color={C.amber} />
 

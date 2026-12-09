@@ -3,6 +3,7 @@ const SAY = sayings();
 const root = document.querySelector(".up");
 const stage = root.querySelector(".up-stage");
 const layer = stage.querySelector(".up-items");
+const camera = stage.querySelector(".up-cam");
 const live = root.querySelector("[data-live]");
 const readout = root.querySelector("[data-readout]");
 const hint = root.querySelector(".up-hint");
@@ -21,6 +22,7 @@ const nodes = [...layer.querySelectorAll(".it")].map((el) => ({
 }));
 for (const node of nodes) node.lift = node.m[0] * D.V[0] + node.m[1] * D.V[1] + node.m[2] * D.V[2];
 let order = nodes.map((_, index) => index);
+let shownCam = "";
 
 const IDS = Object.keys(D.pieces);
 const STAGGER = D.stagger;
@@ -144,12 +146,28 @@ function place() {
       else node.el.removeAttribute("transform");
     }
   }
+  placeCamera();
   const next = nodes.map((_, index) => index).sort((a, b) => nodes[a].key + nodes[a].lift * piece[nodes[a].ride].x - (nodes[b].key + nodes[b].lift * piece[nodes[b].ride].x));
   if (next.some((index, at) => index !== order[at])) {
     const fragment = document.createDocumentFragment();
     for (const index of next) fragment.appendChild(nodes[index].el);
     layer.appendChild(fragment);
     order = next;
+  }
+}
+
+// Camera: asamblată, unitatea e încadrată strâns și centrată; pe măsură ce subansamblurile pleacă,
+// cadrul se lărgește lin (după cea mai mare deschidere de arc), până la încadrarea tuturor pieselor desfăcute.
+function placeCamera() {
+  let open = 0;
+  for (const id of STAGGER) open = Math.max(open, piece[id].x);
+  const rest = 1 - Math.min(1, Math.max(0, open));
+  const scale = 1 + (D.cam.a - 1) * rest;
+  const text = rest < 1e-4 ? "" : `translate(${(D.cam.tx * rest).toFixed(2)} ${(D.cam.ty * rest).toFixed(2)}) scale(${scale.toFixed(4)})`;
+  if (text !== shownCam) {
+    shownCam = text;
+    if (text) camera.setAttribute("transform", text);
+    else camera.removeAttribute("transform");
   }
 }
 

@@ -21,7 +21,7 @@ export const YM720 = {
 export const MOTOR_MODEL = {
   p: 10, // perechi de poli: IPOTEZĂ → 20 de magneți pe fiecare disc rotoric
   magnets: 20,
-  slots: 18, // segmente statorice: ALES (Q = 2p − 2, bobine concentrate), ca în figura motorului
+  slots: 18, // segmente statorice: ALES (YASA nu publică; Q = 2p − 2, bobine concentrate), ca în figura motorului
   Rs: 0.0225, // Ω, derivată
   L: 65e-6, // H, Ld = Lq
   psi: 0.07, // Wb
@@ -42,6 +42,10 @@ export const GEAR = {
 };
 export const ratio = (g = GEAR) => 1 + g.Zr / g.Zs; // 4
 export const meshOk = (g = GEAR) => g.Zr === g.Zs + 2 * g.Zp && (g.Zs + g.Zr) % g.planets === 0;
+
+// Rulmenții principali: YASA nu îi publică. ALEȘI: doi rulmenți radiali cu bile 6912 (60 × 85 × 13 mm),
+// pe arborele de Ø60, unul în butucul capacului față și unul în butucul capacului spate.
+export const BEARING = { name: "6912", d: 60, D: 85, B: 13, balls: 16 };
 
 // ---------------------------------------------------------------- roata și vehiculul
 export const WHEEL = { rDyn: 0.35, vMax: 315.9 }; // m, km/h
@@ -118,12 +122,23 @@ export const GEOM = {
   frontJoint: 27.5,
   frontFace: 61.5,
   stubEnd: 105.5,
-  // reductor
+  // reductor (alese): coroana e o carcasă deschisă spre ieșire, cu dantura interioară până la fața ei;
+  // capacul reductorului (cu ieșirea) o închide. Stațiile pe axă (mm):
   ringPitchR: 108, // Zr · m / 2
-  sunPitchR: 36, // Zs · m / 2
+  ringTipR: 105, // vârfurile dinților interiori: 108 − m
+  ringRootR: 111.75, // fundul golurilor: 108 + 1,25 m
+  sunPitchR: 36, // Zs · m / 2 (și sateliții, Zp = Zs)
+  gearTipR: 39, // 36 + m
+  gearRootR: 32.25, // 36 − 1,25 m
   centre: 72, // (Zs + Zp) · m / 2
   gearS: [85, 125], // lățimea danturii 40
   ringHousingR: 130,
+  ring: { f0: 61.5, f1: 69.5, flangeR: 140, bore: 112, t0: 83, end: 131 },
+  carrier: [126, 131], // placa portsatelitului, cu gaura centrală de Ø88 prin care se vede soarele
+  carrierHole: 44,
+  cover: [131.5, 139.5], // capacul reductorului, cu alezajul de Ø84 pentru butucul de ieșire
+  hub: [128, 141], // butucul de ieșire (Ø83), canelat în portsatelit
+  outHubR: 41.5,
   // ieșire
   outFlangeR: 82,
   halfShaftR: 15,
@@ -143,23 +158,24 @@ export function sayings() {
       return `motor ${ro(Math.round(d.motorRpm))} rot/min · roată ${ro(Math.round(d.wheelRpm))} rot/min · ${ro(d.wheelTorque)} N·m la roată · ${ro(d.power / 1000)} kW · ${ro(d.kmh)} km/h`;
     },
     rest: `${ro(YM720.peakPower / 1000)} kW · ${ro(YM720.peakTorque)} N·m × ${i} × ${ro(GEAR.eta, 2)} = ${ro(peak.wheelTorque)} N·m la roată`,
-    apart: "desfăcut · 11 subansambluri",
+    apart: (count) => `desfăcut · ${count} subansambluri`,
     opening: "se desface",
     closing: "se asamblează",
     pieces: {
       capacInv: `capac invertor · ${ro(INVERTER.bus)} V c.c. · PWM ${ro(INVERTER.pwm / 1000)} kHz`,
-      comanda: `comandă · ${INVERTER.modules} drivere izolate ${INVERTER.driver.replace("Infineon ", "")} · PWM ${ro(INVERTER.pwm / 1000)} kHz`,
-      putere: `${INVERTER.modules} × ${m.name} · ${ro(m.v)} V · ${m.a} A la ${m.tc} °C · Iq vârf ${ro(MOTOR_MODEL.Imax)} A`,
-      carcasaInv: `cuvă + placă rece lichidă · conector HV ${ro(INVERTER.bus)} V c.c. · ${INVERTER.sensor.replace("LEM ", "")} ${INVERTER.sensorA} A`,
-      capacS: "capac spate · rezolver de poziție",
-      rotorS: `rotor spate · ${MOTOR_MODEL.magnets} magneți N/S · p = ${MOTOR_MODEL.p} (ipoteză)`,
-      carcasa: `stator YASA · ${MOTOR_MODEL.slots} segmente SMC, fără jug · Ø${YM720.diameter} × ${YM720.length} mm · ${YM720.mass} kg`,
+      comanda: `placa de comandă · control vectorial de curent · PWM ${ro(INVERTER.pwm / 1000)} kHz`,
+      drivere: `3 plăci de driver · ${2 * INVERTER.modules} × ${INVERTER.driver.replace("Infineon ", "")} izolate, două pe fiecare semipunte`,
+      putere: `${INVERTER.modules} × ${m.name} · ${ro(m.v)} V · ${m.a} A la ${m.tc} °C · ${INVERTER.sensor.replace("LEM ", "")} ${INVERTER.sensorA} A · Iq vârf ${ro(MOTOR_MODEL.Imax)} A`,
+      carcasaInv: `cuvă + placă rece lichidă · conector HV ${ro(INVERTER.bus)} V c.c. cu cablurile lui · 2 furtune de lichid`,
+      capacS: `capac spate · rulment ${BEARING.name} (ales) · statorul rezolverului · nervuri, galerii de ulei`,
+      rotorS: `rotor spate · ${MOTOR_MODEL.magnets} magneți N/S · p = ${MOTOR_MODEL.p} (ipoteză) · rotorul rezolverului`,
+      carcasa: `stator YASA · ${MOTOR_MODEL.slots} segmente SMC (număr ales), fără jug · Ø${YM720.diameter} × ${YM720.length} mm · ${YM720.mass} kg`,
       segment: `un segment: miez SMC + bobină concentrată · Kt ${ro(MOTOR_MODEL.Kt, 2)} N·m/A`,
-      rotorF: `rotor față + arbore · ${ro(YM720.peakTorque)} N·m · ${ro(YM720.maxRpm)} rot/min max`,
-      capacF: `capac față · flanșă de montaj · rulment față`,
-      planetar: `soare ${GEAR.Zs} d. → 3 sateliți ${GEAR.Zp} d. → portsatelit · i = 1 + ${GEAR.Zr}/${GEAR.Zs} = ${i}`,
-      coroana: `coroană fixă ${GEAR.Zr} d. · modul ${GEAR.module} mm · η ${ro(GEAR.eta, 2)} (ipoteză)`,
-      iesire: `flanșă de ieșire + planetară · ${ro(top.wheelRpm)} rot/min la ${ro(WHEEL.vMax, 1)} km/h`,
+      rotorF: `rotor față + arbore canelat · ${ro(YM720.peakTorque)} N·m vârf · ${ro(YM720.maxRpm)} rot/min max`,
+      capacF: `capac față · rulment ${BEARING.name} (ales) în butuc · nervuri, galerii de ulei`,
+      coroana: `coroană fixă ${GEAR.Zr} d. (aleasă) · modul ${GEAR.module} mm (ales) · deschisă spre sateliți`,
+      planetar: `soare ${GEAR.Zs} d. → 3 sateliți ${GEAR.Zp} d. → portsatelit · i = 1 + ${GEAR.Zr}/${GEAR.Zs} = ${i} (dantură aleasă)`,
+      iesire: `capacul reductorului + flanșa de ieșire + planetara · ${ro(top.wheelRpm)} rot/min la ${ro(WHEEL.vMax, 1)} km/h`,
     },
   };
 }

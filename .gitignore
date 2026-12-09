@@ -16,8 +16,8 @@ simulink/modele/*
 !simulink/modele/cca_tractiune_YM720_mediu.slx
 !simulink/modele/cca_incarcator_P50B.slx
 !simulink/modele/cca_vehicul_YM720.slx
-simulink/exemple_curs/modele/
-simulink/exemple_curs/rezultate/
+arhiva/mcc-c3/simulink-exemple-curs/modele/
+arhiva/mcc-c3/simulink-exemple-curs/rezultate/
 node_modules/
 
 # Blender: fișierele .blend și cadrele intermediare se regenerează din scripturi

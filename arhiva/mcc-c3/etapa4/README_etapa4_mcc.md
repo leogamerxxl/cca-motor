@@ -36,17 +36,17 @@ Etajul PFC al încărcătorului nu este simulat: este reprezentat printr-o surs�
 
 | Fișier | Conținut |
 |---|---|
-| [`matlab/main_p5p6.m`](matlab/main_p5p6.m) | Dimensionarea și simulările (afișează rezultatele, desenează figurile) |
-| [`matlab/ruleaza_tot.m`](matlab/ruleaza_tot.m) | Rulează fără figuri și scrie `rezultate/rezultate_matlab.json` |
+| [`matlab/main_p5p6.m`](matlab/vechi/main_p5p6.m) | Dimensionarea și simulările (afișează rezultatele, desenează figurile) |
+| [`matlab/ruleaza_tot.m`](matlab/vechi/ruleaza_tot.m) | Rulează fără figuri și scrie `rezultate/rezultate_matlab.json` |
 | `matlab/dimensionare_dcdc.m`, `dimensionare_chopper.m`, `dimensionare_incarcator.m` | Calculul convertoarelor |
 | `matlab/sim_dcdc_comutatie.m`, `sim_incarcare_comutatie.m`, `sim_incarcare_medie.m` | Simulările (cu comutație și model mediu) |
-| [`date/convertoare.json`](date/convertoare.json) | Ipotezele de proiectare, datele componentelor alese și sursele |
-| [`python/model_p5p6.py`](python/model_p5p6.py), [`python/calcule_p5p6.py`](python/calcule_p5p6.py) | A doua implementare (verificare), figurile și tabelele din acest README |
-| [`figuri/`](figuri), [`rezultate/`](rezultate) | Graficele și rezultatele numerice |
+| [`date/convertoare.json`](date/convertoare_mcc.json) | Ipotezele de proiectare, datele componentelor alese și sursele |
+| [`python/model_p5p6.py`](python/model_p5p6_mcc.py), [`python/calcule_p5p6.py`](python/calcule_p5p6_mcc.py) | A doua implementare (verificare), figurile și tabelele din acest README |
+| [`figuri/`](../../../etapa4-convertoare/figuri), [`rezultate/`](rezultate) | Graficele și rezultatele numerice |
 
 **Rulare Matlab:** din folderul `matlab/`: `main_p5p6` (datele etapelor 2 și 3 se recalculează automat).
 **Rulare Python:** `python3 etapa4-convertoare/python/calcule_p5p6.py`. Modelele Simulink cu componente de putere
-(Specialized Power Systems) sunt în [`../simulink/exemple_curs`](../simulink/exemple_curs/README.md); modelul proiectului (PMSM, Simscape Electrical) este în [`../simulink`](../simulink/README.md).
+(Specialized Power Systems) sunt în [`../simulink/exemple_curs`](../simulink-exemple-curs/README.md); modelul proiectului (PMSM, Simscape Electrical) este în [`../simulink`](../../../simulink/README.md).
 
 **Verificare:**
 <!-- AUTO:comparatie -->
@@ -96,8 +96,8 @@ Curentul maxim al bateriei (≈ 1 200 A, ≈ 39 A/celulă) este calculat aici cu
 invertorului și DC-DC-ului; în P3 și în confirmările etapei 3 s-a folosit randamentul global η = 0,8, care dă 1 365 A
 (44,0 A/celulă). Ambele valori sunt sub limita celulelor (31 × 60 A = 1 860 A).
 
-![DC-DC bidirecțional](figuri/p5_dcdc_comutatie.png)
-![Intercalarea fazelor](figuri/p5_dcdc_intercalare.png)
+![DC-DC bidirecțional](../../../etapa4-convertoare/figuri/p5_dcdc_comutatie.png)
+![Intercalarea fazelor](../../../etapa4-convertoare/figuri/p5_dcdc_intercalare.png)
 
 <!-- AUTO:dcdc_text -->
 Cele 4 faze defazate cu T_s/4 își compensează ondulațiile; efectul depinde de factorul de umplere. La tracțiune (D ≈ 0,23, aproape de 1/4, unde compensarea este aproape completă) ondulația curentului bateriei este de 7,6 ori mai mică decât a unei faze (9,0 A față de 68,3 A); la recuperare (D ≈ 0,11) reducerea este mai mică (24,1 A față de 36,8 A). Ondulația tensiunii circuitului intermediar (0,18 V, respectiv 0,23 V) este mult sub cele 8 V ale calculului acoperitor cu o singură fază (în simulare sarcina este ideală, fără ondulația de curent a invertoarelor). Puterea sarcinii trece de la 0 la 559 kW și apoi la −280 kW (o schimbare de 839 kW) cu pante de 2 ms; tensiunea circuitului intermediar rămâne între 791,6 V și 811,9 V – vârful depășește cu 1,5 % tensiunea maximă din domeniul de aplicare al motoarelor (800 V); peste 808 V (+1 %) tensiunea stă în total 0,93 ms.
@@ -146,7 +146,7 @@ Inductivitatea echivalentă L_a = τ_a·R_a (etapa 3) face ca ondulația curentu
   ca în exemplul de curs (tensiunea crește liniar la încărcarea cu curent constant). Capetele, 3,0 V și 4,2 V pe celulă,
   dau media 3,6 V = tensiunea nominală, deci energia modelului este cea a bateriei reale:
 
-![Modelul OCV](figuri/p5_model_ocv.png)
+![Modelul OCV](../../../etapa4-convertoare/figuri/p5_model_ocv.png)
 
 ## 4. Simulări
 
@@ -160,13 +160,13 @@ Inductivitatea echivalentă L_a = τ_a·R_a (etapa 3) face ca ondulația curentu
 | DC-DC – schimbările de sarcină (pante de 2 ms) | U_dc min 791,6 V, max 811,9 V (vârful la trecerea în recuperare) | −1,0 % / +1,5 % |
 <!-- /AUTO:simulari -->
 
-![Încărcarea CC-CV](figuri/p5_incarcare_cccv.png)
+![Încărcarea CC-CV](../../../etapa4-convertoare/figuri/p5_incarcare_cccv.png)
 
 Simularea cu comutație a încărcătorului folosește bateria cu capacitatea redusă de 10 000 de ori (timp scalat), ca faza
 CV să se vadă în 0,12 s simulate cu pasul de 0,1 µs; comutația, banda de histerezis și curenții rămân cei reali.
 Rezultatul coincide cu modelul mediu scalat la fel (trecerea CC → CV, curentul în faza CV, oprirea la I_tăiere):
 
-![Încărcătorul cu comutație](figuri/p5_incarcator_comutatie.png)
+![Încărcătorul cu comutație](../../../etapa4-convertoare/figuri/p5_incarcator_comutatie.png)
 
 La curent mic, în faza CV, banda fixă de histerezis duce la funcționare în impulsuri (conducție întreruptă); curentul
 mediu urmează totuși referința, iar încărcarea se oprește la 50 mA/celulă.
@@ -180,4 +180,4 @@ mediu urmează totuși referința, iar încărcarea se oprește la 50 mA/celulă
   xEVCap) sunt în paralel pe același circuit intermediar.
 - Chopperul în punte H este calculat aici și simulat cu comutație doar în modelul Simulink de ansamblu (încă nerulat);
   curenții echivalentului MCC nu sunt curenții de fază ai invertorului trifazat real.
-- Datele de catalog folosite sunt în [`date/convertoare.json`](date/convertoare.json), fiecare cu sursa.
+- Datele de catalog folosite sunt în [`date/convertoare.json`](date/convertoare_mcc.json), fiecare cu sursa.

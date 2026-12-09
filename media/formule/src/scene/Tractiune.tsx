@@ -44,8 +44,9 @@ const FUNIE = 735;
 // momente
 const T_TRAGE = 122;
 const T_P = 146;
-const T_VMAX = 206;
 const T_LASA = 222;
+// la v_max: a = 0 — eticheta de regim și momentul în care inerția dă drumul coincid
+const T_VMAX = T_LASA;
 const T_JOS = 236;
 const T_AER = 246;
 const T_FINAL = 318;
@@ -93,12 +94,15 @@ export const Tractiune: React.FC = () => {
 	const Ma = track(f, [[T_LASA, T.Ma_100], [T_LASA + 6, 0, E.out]]);
 	const Ft = Fra + T.Ff + Ma + T.Gt;
 	const vms = laVmax ? date.vehicul.vmax : track(f, [[0, 0], [T_TRAGE, 0], [T_TRAGE + 1, date.aer.v100_kmh / 3.6]]);
-	const P = track(f, [
-		[T_P, 0],
-		[T_P + 14, T.P_max / 1000, E.back],
-		[T_VMAX, T.P_max / 1000],
-		[T_AER + 20, T.P_n / 1000, E.out],
-	]);
+	// P = F_t·v/η, calculat din aceleași valori afișate în fracție (instantaneu coerent).
+	// Cât timp M·a dă drumul (6 cadre), fracția clipește și acul nu sare peste P_max.
+	const P = f < T_VMAX
+		? track(f, [
+				[T_P, 0],
+				[T_P + 14, T.P_max / 1000, E.back],
+			])
+		: Math.min(T.P_max / 1000, (Ft * vms) / T.eta_rd / 1000);
+	const tranzitie = f >= T_VMAX && f < T_VMAX + 8;
 
 	// smucitura când inerția dă drumul
 	const smuc = track(f, [
@@ -243,7 +247,7 @@ export const Tractiune: React.FC = () => {
 			{valoare(xs.Fra - 20, SOL - 190 * sFra - 40, `${ro(Fra, 0)} N`, '#9ad7ff', T_TRAGE + 10, T_AER + 18)}
 			{f < T_LASA + 4
 				? valoare(xs.Ma - 30, SOL - 190 * sMa - 30, `${ro(Ma, 0)} N`, C.amber, T_TRAGE + 14)
-				: valoare(xs.Ma + 60, SOL - 190 * sMa + 90, `a = 0 ⇒ ${ro(0, 0)} N`, C.amber, T_LASA + 10)}
+				: valoare(xs.Ma - 30, SOL - 190 * sMa - 30, `a = 0 ⇒ ${ro(0, 0)} N`, C.amber, T_LASA + 10)}
 			{valoare(xVolt + 40, SOL - 190 * 1.9 - 30, `${ro(Ft, 0)} N`, C.cyan, T_TRAGE + 2, T_AER + 18)}
 
 			<Formula
@@ -284,7 +288,7 @@ export const Tractiune: React.FC = () => {
 							fontSize: 54,
 							color: C.text,
 							scale: `${a.s}`,
-							opacity: a.o,
+							opacity: (a.o ?? 1) * (tranzitie ? 0.15 : 1),
 						}}
 					>
 						<Mv>P</Mv> <Mn>=</Mn>

@@ -5,7 +5,7 @@ function [mdl,pv] = model_vehicul(pv)
 %   - Drive Cycle Source (Powertrain Blockset): ciclul de viteză (FTP75, WLTP sau ciclul P3 propriu);
 %   - regulatorul de viteză PI cu ieșirea între -1 (frânare / generator) și 1 (motor), ca în C4;
 %   - limitele motoarelor (cuplul la aderență, puterea sistemului, n_max) = protecția motoarelor;
-%   - pierderile fiecărui YM720 dintr-un tabel 2-D calculat cu harta PMSM d-q (etapa 3, § 6.2);
+%   - pierderile fiecărui YM720 dintr-un tabel 2-D calculat cu harta PMSM d-q (etapa 3, § 6);
 %   - randamentul invertoarelor și al DC-DC-ului, consumul sistemelor auxiliare (12 V);
 %   - Datasheet Battery (Powertrain Blockset) cu curba celulei Molicel P50B, 190s31p;
 %   - vehiculul: masa (cu inerția rotoarelor), rulare, aerodinamică, panta drumului, aderență.

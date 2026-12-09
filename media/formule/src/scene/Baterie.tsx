@@ -53,8 +53,8 @@ const T_PLIN = 124;
 const T_BONK = 140;
 const T_PARALEL = 160;
 const T_PAR1 = 204;
-const T_W = 214;
 const T_PACHET0 = 236;
+const T_W = T_PACHET0 + 10; // W apare când turnurile pleacă spre podea (nu peste linia de 800 V)
 const T_PACHET1 = 268;
 const T_USA = 290;
 const T_400 = 352;
@@ -196,7 +196,7 @@ export const Baterie: React.FC = () => {
 							);
 						})}
 					</g>
-					<g opacity={1 - pachet}>
+					<g opacity={1 - track(f, [[T_PACHET0 - 8, 0], [T_PACHET0 + 4, 1]])}>
 						<line x1={300} y1={LINIE_Y} x2={1820} y2={LINIE_Y} stroke={C.magenta} strokeWidth={5} strokeDasharray="22 14" style={{filter: `drop-shadow(0 0 8px ${C.magenta})`}} />
 						<text x={1820} y={LINIE_Y - 16} textAnchor="end" fill={C.magenta} fontSize={32} fontFamily="Inter" fontWeight={800}>
 							{ro(B.U_admis, 0)} V — limita magistralei SiC

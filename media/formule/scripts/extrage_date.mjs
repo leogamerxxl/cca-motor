@@ -41,8 +41,31 @@ const AUT = citeste('simulink/rezultate/vehicul_autonomie.json');
 const TR = citeste('simulink/rezultate/parametri_tractiune.json');
 
 const e2 = (c) => get(E2, c, 'etapa2');
-const e3 = (c) => get(E3, c, 'etapa3');
 const e4 = (c) => get(E4, c, 'etapa4');
+// Structura fișierelor etapa3/etapa4 s-a schimbat între versiuni (ex. „motor.P_max” → „calibrare.P_max”
+// / „tema.ME_P_max”); `primul` încearcă pe rând căile date și avertizează doar dacă lipsesc toate.
+const gaseste = (obj, cale) => {
+	const v = cale.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+	return v === undefined || v === null || (typeof v === 'number' && !Number.isFinite(v)) ? null : v;
+};
+const primul = (obj, sursa, ...cai) => {
+	for (const c of cai) {
+		const v = gaseste(obj, c);
+		if (v != null) return v;
+	}
+	avertismente.push(`lipsește ${sursa}:${cai.join(' | ')}`);
+	return null;
+};
+const ALIAS_E3 = {
+	'motor.P_n': ['motor.P_n', 'calibrare.P_n', 'tema.ME_P_n'],
+	'motor.P_max': ['motor.P_max', 'calibrare.P_max', 'tema.ME_P_max'],
+	'motor.M_n': ['motor.M_n', 'calibrare.M_n', 'tema.ME_M_n'],
+	'motor.M_max': ['motor.M_max', 'calibrare.M_max', 'tema.ME_M_max'],
+	'motor.n_n': ['motor.n_n', 'calibrare.n_n', 'tema.ME_n_n'],
+	'motor.n_max': ['motor.n_max', 'calibrare.n_max', 'tema.ME_n_max'],
+	'motor.U_n': ['motor.U_n', 'calibrare.U_dc', 'tema.ME_U_dc', 'pmsm.U_dc'],
+};
+const e3 = (c) => primul(E3, 'etapa3', ...(ALIAS_E3[c] ?? [c]));
 
 // Numărul de dinți ai treptei planetare: alegere de proiectare din modelul 3D al unității spate.
 let GEAR = {Zs: 24, Zp: 24, Zr: 72, planets: 3, eta: 0.99};
@@ -222,9 +245,168 @@ const date = {
 		N_faze: e4('dcdc.N_faze'),
 		f_s: e4('dcdc.f_s'),
 		eta_dcdc: e4('dcdc.eta_calc'),
-		f_pwm: e4('chopper.f_pwm'),
+		f_pwm: primul(E4, 'etapa4', 'invertor.f_pwm', 'chopper.f_pwm'),
 	},
 };
+
+// ——— Scenele 6–10: mașina sincronă (PMSM), limita de tensiune, slăbirea câmpului, pierderi, autonomie ———
+const pm = (c) => primul(E3, 'etapa3', `pmsm.${c}`, `invertor.${c}`, `calibrare.${c}`);
+const cal = (c) => primul(E3, 'etapa3', `calibrare.${c}`);
+const pp = primul(E3, 'etapa3', 'pmsm.pp', 'pmsm.p') ?? e4('invertor.pp');
+const psi = pm('psi');
+const Ld = primul(E3, 'etapa3', 'pmsm.Ld', 'pmsm.L');
+const Lq = primul(E3, 'etapa3', 'pmsm.Lq', 'pmsm.L');
+const Rs = pm('Rs');
+const kV = pm('kV');
+const Udc = primul(E3, 'etapa3', 'pmsm.U_dc', 'calibrare.U_dc') ?? e4('invertor.U_dc');
+const Vm = primul(E3, 'etapa3', 'pmsm.V_m', 'tema.ME_V_m') ?? e4('invertor.V_m');
+const Kt = pm('Kt');
+const I_FOC = primul(E3, 'etapa3', 'pmsm.I_FOC', 'tema.ME_I_max');
+const psi_sn = pm('psi_s_n');
+const K_H = cal('K_H');
+const K_F = cal('K_F');
+const T_m0 = cal('T_m0');
+const F_m = cal('F_m');
+const T_max = e3('motor.M_max');
+const n_vmax = e3('tema.n_m_vmax');
+const Om = (n) => (n == null ? null : (n * 2 * Math.PI) / 60);
+
+// punctele de funcționare calculate în etapa 3 (căutate după nume, ordinea poate varia)
+const puncte = Array.isArray(E3.puncte) ? E3.puncte : [];
+const punct = (...cuvinte) => {
+	const p = puncte.find((q) => cuvinte.every((c) => String(q.nume ?? '').toLowerCase().includes(c)));
+	if (!p) avertismente.push(`lipsește etapa3:puncte[„${cuvinte.join(' ')}”]`);
+	return p ?? {};
+};
+const pNom = punct('nominal');
+const pVmax = punct('v_max');
+const p50 = punct('50 km/h');
+const alegePunct = (p) => ({
+	n: p.n ?? null,
+	T: p.T ?? null,
+	id: p.id ?? null,
+	iq: p.iq ?? null,
+	I: p.I ?? null,
+	U: p.U ?? null,
+	psi_s: p.psi_s ?? null,
+	P1: p.P1 ?? null,
+	P2: p.P2 ?? null,
+	P_Cu: p.P_Cu ?? null,
+	P_Fe: p.P_Fe ?? null,
+	P_fv: p.P_fv ?? null,
+	eta: p.eta ?? null,
+});
+
+// fierul fără slăbire de câmp, în punctul v_max: aceeași formulă P_Fe = (K_H·Ω + K_F·Ω²)·(ψ_s/ψ_s,n)²,
+// cu ψ_s = √(ψ² + (L_q·i_q)²) (i_d = 0); ilustrează „schimbul” cupru ↔ fier.
+const pFe = (n, psis) => (n == null || psis == null || K_H == null || K_F == null || psi_sn == null ? null : (K_H * Om(n) + K_F * Om(n) ** 2) * (psis / psi_sn) ** 2);
+const psis_fara = psi != null && Lq != null && pVmax.iq != null ? Math.hypot(psi, Lq * pVmax.iq) : null;
+
+const palier = Array.isArray(E3.palier) ? E3.palier : [];
+const pal = (N) => palier.find((q) => q.N_activ === N) ?? {};
+const Q_Ah = e2(`${V}.baterie.Cap_Ah`);
+const un = AUT.un_motor ?? {};
+const soc3 = AUT.soc_final ?? (AUT.rezerva_pct != null ? AUT.rezerva_pct / 100 : null);
+const soc1 = un.soc_final ?? (un.rezerva_pct != null ? un.rezerva_pct / 100 : null);
+if (soc3 == null) avertismente.push('lipsește simulink:vehicul_autonomie.soc_final');
+if (soc1 == null) avertismente.push('lipsește simulink:vehicul_autonomie.un_motor.soc_final');
+
+Object.assign(date, {
+	pmsm: {
+		p: pp,
+		psi,
+		Ld,
+		Lq,
+		Rs,
+		Kt,
+		Kt_calc: mul(1.5, pp, psi),
+		T_max,
+		iq_Tmax: T_max != null && Kt ? T_max / Kt : null,
+		I_FOC,
+		n_max: e3('motor.n_max'),
+	},
+	tensiune: {
+		kV,
+		U_dc: Udc,
+		V_lin: Udc != null ? Udc / Math.sqrt(3) : null,
+		V_m: Vm,
+		p: pp,
+		psi,
+		// turația la care ω_e·ψ atinge V_m: fără cuplu și la cuplul maxim (harta din etapa 3)
+		n_baza_T0: primul(E3, 'etapa3', 'harta.n_baza_T0'),
+		n_baza_Tmax: primul(E3, 'etapa3', 'harta.n_baza_Tmax', 'caracteristici.n_baza_anv'),
+		E_vmax: mul(pp, Om(n_vmax), psi),
+		E_nmax: primul(E3, 'etapa3', 'caracteristici.E_nmax'),
+		n_vmax,
+		n_max: e3('motor.n_max'),
+		r: e2('constante.r'),
+		i: e3('tema.k_rd'),
+		v_slabire_kmh: kmh(primul(E3, 'etapa3', 'sim.B.v_slabire')),
+		vmax_kmh: kmh(vmax),
+	},
+	slabire: {
+		...alegePunct(pVmax),
+		I_FOC,
+		id_min_harta: primul(E3, 'etapa3', 'harta.id_min'),
+		psi,
+		Ld,
+		Rs,
+		V_m: Vm,
+		psi_ef: psi != null && Ld != null && pVmax.id != null ? psi + Ld * pVmax.id : null,
+		E_fara: mul(pp, Om(n_vmax), psi),
+		P_Cu_fara: Rs != null && pVmax.iq != null ? 1.5 * Rs * pVmax.iq ** 2 : null,
+		P_Fe_fara: pFe(pVmax.n, psis_fara),
+		vmax_kmh: kmh(vmax),
+	},
+	pierderi: {
+		Rs,
+		K_H,
+		K_F,
+		T_m0,
+		F_m,
+		psi_s_n: psi_sn,
+		T_max,
+		eta_max: primul(E3, 'etapa3', 'harta.eta_max'),
+		n_eta_max: primul(E3, 'etapa3', 'harta.n_eta_max'),
+		T_eta_max: primul(E3, 'etapa3', 'harta.T_eta_max'),
+		nominal: alegePunct(pNom),
+		p50: alegePunct(p50),
+	},
+	autonomie: {
+		distanta_km: AUT.distanta_km ?? null,
+		v_kmh: kmh(v50),
+		rezerva_ceruta: e2('constante.rezerva'),
+		W_kWh: e2(`${V}.baterie.W_real_kWh`),
+		Q_Ah,
+		// simulare Simulink, ciclul P3 complet
+		trei: {
+			E_kWh: AUT.energie_kWh ?? null,
+			consum_Wh_km: AUT.consum_Wh_km ?? null,
+			soc_final: soc3,
+			Q_scos_Ah: soc3 != null && Q_Ah != null ? (1 - soc3) * Q_Ah : null,
+		},
+		unul: {
+			E_kWh: un.energie_kWh ?? null,
+			consum_Wh_km: un.consum_Wh_km ?? null,
+			soc_final: soc1,
+			Q_scos_Ah: soc1 != null && Q_Ah != null ? (1 - soc1) * Q_Ah : null,
+		},
+		// regimul staționar la 50 km/h (etapa 3): cuplul și pierderile pe motor
+		T_motor_3: pal(3).T_motor ?? null,
+		T_motor_1: pal(1).T_motor ?? null,
+		P_pierderi_3: pal(3).P_pierderi ?? null,
+		P_pierderi_1: pal(1).P_pierderi ?? null,
+		P_gol_motor: p50.P_Fe != null && p50.P_fv != null ? p50.P_Fe + p50.P_fv : null,
+		eta_motor_3: pal(3).eta_motor ?? null,
+		eta_motor_1: pal(1).eta_motor ?? null,
+		// frânarea recuperativă (etapa 3)
+		a_fr: primul(E3, 'etapa3', 'tema.a_fr'),
+		F_rec_max: primul(E3, 'etapa3', 'tema.F_rec_max'),
+		F_fr_nec: primul(E3, 'etapa3', 'tema.F_fr_nec'),
+		cota_rec: primul(E3, 'etapa3', 'tema.cota_rec'),
+		T_rec_max: primul(E3, 'etapa3', 'tema.T_rec_max'),
+	},
+});
 
 fs.mkdirSync(path.dirname(IESIRE), {recursive: true});
 fs.writeFileSync(IESIRE, JSON.stringify(date, null, '\t') + '\n');

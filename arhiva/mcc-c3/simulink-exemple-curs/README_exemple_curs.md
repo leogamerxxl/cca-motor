@@ -1,7 +1,9 @@
+> **Copie înghețată** a README-ului vechi din `simulink/exemple_curs`. Nu mai este actualizată și nu este folosită de niciun rezultat; unele linkuri și căi nu mai funcționează. Modelul proiectului, cu PMSM: [`../../../simulink`](../../../simulink/README.md).
+
 # Exemple de curs C3 și P5–P6 (nu sunt modelul proiectului)
 
 Constructorii istorici de mai jos reproduc exemplele de curs (mașina de curent continuu din `MCC_CCA.slx`, chopperele) și
-se lansează explicit cu `ruleaza_exemple_curs`. **Acționarea proiectului este cea cu PMSM din [`../README.md`](../README.md)**; modelele `masina`
+se lansează explicit cu `ruleaza_exemple_curs`. **Acționarea proiectului este cea cu PMSM din [`../../../simulink/README.md`](../../../simulink/README.md)**; modelele `masina`
 și `ansamblu` de mai jos folosesc o mașină de curent continuu echivalentă (`ansamblu` și o punte H) și sunt păstrate doar ca exemple de curs.
 
 ## Cerințe
@@ -72,4 +74,4 @@ Dacă la rularea în MATLAB apare o eroare, mesajul indică blocul și parametru
 `Blocul "Masina": FieldType = "Permanent magnet" nu a putut fi setat: ...`), iar tot jurnalul este în
 `exemple_curs/rezultate/jurnal_exemple_curs.txt`.
 
-Înapoi la modelul proiectului (PMSM): [../README.md](../README.md).
+Înapoi la modelul proiectului (PMSM): [../../../simulink/README.md](../../../simulink/README.md).

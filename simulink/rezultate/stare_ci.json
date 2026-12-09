@@ -1,0 +1,42 @@
+{
+  "simscape": {
+    "commit": "e273b4bcf445657692f33a857d87378d667866b9",
+    "fisiere": {
+      "incarcator.json": "df26482b0c625092d996e8102e8364a41a527924",
+      "parametri_tractiune.json": "867c37e58fac065afc1272f9b5991b72a6e1be3b",
+      "pmsm_ciclu.json": "867c37e58fac065afc1272f9b5991b72a6e1be3b",
+      "pmsm_pornire.json": "867c37e58fac065afc1272f9b5991b72a6e1be3b",
+      "pmsm_slabire_camp.json": "867c37e58fac065afc1272f9b5991b72a6e1be3b"
+    },
+    "nota": "Secțiunea simscape a fost reconstruită din API-ul GitHub Actions (rularea 48360367198), înainte ca fluxul să scrie singur acest fișier. În acea rulare toate testele au trecut, dar pasul de commit a eșuat (conflict pe figurile PNG cu rularea anterioară), deci fișierele din rezultate/ sunt cele scrise la 867c37e (rularea 48345418618, toți pașii success). Fișierele JSON din artefactul rulării 48360367198 au exact aceleași valori.",
+    "pasi": {
+      "build": "success",
+      "capturi": "success",
+      "ciclu": "success",
+      "incarcator": "success",
+      "pornire": "success",
+      "slabire": "success"
+    },
+    "run_id": 48360367198,
+    "run_url": "https://github.com/leogamerxxl/cca-motor/actions/runs/48360367198",
+    "workflow": "Simscape traction drive"
+  },
+  "vehicul": {
+    "commit": "e273b4bcf445657692f33a857d87378d667866b9",
+    "fisiere": {
+      "vehicul_autonomie.json": "1ce45fd17608e6a60929df4b50837b8a6a32dffe",
+      "vehicul_cicluri.json": "1ce45fd17608e6a60929df4b50837b8a6a32dffe",
+      "vehicul_performanta.json": "c00cdda3af7b140f8a01fb1a0f362de7ebadd6d7"
+    },
+    "nota": "Secțiunea vehicul a fost reconstruită din API-ul GitHub Actions (rularea 48360367167, toți pașii success), înainte ca fluxul să scrie singur acest fișier. Rularea a dat aceleași valori JSON ca fișierele din rezultate/, de aceea commitul ei (4d4bb85) a schimbat numai modelul .slx și figurile.",
+    "pasi": {
+      "autonomie": "success",
+      "cicluri": "success",
+      "performanta": "success",
+      "vbuild": "success"
+    },
+    "run_id": 48360367167,
+    "run_url": "https://github.com/leogamerxxl/cca-motor/actions/runs/48360367167",
+    "workflow": "Vehicle-level model"
+  }
+}

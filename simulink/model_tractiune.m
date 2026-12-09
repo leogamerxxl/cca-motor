@@ -1,10 +1,10 @@
 function [mdl,p] = model_tractiune(p,regim)
 % Construiește și deschide ansamblul nativ Simscape Electrical R2023b.
-%   model_tractiune            -> 'tractiune': comutație reală (Converter (Three-Phase), PWM la 10/20 kHz,
+%   model_tractiune            -> 'tractiune': comutație reală (Converter (Three-Phase), PWM p.finv = 20 kHz,
 %                                 pas 1 µs); fereastră scurtă de pornire în care se văd PWM-ul și curenții de fază
 %   model_tractiune([],'mediu')-> aceeași schemă și aceeași comandă, cu convertoarele native cu valori medii
 %                                 (Average-Value Voltage Source Converter / Average-Value DC-DC Converter),
-%                                 pas 10 µs: ciclul P3 complet în câteva minute
+%                                 pas p.TsMediu (5 µs la 20 kHz): tot profilul p.profil (ciclul P3 scurtat)
 %   model_tractiune([],'incarcator') -> încărcătorul CC-CV
 % „p” se salvează în Model Workspace; fișierul SLX rezultat este autonom.
 if nargin<2,regim='tractiune';end

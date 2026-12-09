@@ -38,6 +38,7 @@ const E2 = json('etapa2-calcule', 'rezultate', 'rezultate_python.json');
 const E3 = json('etapa3-tema-motor', 'rezultate', 'rezultate_python.json');
 const E4 = json('etapa4-convertoare', 'rezultate', 'rezultate_python.json');
 const MOT = json('etapa3-tema-motor', 'date', 'motor_ales.json');
+const IPM = json('etapa3-tema-motor', 'date', 'ipoteze_masina.json');
 const CONV = json('etapa4-convertoare', 'date', 'convertoare.json');
 const P = json('simulink', 'rezultate', 'parametri_tractiune.json');
 const CICLU = json('simulink', 'rezultate', 'pmsm_ciclu.json');
@@ -47,6 +48,7 @@ const INC = json('simulink', 'rezultate', 'incarcator.json');
 const VC = json('simulink', 'rezultate', 'vehicul_cicluri.json');
 const VP = json('simulink', 'rezultate', 'vehicul_performanta.json');
 const VA = json('simulink', 'rezultate', 'vehicul_autonomie.json');
+const STARE = json('simulink', 'rezultate', 'stare_ci.json');
 
 // Acces sigur: get(o, 'a.b.0.c') → valoare sau undefined
 const get = (o, p) => String(p).split('.').reduce((a, k) => (a === null || a === undefined ? undefined : a[k]), o);
@@ -96,6 +98,8 @@ function paramM(rel) {
   return o;
 }
 const PV = paramM('simulink/parametri_vehicul.m');
+// pv.eta_inv nu este un literal în .m: se citește din același fișier ca în parametri_vehicul.m (convertoare.json)
+if (!isNum(PV.eta_inv)) PV.eta_inv = n(CONV, 'dcdc.eta_invertor');
 
 // Calculul C1 (etapa-calcul-1): valorile memorate în registrul Excel, citite cu openpyxl
 function citesteC1() {
@@ -131,12 +135,26 @@ const D = E2 && E2.medie ? E2.medie : null;                     // vehiculul med
 const G = E2 && E2.gt63 ? E2.gt63 : null;                       // vehiculul de referință
 const CST = E2 ? E2.constante : null;
 const CEL = E2 ? E2.celula : null;
-const T = E3 ? E3.tema : null, MO = E3 ? E3.motor : null, S3 = E3 ? E3.sim : null;
-const DC = E4 ? E4.dcdc : null, CH = E4 ? E4.chopper : null, CHG = E4 ? E4.incarcator : null;
+const T = E3 ? E3.tema : null, S3 = E3 ? E3.sim : null;
+const MO = E3 ? E3.calibrare : null;                           // catalogul YM720 și calibrarea pierderilor
+const PM = E3 ? E3.pmsm : null, HP = E3 ? E3.harta : null, CAR = E3 ? E3.caracteristici : null;   // modelul PMSM d-q
+const PCT = (E3 && E3.puncte) || [], PAL = (E3 && E3.palier) || [];
+const DC = E4 ? E4.dcdc : null, INV = E4 ? E4.invertor : null, CHG = E4 ? E4.incarcator : null;
+const INVC = E4 ? E4.invertor_comutatie : null;
+const IDIM = INV && Array.isArray(INV.nume) ? Math.max(0, INV.nume.findIndex(x => /^dimensionare/.test(x))) : 0;
 const FTP = VC ? VC.FTP75 : null;
 const UNM = VA ? VA.un_motor : null;
 const GT = VEH.find(x => /GT 63/.test(x.vehicul)) || null;
 const IMAX = isNum(get(P, 'Imax')) ? P.Imax : n(P, 'verificare.Imax_A');
+// Starea unui test Simulink: pasul din GitHub Actions (stare_ci.json) și commitul rulării. Rezultatele unui test
+// care nu a trecut nu se prezintă ca rezultate.
+function stareTest(flux, pas) {
+  const sec = get(STARE, flux) || {};
+  const r = get(sec, `pasi.${pas}`);
+  const sha = sec.commit ? String(sec.commit).slice(0, 7) : '—';
+  return { ok: r === 'success', text: r === 'success' ? `trecut în GitHub Actions (commitul ${sha})` : r ? `**${r}** în GitHub Actions (commitul ${sha})` : 'nerulat în GitHub Actions' };
+}
+const FW = stareTest('simscape', 'slabire');
 const vLaNmax = n(MOT, 'n_max_rpm') * Math.PI / 30 * n(P, 'r') / n(P, 'gear') * 3.6;      // v la n_max [km/h]
 const IbatNom = n(DC, 'P_bat_max') / n(D, 'baterie.U_nom');                               // I_bat la P_max și U_nom
 const Rp = n(DC, 'R_bat');
@@ -198,7 +216,7 @@ const BIB = [
   ['hah3', 'LEM, HAH3DR – senzor de curent trifazat pentru invertoare de tracțiune 800 V.', 'https://www.lem.com/en/hah3'],
   ['gate', 'Infineon 1EDI3035AS și Texas Instruments UCC5880-Q1 – drivere de poartă izolate pentru SiC.', 'https://www.infineon.com/part/1EDI3035AS'],
   ['iso6469', 'ISO 6469-3:2021, Electrically propelled road vehicles – Safety specifications – Part 3: Electrical safety (clasele de tensiune A/B).', 'https://cdn.standards.iteh.ai/samples/81746/b711cfe011e041019cc893b9e92ace4c/ISO-6469-3-2021.pdf'],
-  ['reiter', 'Reiter et al., „PWM Dead Times in Automotive Traction Inverters”, IET Power Electronics, 2026 (f_{PWM} tipică 10 kHz).', get(CONV, 'chopper.sursa_f_pwm') ? String(get(CONV, 'chopper.sursa_f_pwm')).replace(/^.*?(https?:\/\/\S+).*$/, '$1') : null],
+  ['reiter', 'Reiter et al., „PWM Dead Times in Automotive Traction Inverters”, IET Power Electronics, 2026 (f_{PWM} tipică 10 kHz).', get(CONV, 'invertor.sursa_f_pwm') ? String(get(CONV, 'invertor.sursa_f_pwm')).replace(/^.*?(https?:\/\/\S+).*$/, '$1') : null],
   ['koloch', 'Koloch et al., raportul masă celule / masă pachet pentru pachete NMC, World Electric Vehicle Journal 16:484, 2025.'],
   ['loss', 'Mahmoudi et al., IEEE Transactions on Industry Applications, 2017; Hong et al., Energies, 2024 – repartiția pierderilor în mașinile cu magneți permanenți (cupru / fier / mecanice).'],
   ['inl', 'Idaho National Laboratory, „Electric vehicle auxiliary systems” – consumul auxiliar măsurat (310–640 W).', 'https://avt.inl.gov/sites/default/files/pdf/fsev/auxiliary.pdf'],
@@ -207,7 +225,7 @@ const BIB = [
   ['porsche', 'Porsche Newsroom, „Taycan components” (reductor față 8,05:1, spate 2 trepte).', 'https://newsroom.porsche.com/christophorus/en/2019/392/taycan-components.html'],
   ['eu740', 'Regulamentul (UE) 2020/740 privind etichetarea anvelopelor (coeficientul de rezistență la rulare, clasele A–E).', 'https://www.legislation.gov.uk/eur/2020/740/annexes'],
   ['mw', 'The MathWorks, MATLAB R2023b, Simulink, Simscape Electrical, Powertrain Blockset – documentația blocurilor PMSM, Battery (Table-Based), Datasheet Battery, Drive Cycle Source.', 'https://www.mathworks.com/help/sps/ref/pmsm.html'],
-  ['repo', 'Depozitul proiectului (calcule MATLAB/Python, modele Simulink, rezultate GitHub Actions): README.md, PREZENTARE_PROIECT.md, VERIFICARE_COMPLETA.md, research_notes/Componente reale și fișe tehnice.'],
+  ['repo', 'Depozitul proiectului (calcule MATLAB/Python, modele Simulink, rezultate GitHub Actions): README.md, docs/VERIFICARE_COMPLETA.md, research_notes/Componente reale și fișe tehnice.'],
 ];
 const BIBNR = Object.fromEntries(BIB.map((b, i) => [b[0], i + 1]));
 const cite = (...k) => '[' + k.map(x => BIBNR[x]).filter(Boolean).join(', ') + ']';
@@ -478,6 +496,7 @@ eq(`P_{ax} = P_{r} + P_{p},  P_{p} = P_{ax}/100  ⇒  P_{ax} = P_{r}/0,99 = **${
 h3('Pasul 6 – reductorul, cuplul și turația la ax');
 eq(`i_{rd} = Ω_{r,max}/Ω_{ax,max} = (v_{max}/r)/(2π·n_{max}/60) = ${v(D, 'p2.Omega_r_max', 2)}/${v(D, 'p2.Omega_ax_max', 1)} = **${v(D, 'p2.i_rd', 4)}**  (1/i_{rd} = ${v(D, 'p2.k_rd', 2)})`);
 eq(`Ω_{ax} = Ω_{r}/i_{rd} = ${v(D, 'p2.Omega_ax_Va', 1)} rad/s (n = ${v(D, 'p2.n_ax_Va', 0)} rot/min);  M_{ax} = P_{ax}/Ω_{ax} = **${v(D, 'p2.Max', 1)} N·m**`);
+nota(`Preliminar – în proiectul final: n_{max} = ${v(CST, 'n_max', 0)} rot/min este presupunerea de lucru din P2. Motorul ales (YASA YM720) are n_{max} = ${v(MOT, 'n_max_rpm', 0)} rot/min, deci reductorul final este 1:${v(T, 'k_rd', 0)}, nu 1:${v(D, 'p2.k_rd', 2)} (cap. 4).`);
 h3('Pașii 7–8 – forța de tracțiune la v_{max} fără accelerație');
 eq(`F_{t}(v_{max}) = F_{ra}(v_{max}) + F_{f} + G_{t} = ${v(D, 'p2.Fra_vmax', 1)} + ${v(D, 'p2.Ff', 1)} + 0 = **${v(D, 'p2.Ft_vmax', 1)} N**  ≤ F_{a}: **${da(get(D, 'p2.aderenta_vmax_ok'))}**`);
 eq(`P_{ax}(v_{max}) = F_{t}(v_{max})·v_{max}/0,99 = ${v(D, 'p2.Ft_vmax', 1)}·${v(D, 'date.vmax', 2)}/0,99 = **${v(D, 'p2.Pax_nom', 2, 1e-3)} kW**;  M_{ax}(v_{max}) = ${v(D, 'p2.Max_vmax', 1)} N·m`);
@@ -579,20 +598,20 @@ figure('etapa-calcul-1/fig_accelerare.png', 'GT 63: accelerarea 0–200 km/h pen
 // ------------------------------------------------------------------------ 4. Tema
 h1('Definirea temei de proiect');
 h2('4.1 Tema de proiect');
-p(`Să se proiecteze un sistem de propulsie cu acționare electrică pentru vehiculul mediu din documentare (M = ${v(D, 'date.M', 0)} kg), cu ${v(T, 'N', 0)} mașini sincrone cu magneți permanenți (PMSM) ${get(MOT, 'nume') || 'YASA YM720'} dispuse ${get(MOT, 'dispunere') || '1 față + 2 spate'}, fiecare cu reductorul și invertorul propriu, alimentate dintr-un circuit intermediar de ${v(T, 'U_conv', 0)} V reglat de un convertor DC-DC bidirecțional dintr-o baterie Li-ion ${v(D, 'baterie.Ns', 0)}s${v(D, 'baterie.Np', 0)}p (suportul P4, slide 3) ${cite('P4')}. Mărimile mașinii provin din catalog ${cite('yasa')}; curenții sunt cei ai echivalentului de curent continuu din cursul C3 ${cite('C3')} (I = P_{1}/U).`);
-table('Tema: mașina electrică, reductorul și bateria', ['Mărime', 'Pe motor (catalog)', `Total (${v(T, 'N', 0)} motoare)`, 'Necesar pe motor', 'Cum s-a obținut'], [
+p(`Să se proiecteze un sistem de propulsie cu acționare electrică pentru vehiculul mediu din documentare (M = ${v(D, 'date.M', 0)} kg), cu ${v(T, 'N', 0)} mașini sincrone cu magneți permanenți (PMSM) ${get(MOT, 'nume') || 'YASA YM720'} dispuse ${get(MOT, 'dispunere') || '1 față + 2 spate'}, fiecare cu reductorul și invertorul propriu, alimentate dintr-un circuit intermediar de ${v(T, 'U_conv', 0)} V reglat de un convertor DC-DC bidirecțional dintr-o baterie Li-ion ${v(D, 'baterie.Ns', 0)}s${v(D, 'baterie.Np', 0)}p (suportul P4, slide 3) ${cite('P4')}. Mărimile mașinii provin din catalog ${cite('yasa')}. Curenții și tensiunile sunt mărimile de fază ale PMSM din modelul d-q (valori de vârf; RMS = vârf/√2): I = |i| = √(i_{d}^{2} + i_{q}^{2}), cu i_{q} = T/K_{t} ${cite('C3')}.`);
+table('Tema: mașina electrică, reductorul și bateria', ['Mărime', 'Pe motor (catalog / model PMSM)', `Total (${v(T, 'N', 0)} motoare)`, 'Necesar pe motor', 'Cum s-a obținut'], [
   ['P_{n}', `${v(MO, 'P_n', 0, 1e-3)} kW`, `${f(n(MO, 'P_n') * n(T, 'N') / 1e3)} kW`, `${v(T, 'Pm_n_nec', 1, 1e-3)} kW la v_{max}`, `catalog (continuu); necesar P_{n}/N = ${v(T, 'P_nec_n', 1, 1e-3)}/${v(T, 'N', 0)}`],
-  ['U_{n}', `${v(MO, 'U_n', 0)} V`, '–', '–', 'circuitul intermediar (DC-DC)'],
-  ['I_{n}', `${v(MO, 'I_n', 1)} A`, `${f(n(MO, 'I_n') * n(T, 'N'), 1)} A`, `${v(T, 'Im_n_nec', 1)} A`, `I_{n} = P_{n}/(η_{n}·U_{n}), η_{n} = ${v(MO, 'eta_n', 2)}`],
+  ['U_{n}', `U_{dc} = ${v(T, 'ME_U_dc', 0)} V; fază ≤ ${v(T, 'ME_V_m', 1)} V`, '–', '–', 'circuitul intermediar (DC-DC); V_{m} = k_{V}·U_{dc}/√3'],
+  ['I_{n}', `${v(T, 'ME_I_n', 1)} A vârf (${v(T, 'ME_I_n_rms', 1)} A RMS)`, '–', `${v(T, 'Im_n_nec', 1)} A (i_{d} = ${v(T, 'id_n_nec', 0)} A)`, 'I_{n} = i_{q,n} = (M_{n} + cuplul pierderilor mecanice)/K_{t}; necesar: punctul v_{max}, cu slăbire de câmp'],
   ['n', `${v(MO, 'n_n', 0)} rot/min (n_{max} ${v(MO, 'n_max', 0)})`, '–', `${v(T, 'n_m_vmax', 0)} rot/min la v_{max}`, 'n_{n} = P_{n}/M_{n}'],
   ['M_{n}', `${v(MO, 'M_n', 0)} N·m`, `${f(n(MO, 'M_n') * n(T, 'N'))} N·m`, `${v(T, 'Mm_n_nec', 1)} N·m`, 'catalog (continuu)'],
   ['P_{max}', `${v(MO, 'P_max', 0, 1e-3)} kW`, `${f(n(MO, 'P_max') * n(T, 'N') / 1e3)} kW`, `${v(T, 'Pm_max_nec', 1, 1e-3)} kW`, `catalog (vârf ${v(MOT, 'durata_varf_s', 0)} s); necesar P_{max}/N`],
-  ['I_{max}', `${v(MO, 'I_max', 1)} A`, `${f(n(MO, 'I_max') * n(T, 'N'), 1)} A`, `${v(T, 'Im_max_nec', 1)} A`, 'I_{max} = (M_{max} + T_{f0} + F_{v}·Ω_{b})/k'],
+  ['I_{max}', `${v(T, 'ME_I_max', 1)} A vârf (${v(T, 'ME_I_max_rms', 1)} A RMS)`, '–', `${v(T, 'Im_max_nec', 1)} A (i_{d} = ${v(T, 'id_max_nec', 0)} A)`, `I_{max} = M_{max}/K_{t}; cu frecările, la viteza de colț: ${v(T, 'ME_I_max_harta', 1)} A`],
   ['M_{max}', `${v(MO, 'M_max', 0)} N·m`, `${f(n(MO, 'M_max') * n(T, 'N'))} N·m`, `${v(T, 'Mm_max_nec', 1)} N·m (față ${v(T, 'M_nec_fata', 0)})`, 'catalog (vârf); aderența pe punți'],
   ['Reductor i_{rd}', `${v(T, 'i_rd', 4)} (1:${v(T, 'k_rd', 2)})`, '–', '–', `n(v_{max}) = ${v(T, 'n_m_vmax', 0)} ≤ ${v(MO, 'n_max', 0)} rot/min`],
   ['Baterie W_{bat}', `necesar ${v(T, 'W_bat_nec', 2, 1 / 3.6e6)} kWh`, `instalat ${v(T, 'W_bat_inst', 2, 1 / 3.6e6)} kWh`, '–', `P3; ${v(D, 'baterie.Ns', 0)}s${v(D, 'baterie.Np', 0)}p P50B`],
-], { widths: [0.9, 1.5, 1.05, 1.45, 2.1], align: ['l', 'c', 'c', 'c', 'l'], size: 16 });
-p(`**Limita de putere a sistemului.** Bateria și DC-DC-ul sunt dimensionate pentru P_{max} din P2 (${v(T, 'P_nec_max', 1, 1e-3)} kW), nu pentru suma puterilor de vârf ale motoarelor; de aceea comanda limitează puterea fiecărui motor la P_{lim} = P_{max}/N = ${v(T, 'P_lim_motor', 1, 1e-3)} kW. În modelul Simscape, curentul de fază de vârf al PMSM este I_{max,fază} = M_{max}/K_{t} = ${f(IMAX, 1)} A (amplitudine), diferit de curentul echivalentului MCC.`);
+], { widths: [0.9, 1.6, 1.0, 1.45, 2.05], align: ['l', 'c', 'c', 'c', 'l'], size: 16, note: `K_{t} = 1,5·p·ψ = ${v(PM, 'Kt', 2)} N·m/A (modelul PMSM, § 5.4). Curenții de fază ai celor ${v(T, 'N', 0)} motoare nu se adună: fiecare motor are invertorul lui.` });
+p(`**Limita de putere a sistemului.** Bateria și DC-DC-ul sunt dimensionate pentru P_{max} din P2 (${v(T, 'P_nec_max', 1, 1e-3)} kW), nu pentru suma puterilor de vârf ale motoarelor; de aceea comanda limitează puterea fiecărui motor la P_{lim} = P_{max}/N = ${v(T, 'P_lim_motor', 1, 1e-3)} kW. Curentul de fază de vârf al PMSM este I_{max} = M_{max}/K_{t} = ${f(IMAX, 1)} A (amplitudine), atât în calcul, cât și în modelul Simscape.`);
 
 h2('4.2 Cerințele vehiculului');
 table('Cerințele vehiculului la roți', ['Regim', 'P_{r}', 'n_{r}', 'M_{r}', 'Observații'], [
@@ -602,12 +621,12 @@ table('Cerințele vehiculului la roți', ['Regim', 'P_{r}', 'n_{r}', 'M_{r}', 'O
 p(`Repartiția cuplului pe punți ține cont de transferul de sarcină (h/L = 0,17): la accelerare f_{față} = 0,5 − (a/g)·(h/L) = ${v(T, 'f_fata', 3)}, deci motorul din față trebuie să dea ${v(T, 'M_nec_fata', 1)} N·m, iar fiecare motor spate ${v(T, 'M_nec_spate', 1)} N·m. La frânarea cu decelerația din P3 (a = ${v(T, 'a_fr', 2)} m/s²) f_{față} = ${v(T, 'f_fata_fr', 3)}: forța de frânare electrică maximă, limitată de cuplul motoarelor și de aderența fiecărei punți, este ${v(T, 'F_rec_max', 2, 1e-3)} kN (față ${v(T, 'F_fata_fr', 2, 1e-3)}, spate ${v(T, 'F_spate_fr', 2, 1e-3)}) față de ${v(T, 'F_fr_nec', 2, 1e-3)} kN necesari: mașinile preiau **${pct(T, 'cota_rec', 1)} %** (T_{rec} = ${v(T, 'T_rec_max', 1)} N·m/motor), restul îl preia frâna mecanică.`);
 
 h2('4.3 Confirmarea temei');
-table('Confirmările MCC, reductor, baterie (P4)', ['Confirmare', 'Condiție', 'Valori', 'Rezultat'], [
-  ['MCC – putere maximă', 'N·P_{max} ≥ P_{max} necesar', `${f(n(MO, 'P_max') * n(T, 'N') / 1e3)} ≥ ${v(T, 'P_nec_max', 1, 1e-3)} kW`, da(get(T, 'ok_P_max'))],
-  ['MCC – putere nominală', 'N·P_{n} ≥ P_{n} necesar', `${f(n(MO, 'P_n') * n(T, 'N') / 1e3)} ≥ ${v(T, 'P_nec_n', 1, 1e-3)} kW`, da(get(T, 'ok_P_n'))],
-  ['MCC – cuplu punte față', 'M_{max} ≥ f_{față}·M_{nec}', `${v(MO, 'M_max', 0)} ≥ ${v(T, 'M_nec_fata', 1)} N·m`, da(get(T, 'ok_M_fata'))],
-  ['MCC – cuplu punte spate', 'M_{max} ≥ (1 − f_{față})·M_{nec}/2', `${v(MO, 'M_max', 0)} ≥ ${v(T, 'M_nec_spate', 1)} N·m`, da(get(T, 'ok_M_spate'))],
-  ['MCC – tensiune', 'U_{dc,min} ≤ U_{conv} ≤ U_{dc,max}', `${v(MOT, 'U_dc_min_V', 0)} ≤ ${v(T, 'U_conv', 0)} ≤ ${v(MOT, 'U_dc_max_V', 0)} V`, da(get(T, 'ok_U')) + ' (fără rezervă)'],
+table('Confirmările: mașina electrică, reductorul, bateria (P4)', ['Confirmare', 'Condiție', 'Valori', 'Rezultat'], [
+  ['Mașina electrică – putere maximă', 'N·P_{max} ≥ P_{max} necesar', `${f(n(MO, 'P_max') * n(T, 'N') / 1e3)} ≥ ${v(T, 'P_nec_max', 1, 1e-3)} kW`, da(get(T, 'ok_P_max'))],
+  ['Mașina electrică – putere nominală', 'N·P_{n} ≥ P_{n} necesar', `${f(n(MO, 'P_n') * n(T, 'N') / 1e3)} ≥ ${v(T, 'P_nec_n', 1, 1e-3)} kW`, da(get(T, 'ok_P_n'))],
+  ['Mașina electrică – cuplu punte față', 'M_{max} ≥ f_{față}·M_{nec}', `${v(MO, 'M_max', 0)} ≥ ${v(T, 'M_nec_fata', 1)} N·m`, da(get(T, 'ok_M_fata'))],
+  ['Mașina electrică – cuplu punte spate', 'M_{max} ≥ (1 − f_{față})·M_{nec}/2', `${v(MO, 'M_max', 0)} ≥ ${v(T, 'M_nec_spate', 1)} N·m`, da(get(T, 'ok_M_spate'))],
+  ['Mașina electrică – tensiune', 'U_{dc,min} ≤ U_{conv} ≤ U_{dc,max}', `${v(MOT, 'U_dc_min_V', 0)} ≤ ${v(T, 'U_conv', 0)} ≤ ${v(MOT, 'U_dc_max_V', 0)} V`, da(get(T, 'ok_U')) + ' (fără rezervă)'],
   ['Reductor – turație', 'n_{max} ≥ n la v_{max}', `${v(MO, 'n_max', 0)} ≥ ${v(T, 'n_m_vmax', 0)} rot/min`, da(get(T, 'ok_n_max'))],
   ['Reductor – cuplu la roți', 'N·M_{max}·k_{rd}·η_{rd} ≥ M_{rmax}', `${v(T, 'M_roti_disp', 0)} ≥ ${v(T, 'M_rmax', 0)} N·m`, da(get(T, 'ok_M_roti'))],
   ['Frânare recuperativă', 'F_{recuperabilă} ≥ F_{necesară}', `${v(T, 'F_rec_max', 2, 1e-3)} față de ${v(T, 'F_fr_nec', 2, 1e-3)} kN`, `${da(get(T, 'ok_frana'))}: ${pct(T, 'cota_rec', 1)} % electric`],
@@ -669,7 +688,7 @@ figure('etapa3-tema-motor/figuri/p4_schema_bloc.png', 'Schema bloc a sistemului 
 table('Elementele schemei bloc', ['Bloc din schema de curs', 'Realizare în proiect', 'Rol'], [
   ['Sistem de stocare a energiei', `baterie Li-ion ${v(D, 'baterie.Ns', 0)}s${v(D, 'baterie.Np', 0)}p Molicel P50B, ${v(D, 'baterie.U_min', 0)}–${v(D, 'baterie.U_max', 0)} V, ${v(D, 'baterie.W_real_kWh', 1)} kWh`, 'sursa de energie; primește energia recuperată'],
   ['Convertor DC-DC + regulator U_{conv}', `DC-DC bidirecțional cu ${v(DC, 'N_faze', 0)} faze intercalate, ${v(DC, 'f_s', 0, 1e-3)} kHz; PI tensiune → PI curent pe fază`, `menține U_{conv} = ${v(DC, 'U_dc', 0)} V: ridicător la tracțiune, coborâtor la frânare`],
-  ['Chopper / invertor + regulator I_{mot}', `${v(T, 'N', 0)} invertoare trifazate SiC, ${v(CH, 'f_pwm', 0, 1e-3)} kHz, comandă vectorială (PI pe d și q)`, 'transformă c.c. în c.a. trifazat, reglează curentul (cuplul)'],
+  ['Invertor + regulator I_{mot} (în schema de curs: chopper / invertor)', `${v(T, 'N', 0)} invertoare trifazate SiC, ${v(INV, 'f_pwm', 0, 1e-3)} kHz, comandă vectorială (PI pe d și q)`, 'transformă c.c. în c.a. trifazat, reglează curentul (cuplul)'],
   ['Mașina electrică', `${v(T, 'N', 0)} × YASA YM720 (PMSM)`, 'conversia electromecanică, în ambele sensuri'],
   ['Reductor', `1/i_{rd} = ${v(T, 'k_rd', 2)}, η_{rd} = ${v(T, 'eta_rd', 2)}`, 'adaptează turația și cuplul la roți'],
   ['Roți, ciclu de viteză, regulator de viteză', 'ciclul P3 / FTP75; PI de viteză cu limitări (aderență, putere, T_{rec})', 'impune și urmărește viteza vehiculului'],
@@ -706,9 +725,23 @@ table('Dimensionarea DC-DC-ului bidirecțional', ['Mărime', 'Valoare', 'Relați
 p(`Simularea cu comutație (pas 0,25 µs) la U_{bat} = 684 V confirmă calculul: la tracțiune (${v(DC, 'P_dc_max', 0, 1e-3)} kW) D = ${v(E4, 'dcdc_comutatie.tr.D_med', 4)} (teoretic ${v(E4, 'dcdc_comutatie.tr.D_teoretic', 4)}), ΔI pe fază ${v(E4, 'dcdc_comutatie.tr.dI_faza', 1)} A (formula ${v(E4, 'dcdc_comutatie.tr.dI_faza_teoretic', 1)} A), iar intercalarea reduce ondulația curentului bateriei la ${v(E4, 'dcdc_comutatie.tr.dI_bat', 1)} A; la recuperare I_{bat} = ${v(E4, 'dcdc_comutatie.rec.I_bat_med', 0)} A. La schimbările de sarcină cu pante de 2 ms U_{dc} rămâne între ${v(E4, 'dcdc_comutatie.U_dc_min', 1)} și ${v(E4, 'dcdc_comutatie.U_dc_max', 1)} V.`);
 figure('etapa4-convertoare/figuri/p5_dcdc_comutatie.png', 'DC-DC bidirecțional cu comutație: tracțiune, recuperare și schimbări de sarcină', { maxH: 450 });
 figure('etapa4-convertoare/figuri/p5_dcdc_intercalare.png', 'Intercalarea celor 4 faze: curenții de fază și curentul bateriei', { maxW: 520 });
-h3('5.3.2 Invertorul (chopperul în 4 cadrane al echivalentului MCC)');
-eq(`ΔI_{max} = U_{dc}/(8·L_{a}·f_{pwm}) = ${v(CH, 'U_dc', 0)}/(8·${v(CH, 'L_a', 3, 1e3)}·10^{−3}·${v(CH, 'f_pwm', 0)}) = **${v(CH, 'dI_max', 1)} A** (${pct(CH, 'dI_max_rel', 1)} % din I_{max}) → ΔT = ${v(CH, 'dT_max', 1)} N·m`);
-p(`Frecvența de 10 kHz este frecvența tipică a invertoarelor auto ${cite('reiter')}. Factorul de modulație m = U/U_{dc} este ${v(CH, 'm.0', 3)} / ${v(CH, 'm.1', 3)} / ${v(CH, 'm.2', 3)} în punctele nominal / cuplu maxim / P_{max} la 100 km/h, cu ondulații de ${v(CH, 'dI.0', 1)} / ${v(CH, 'dI.1', 1)} / ${v(CH, 'dI.2', 1)} A; curentul de vârf al tranzistoarelor este ${v(CH, 'I_varf', 1)} A. În modelul Simscape invertorul este o punte trifazată reală (§ 6.2).`);
+h3('5.3.2 Invertorul trifazat al fiecărui PMSM');
+p(`Fiecare motor are o punte trifazată cu trei semipunți SiC (câte un modul ${get(INV, 'modul') || 'CAB760M12HM3'} pe fază) ${cite('cab760')}, comandată vectorial cu modulație sinusoidală și injecție min-max (echivalentă cu SVPWM). Injecția ridică tensiunea de fază maximă în zona liniară de la U_{dc}/2 la U_{dc}/√3.`);
+eq(`f_{e,max} = p·n_{max}/60 = ${v(INV, 'pp', 0)}·${v(MO, 'n_max', 0)}/60 = ${v(INV, 'f_e_max', 0)} Hz;  f_{PWM} = ${v(INV, 'n_esantioane', 0)}·f_{e,max} (rotunjit în sus la kHz) = **${v(INV, 'f_pwm', 0, 1e-3)} kHz**`);
+eq(`V_{lin} = U_{dc}/√3 = ${v(INV, 'V_lin', 1)} V;  ΔI_{max} = **${v(INV, 'dI_max', 1)} A** vârf-vârf (la m = ${v(INV, 'm_dI_max', 3)}, L = ${v(INV, 'L', 0, 1e6)} µH);  formula semipunții U_{dc}/(8·L·f_{PWM}) = ${v(INV, 'dI_semipunte', 1)} A`);
+eq(`P_{cond} = 3·R_{DS(on)}·I_{rms}^{2};  P_{com} = 3·f_{PWM}·(E_{on} + E_{off})·(U_{dc}/600 V)·(2/π·|i|/760 A);  la dimensionare: ${v(INV, `P_cond.${IDIM}`, 0)} + ${v(INV, `P_com.${IDIM}`, 0)} = **${v(INV, `P_inv.${IDIM}`, 0)} W**, η = **${pct(INV, `eta.${IDIM}`, 2)} %**`);
+p(`Frecvența tipică a invertoarelor auto este 10 kHz ${cite('reiter')}. Cu p = ${v(INV, 'pp', 0)} perechi de poli, frecvența electrică la n_{max} este însă ${v(INV, 'f_e_max', 0)} Hz, iar comanda vectorială discretă are nevoie de cel puțin ${v(INV, 'n_esantioane', 0)} eșantioane pe perioada electrică: de aceea f_{PWM} = ${v(INV, 'f_pwm', 0, 1e-3)} kHz. Aceeași valoare este folosită în modelul Simscape (§ 6.2).`);
+const INVR = (INV && Array.isArray(INV.nume)) ? INV.nume.map((nm, i) => [nm, f(INV.n[i]), f(INV.T[i], 1), f(INV.I_varf[i], 1), f(INV.I_rms[i], 1), f(INV.m[i], 3), f(INV.dI[i], 1), f(INV.P_cond[i]), f(INV.P_com[i]), f(INV.eta[i] * 100, 2)]) : [];
+table('Invertorul trifazat în punctele de funcționare (modelul PMSM d-q)', ['Punct', 'n [rot/min]', 'T [N·m]', '|i| vârf [A]', 'I_{rms} [A]', 'm', 'ΔI [A]', 'P_{cond} [W]', 'P_{com} [W]', 'η [%]'], INVR,
+  { widths: [2.3, 0.7, 0.6, 0.7, 0.7, 0.55, 0.6, 0.7, 0.7, 0.6], size: 15, boldRows: [IDIM], note: `Punctul „dimensionare” este P_{max} la 100 km/h, folosit și la DC-DC. Randamentul ipotezei din calcule este ${v(INV, 'eta_ipoteza', 3)}; calculul de aici nu include timpul mort, recuperarea diodei, driverele și conductoarele.` });
+table('Verificarea modulului SiC al invertorului', ['Verificare', 'Valoare', 'Limită', 'Rezultat'], [
+  ['Tensiunea', `U_{DS} = 1200 V`, `≥ U_{dc}/0,8 = ${f(n(INV, 'U_dc') / 0.8, 0)} V`, da(get(INV, 'ok_U_modul'))],
+  ['Curentul la M_{max} (I_{FOC} + ΔI_{max}/2)', `${v(INV, 'I_varf_tranz_Mmax', 1)} A`, `≤ I_{D} = ${v(INV, 'I_D', 0)} A`, da(get(INV, 'ok_I_Mmax'))],
+  ['Curentul la M_{max} cu rezervă', `${v(INV, 'I_varf_tranz_Mmax', 1)} A`, `≤ ${v(INV, 'rezerva', 1)}·I_{D} = ${f(n(INV, 'rezerva') * n(INV, 'I_D'), 0)} A`, da(get(INV, 'ok_I_Mmax_rezerva'))],
+  ['Curentul la dimensionare cu rezervă', `${v(INV, 'I_varf_tranz_dim', 1)} A`, `≤ ${f(n(INV, 'rezerva') * n(INV, 'I_D'), 0)} A`, da(get(INV, 'ok_I_dim_rezerva'))],
+], { widths: [2.2, 1.3, 1.6, 0.8], align: ['l', 'c', 'c', 'c'], size: 16 });
+p(`La M_{max} (regim de vârf, cel mult ${v(MOT, 'durata_varf_s', 0)} s) curentul tranzistoarelor rămâne sub I_{D}, dar fără rezerva de 20 % folosită la DC-DC; pentru rezervă ar trebui două module în paralel pe fază. **Simularea cu comutație** (sarcina R-L-t.e.m. a PMSM pe fiecare fază, punctul de dimensionare, f_{e} = ${v(INVC, 'f_e', 1)} Hz, pas ${v(INVC, 'dt', 0, 1e9)} ns) confirmă calculul: I_{rms} = ${v(INVC, 'I_rms', 1)} A (calcul ${v(INVC, 'I_rms_teoretic', 1)} A), ΔI = ${v(INVC, 'dI_pp', 1)} A vârf-vârf (calcul ${v(INVC, 'dI_pp_teoretic', 1)} A), P_{cond} = ${v(INVC, 'P_cond', 0)} W și P_{com} = ${v(INVC, 'P_com', 0)} W (calcul ${v(INVC, 'P_cond_teoretic', 0)} W și ${v(INVC, 'P_com_teoretic', 0)} W).`);
+figure('etapa4-convertoare/figuri/p5_invertor_comutatie.png', 'Invertorul trifazat cu comutație: curenții de fază, ondulația curentului și ondulația în funcție de indicele de modulație', { maxH: 520 });
 h3('5.3.3 Încărcătorul CC-CV');
 eq(`I_{CC} = P_{bat}/U_{CV} = η_{PFC}·η_{coborâtor}·P_{AC}/U_{CV} = ${v(CHG, 'P_bat', 0)}/${v(CHG, 'U_CV', 0)} = **${v(CHG, 'I_CC', 2)} A** (${v(CHG, 'C_rate', 3)}C, ${v(CHG, 'I_cel_CC', 3)} A/celulă)`);
 eq(`D = U_{bat}/U_{PFC} = ${v(CHG, 'D_min', 3)}…${v(CHG, 'D_max', 3)};  f = U_{PFC}·D·(1 − D)/(h·L) ≤ 45 kHz → h = ${v(CHG, 'h', 2)} A, **L = ${v(CHG, 'L', 0, 1e6)} µH**`);
@@ -718,61 +751,49 @@ figure('etapa4-convertoare/figuri/p5_incarcare_cccv.png', 'Încărcarea CC-CV co
 figure('etapa4-convertoare/figuri/p5_incarcator_comutatie.png', 'Încărcătorul cu comutație și reglare prin histerezis (timp scalat)', { maxW: 540 });
 
 h2('5.4 Pierderile în lanțul de acționare');
-p(`Pierderile apar în fiecare bloc al lanțului baterie → DC-DC → invertoare → motoare → reductoare → roți, la tracțiune și la recuperare (de două ori pe drumul energiei recuperate). Tabelul ${capitol}.${nrTab + 1} le rezumă; pierderile motorului sunt detaliate apoi cu modelul C3.`);
+p(`Pierderile apar în fiecare bloc al lanțului baterie → DC-DC → invertoare → motoare → reductoare → roți, la tracțiune și la recuperare (de două ori pe drumul energiei recuperate). Tabelul ${capitol}.${nrTab + 1} le rezumă; pierderile motorului sunt detaliate apoi cu modelul d-q al PMSM.`);
 table('Unde intervin pierderi în lanțul de acționare și de ce fel', ['Bloc', 'Natura pierderilor', 'Valoare în proiect'], [
   ['Bateria', 'efect Joule în rezistența internă (R_{pachet} = N_{s}·R_{celulă}/N_{p})', `R = ${f(Rp * 1e3, 1)} mΩ; ${f(IbatNom * IbatNom * Rp / 1e3, 1)} kW la ${f(IbatNom, 0)} A (P_{max}, U_{nom})`],
   ['DC-DC', 'conducție (R_{DS(on)}·I^{2}) și comutație (f_{s}·(E_{on} + E_{off})) în SiC; pierderi în bobine', `${v(DC, 'P_pierderi', 2, 1e-3)} kW la P_{max} (tranzistoare); ipoteza η = ${v(CONV, 'dcdc.eta_dcdc_ipoteza', 2)}`],
-  ['Invertoarele', 'conducție și comutație în SiC', `η_{inv} = ${v(CONV, 'dcdc.eta_invertor', 3)} (ipoteză)`],
-  ['Motoarele', 'cupru (R·I^{2}), fier (histerezis ∝ Ω, curenți turbionari ∝ Ω^{2}), mecanice (frecare ∝ Ω, ventilație ∝ Ω^{2})', `${v(MO, 'SP_n', 1, 1e-3)} kW/motor la punctul nominal; ${v(E3, 'incalzire.p3.SP', 0)} W/motor la 50 km/h`],
+  ['Invertoarele', 'conducție și comutație în SiC', `${v(INV, `P_inv.${IDIM}`, 0)} W/invertor la dimensionare (η = ${pct(INV, `eta.${IDIM}`, 2)} %, § 5.3.2); ipoteza din calcule η_{inv} = ${v(CONV, 'dcdc.eta_invertor', 3)}`],
+  ['Motoarele', 'cupru (1,5·R_{s}·|i|^{2}), fier (histerezis ∝ Ω, curenți turbionari ∝ Ω^{2}, scalate cu fluxul statoric), mecanice (frecare ∝ Ω, ventilație ∝ Ω^{2})', `${v(MO, 'SP_n', 1, 1e-3)} kW/motor la punctul nominal; ${v(E3, 'incalzire.p3.SP', 0)} W/motor la 50 km/h`],
   ['Reductoarele', 'frecare în angrenaje și lagăre', `${pct(CST, 'pp', 0)} % din puterea transmisă`],
   ['Frâna mecanică', 'energia de frânare nerecuperată, disipată ca căldură', `${pct(S3, 'C.cota_fm', 1)} % din energia de frânare pe ciclul P3 scurtat`],
   ['Auxiliarele', 'consumul de 12 V și pierderile convertorului de 12 V', `${f(PV.Paux, 0)} W / ${f(PV.eta_ldc, 2)}`],
   ['Încărcătorul', 'PFC și coborâtor', `η = ${v(CONV, 'incarcator.eta_PFC', 3)}·${v(CONV, 'incarcator.eta_buck', 3)}`],
 ], { widths: [1.1, 2.8, 2.3], align: ['l', 'l', 'l'], size: 16 });
-p(`Pierderile mașinii se calculează cu modelul echivalent de curent continuu din cursul C3 ${cite('C3')}, care descrie un PMSM comandat vectorial (T = k·i_{q}, E = k·Ω), cu parametrii identificați din punctul nominal de catalog și din repartiția tipică a pierderilor (cupru 50 %, fier 35 %, mecanice 15 % ${cite('loss')}):`);
-eq('U = E + R_{a}·I,  E = k·Φ·Ω,  T_{E} = k·Φ·I;  P_{Fe} = K_{H}·Ω + K_{F}·Ω^{2};  P_{fv} = T_{m0}·Ω + F_{m}·Ω^{2};  T_{ax} = T_{E} − T_{f0} − F_{v}·Ω;  η = P_{2}/P_{1}');
-eq(`R_{a} = 0,5·ΣP_{n}/I_{n}^{2} = 0,5·${v(MO, 'SP_n', 0)}/${v(MO, 'I_n', 2)}^{2} = **${v(MO, 'R_a', 5)} Ω**;  k = (U_{n} − R_{a}·I_{n})/Ω_{n} = **${v(MO, 'k', 4)} N·m/A**`);
-eq(`K_{H} = ${v(MO, 'K_H', 4)} N·m, K_{F} = ${fe(n(MO, 'K_F'), 4)} N·m·s;  T_{m0} = ${v(MO, 'T_m0', 4)} N·m, F_{m} = ${fe(n(MO, 'F_m'), 4)} N·m·s;  verificare T_{ax}(n_{n}) = ${v(MO, 'T_ax_n_verif', 2)} N·m`);
-const PCT = (E3 && E3.puncte) || [];
-table('Diagrama de puteri a unui motor în punctele caracteristice (modelul C3)', ['Punct', 'n [rot/min]', 'T_{ax} [N·m]', 'P_{1} [kW]', 'P_{Cu} [kW]', 'P_{Fe} [kW]', 'P_{fv} [kW]', 'η [%]'],
-  PCT.map(x => [x.nume, f(x.n), f(x.T, 1), f(x.P1 / 1e3, 2), f(x.P_a / 1e3, 3), f(x.P_Fe / 1e3, 3), f(x.P_fv / 1e3, 3), f(x.eta * 100, 2)]),
-  { widths: [2.3, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.7], size: 16 });
-figure('etapa3-tema-motor/figuri/c3_pierderi_puncte.png', 'Pierderile unui motor în punctele caracteristice (cupru, fier, frecare + ventilație)');
-figure('etapa3-tema-motor/figuri/c3_harta_randament.png', `Harta de randament a motorului: η_{max} = ${pct(E3, 'harta.eta_max', 2)} % la ${v(E3, 'harta.n_eta_max', 0)} rot/min și ${v(E3, 'harta.T_eta_max', 0)} N·m`, { maxW: 500 });
-p(`La sarcină mică pierderile care nu depind de cuplu (fier și mecanice) domină: la 50 km/h fiecare din cele ${v(T, 'N', 0)} motoare dă ${v(E3, 'puncte.5.T', 1)} N·m cu η = ${pct(E3, 'puncte.5.eta', 1)} %, iar randamentul roți ↔ baterie la viteză constantă scade la ${v(S3, 'C.eta_pal_stabil', 3)}. Acesta este motivul optimizării din § 8.1.`);
-if (E3 && E3.harta_pmsm) {
-  const PM = E3.pmsm, HP = E3.harta_pmsm, PP = E3.puncte_pmsm;
-  h3('Harta de randament a mașinii sincrone (PMSM): cum a fost construită');
-  p('Modelul C3 nu are un curent de axă d. De aceea el slăbește fluxul fără niciun cost și păstrează pierderile în fier la valoarea de la flux nominal. YM720 este însă o mașină sincronă cu magneți permanenți: fluxul magneților nu se poate reduce, iar invertorul îl compensează cu un curent i_{d} < 0. Acest curent nu produce cuplu, dar produce pierderi în cupru. Harta folosită în modelul de vehicul se calculează din ecuațiile d-q ale mașinii (valori de vârf pe fază, ca în blocul PMSM din Simscape):');
-  eq('v_{d} = R_{s}·i_{d} − ω_{e}·L_{q}·i_{q};  v_{q} = R_{s}·i_{q} + ω_{e}·(L_{d}·i_{d} + ψ);  ω_{e} = p·Ω;  T_{em} = 1,5·p·ψ·i_{q} = K_{t}·i_{q}  (L_{d} = L_{q})');
-  eq(`|v_{dq}| ≤ V_{m} = k_{V}·U_{dc}/√3 = ${f(PM.V_m, 1)} V;  |i| = √(i_{d}^{2} + i_{q}^{2}) ≤ I_{max} = ${f(PM.I_max, 1)} A`);
-  eq('P_{Cu} = 1,5·R_{s}·(i_{d}^{2} + i_{q}^{2});  P_{Fe} = (K_{H}·Ω + K_{F}·Ω^{2})·(ψ_{s}/ψ_{s,n})^{2};  P_{fv} = T_{m0}·Ω + F_{m}·Ω^{2};  η = T_{ax}·Ω/(T_{ax}·Ω + P_{Cu} + P_{Fe} + P_{fv})');
-  table('Parametrii hărții PMSM și proveniența lor', ['Mărime', 'Valoare', 'Proveniență'], [
-    ['P_{n}, M_{n}, P_{max}, M_{max}, n_{max}', `${f(MO.P_n / 1e3, 0)} kW, ${f(MO.M_n, 0)} N·m, ${f(MO.P_max / 1e3, 0)} kW, ${f(MO.M_max, 0)} N·m, ${f(MO.n_max, 0)} rot/min`, 'catalog YM720'],
-    ['U_{dc}', '800 V', 'proiect (etapa 4)'],
-    ['p, L_{d} = L_{q}, ψ', '10; 65 µH; 0,070 Wb', 'ipoteze: YASA nu publică aceste date; aceleași în modelul Simscape'],
-    ['k_{V}', '0,95', 'ipoteză: rezerva de tensiune a comenzii vectoriale'],
-    ['η_{n}; Cu / Fe / mecanice', `${f(MO.eta_n * 100, 0)} %; 50 / 35 / 15 %`, 'ipoteze din literatură (§ modelul C3)'],
-    ['K_{t}', `${f(PM.Kt, 3)} N·m/A`, 'calculat: 1,5·p·ψ'],
-    ['R_{s}', `${f(PM.Rs * 1e3, 2)} mΩ`, 'calculat: 1,5·R_{s}·(M_{n}/K_{t})^{2} = 0,5·ΣP_{n}'],
-    ['K_{H}, K_{F}, T_{m0}, F_{m}', 'ca în modelul C3', 'calculat din punctul nominal și n_{max}, la flux nominal'],
-    ['ψ_{s,n}', `${f(PM.psi_s_n * 1e3, 2)} mWb`, 'calculat: fluxul statoric în punctul nominal'],
-  ], { widths: [1.8, 2.2, 2.6], align: ['l', 'l', 'l'], size: 16 });
-  p('Algoritmul se aplică pentru fiecare punct al grilei de 120 × 120 (turație × cuplu):', { keepNext: true });
-  numbered([
-    'i_{q} rezultă din cuplul la arbore plus cuplul pierderilor mecanice;',
-    'dacă tensiunea cu i_{d} = 0 depășește V_{m}, i_{d} este rădăcina negativă cea mai apropiată de zero a ecuației |v_{dq}|^{2} = V_{m}^{2}, de gradul 2 în i_{d};',
-    'se verifică limita de curent și anvelopa din catalog;',
-    'se calculează pierderile și randamentul.',
-  ]);
-  p(`În punctul nominal harta dă ${f(PP[0].eta * 100, 2)} % față de cei 96 % impuși, iar implementările MATLAB și Python sunt identice.`);
-  figure('etapa3-tema-motor/figuri/c3_harta_randament_pmsm.png', `Harta de randament PMSM: η_{max} = ${f(HP.eta_max * 100, 2)} % la ${f(HP.n_eta_max, 0)} rot/min și ${f(HP.T_eta_max, 0)} N·m; linia portocalie este viteza de bază`, { maxW: 500 });
-  figure('etapa3-tema-motor/figuri/c3_harta_pmsm_constructie.png', 'Pașii de calcul: i_{d}, |i|, |v_{dq}|, P_{Cu}, P_{Fe} și diferența de randament față de modelul C3');
-  table('Punctele caracteristice cu modelul PMSM', ['Punct', 'i_{d} [A]', 'i_{q} [A]', '|v| [V]', 'P_{Cu} [kW]', 'P_{Fe} [kW]', 'P_{fv} [kW]', 'η PMSM [%]', 'η C3 [%]'],
-    PP.map(x => [x.nume, f(x.id, 0), f(x.iq, 0), f(x.U, 0), f(x.P_Cu / 1e3, 2), f(x.P_Fe / 1e3, 2), f(x.P_fv / 1e3, 2), f(x.eta * 100, 2), f(E3.puncte[PP.indexOf(x)].eta * 100, 2)]),
-    { widths: [2.2, 0.6, 0.6, 0.6, 0.7, 0.7, 0.7, 0.8, 0.7], size: 15 });
-  p(`Cele două hărți coincid numai în punctul nominal, unde au fost calibrate. Sub viteza de bază (${f(HP.n_baza_Tmax, 0)}–${f(HP.n_baza_T0, 0)} rot/min) i_{d} = 0, dar pierderile în fier ale PMSM urmează fluxul statoric ψ_{s}; referința ψ_{s,n} include reacția indusului la sarcina nominală, deci la sarcină mică P_{Fe} este cu ≈ 9 % mai mic. La 50 și 100 km/h PMSM-ul are ${f(PP[5].eta * 100, 1)} % și ${f(PP[4].eta * 100, 1)} % față de ${f(E3.puncte[5].eta * 100, 1)} % și ${f(E3.puncte[4].eta * 100, 1)} % în modelul C3; acest efect, nu slăbirea de câmp, a scăzut consumul vehiculului cu ≈ 2 %. Peste viteza de bază, la putere maximă și n_{max}, PMSM-ul are ${f(PP[2].eta * 100, 1)} % față de ${f(E3.puncte[2].eta * 100, 1)} %, pentru că fluxul statoric și pierderile în fier scad. La v_{max} curentul de slăbire (i_{d} = ${f(PP[3].id, 0)} A) produce ${f(PP[3].P_Cu / 1e3, 1)} kW pierderi în cupru, dar randamentul rămâne practic același (${f(PP[3].eta * 100, 2)} % față de ${f(E3.puncte[3].eta * 100, 2)} %): pierderile trec din fier în înfășurare. PMSM-ul este mai slab doar la cuplu mic lângă n_{max}, cu cel mult ≈ 2 puncte. Rezultatul cel mai incert este tocmai această zonă, pentru că depinde de raportul ψ/L_{d}, care este o ipoteză.`);
-}
+
+h3('Modelul PMSM al motorului');
+p(`YM720 este o mașină sincronă cu magneți permanenți. Modelul folosește ecuațiile d-q (valori de vârf pe fază, ca în blocul PMSM din Simscape) ${cite('C3', 'mw')}. Fluxul magneților nu se poate reduce; peste viteza de bază invertorul îl compensează cu un curent i_{d} < 0, care nu produce cuplu, dar produce pierderi în cupru:`);
+eq('v_{d} = R_{s}·i_{d} − ω_{e}·L_{q}·i_{q};  v_{q} = R_{s}·i_{q} + ω_{e}·(L_{d}·i_{d} + ψ);  ω_{e} = p·Ω;  T_{em} = 1,5·p·ψ·i_{q} = K_{t}·i_{q}  (L_{d} = L_{q})');
+eq(`|v_{dq}| ≤ V_{m} = k_{V}·U_{dc}/√3 = ${v(PM, 'V_m', 1)} V;  |i| = √(i_{d}^{2} + i_{q}^{2}) ≤ I_{max} = ${v(PM, 'I_FOC', 1)} A`);
+eq('P_{Cu} = 1,5·R_{s}·(i_{d}^{2} + i_{q}^{2});  P_{Fe} = (K_{H}·Ω + K_{F}·Ω^{2})·(ψ_{s}/ψ_{s,n})^{2};  P_{fv} = T_{m0}·Ω + F_{m}·Ω^{2};  η = T_{ax}·Ω/(T_{ax}·Ω + P_{Cu} + P_{Fe} + P_{fv})');
+p(`**Calibrarea pierderilor.** Din punctul nominal de catalog și η_{n} = ${pct(MO, 'eta_n', 0)} % (ipoteză) pierderile nominale sunt ΣP_{n} = P_{n}·(1/η_{n} − 1) = ${v(MO, 'SP_n', 0)} W, împărțite ca în literatură ${cite('loss')}: cupru ${v(MO, 'P_Cu_n', 0)} W, fier ${v(MO, 'P_Fe_n', 0)} W, mecanice ${v(MO, 'P_fv_n', 0)} W. Coeficienții se obțin din aceste valori și din pierderile presupuse la n_{max}:`, { keepNext: true });
+eq(`K_{H} = ${v(MO, 'K_H', 4)} N·m, K_{F} = ${fe(n(MO, 'K_F'), 4)} N·m·s;  T_{m0} = ${v(MO, 'T_m0', 4)} N·m, F_{m} = ${fe(n(MO, 'F_m'), 4)} N·m·s;  R_{s} = ${v(PM, 'Rs', 1, 1e3)} mΩ;  ψ_{s,n} = ${v(PM, 'psi_s_n', 2, 1e3)} mWb`);
+table('Parametrii modelului PMSM și proveniența lor', ['Mărime', 'Valoare', 'Proveniență'], [
+  ['P_{n}, M_{n}, P_{max}, M_{max}, n_{max}', `${v(MO, 'P_n', 0, 1e-3)} kW, ${v(MO, 'M_n', 0)} N·m, ${v(MO, 'P_max', 0, 1e-3)} kW, ${v(MO, 'M_max', 0)} N·m, ${v(MO, 'n_max', 0)} rot/min`, `catalog YM720 ${cite('yasa')}`],
+  ['U_{dc}', `${v(PM, 'U_dc', 0)} V`, 'proiect (DC-DC, § 5.3.1)'],
+  ['p, L_{d} = L_{q}, ψ', `${v(PM, 'pp', 0)}; ${v(PM, 'Ld', 0, 1e6)} µH; ${v(PM, 'psi', 3)} Wb`, `ipoteze: YASA nu publică aceste date; comparabile cu EMRAX 348 ${cite('emrax')}; aceleași în modelul Simscape`],
+  ['k_{V}', `${v(PM, 'kV', 2)}`, 'ipoteză: rezerva de tensiune a comenzii vectoriale'],
+  ['η_{n}; Cu / Fe / mecanice', `${pct(MO, 'eta_n', 0)} %; ${f(n(MO, 'P_Cu_n') / n(MO, 'SP_n') * 100, 0)} / ${f(n(MO, 'P_Fe_n') / n(MO, 'SP_n') * 100, 0)} / ${f(n(MO, 'P_fv_n') / n(MO, 'SP_n') * 100, 0)} %`, `ipoteze din literatură ${cite('loss')}`],
+  ['K_{t}', `${v(PM, 'Kt', 3)} N·m/A`, 'calculat: 1,5·p·ψ'],
+  ['R_{s}', `${v(PM, 'Rs', 2, 1e3)} mΩ`, 'calculat: 1,5·R_{s}·(M_{n}/K_{t})^{2} = P_{Cu,n}'],
+  ['V_{m}; τ_{s} = L/R_{s}', `${v(PM, 'V_m', 1)} V; ${v(PM, 'tau_s', 2, 1e3)} ms`, 'calculat'],
+], { widths: [1.8, 2.2, 2.6], align: ['l', 'l', 'l'], size: 16 });
+p('Algoritmul se aplică fiecărui punct de funcționare și fiecărui punct al grilei de 120 × 120 (turație × cuplu):', { keepNext: true });
+numbered([
+  'i_{q} rezultă din cuplul la arbore plus cuplul pierderilor mecanice;',
+  'dacă tensiunea cu i_{d} = 0 depășește V_{m}, i_{d} este rădăcina negativă cea mai apropiată de zero a ecuației |v_{dq}|^{2} = V_{m}^{2}, de gradul 2 în i_{d};',
+  'se verifică limita de curent și anvelopa din catalog;',
+  'se calculează pierderile și randamentul.',
+]);
+table('Diagrama de puteri a unui motor în punctele caracteristice (modelul PMSM)', ['Punct', 'n [rot/min]', 'T_{ax} [N·m]', 'i_{d} [A]', '|i| [A]', '|v| [V]', 'cos φ', 'P_{Cu} [kW]', 'P_{Fe} [kW]', 'P_{fv} [kW]', 'η [%]'],
+  PCT.map(x => [x.nume, f(x.n), f(x.T, 1), f(x.id, 0), f(x.I, 1), f(x.U, 0), f(x.cos_phi, 3), f(x.P_Cu / 1e3, 2), f(x.P_Fe / 1e3, 2), f(x.P_fv / 1e3, 2), f(x.eta * 100, 2)]),
+  { widths: [2.2, 0.7, 0.6, 0.6, 0.6, 0.55, 0.55, 0.6, 0.6, 0.6, 0.6], size: 15 });
+figure('etapa3-tema-motor/figuri/c3_pierderi_pmsm.png', 'Pierderile unui motor în punctele caracteristice (cupru, fier, frecare + ventilație), modelul PMSM');
+figure('etapa3-tema-motor/figuri/c3_harta_randament_pmsm.png', `Harta de randament a PMSM: η_{max} = ${pct(HP, 'eta_max', 2)} % la ${v(HP, 'n_eta_max', 0)} rot/min și ${v(HP, 'T_eta_max', 0)} N·m; η ≥ 95 % pe ${pct(HP, 'cota_95', 1)} % din domeniu`, { maxW: 500 });
+figure('etapa3-tema-motor/figuri/c3_harta_pmsm_constructie.png', 'Pașii de calcul ai hărții: i_{d}, |i|, |v_{dq}|, P_{Cu}, P_{Fe} și factorul de putere cos φ');
+p(`În punctul nominal modelul dă ${pct(PCT[0], 'eta', 2)} % față de cei ${pct(MO, 'eta_n', 0)} % impuși. Viteza de bază scade cu sarcina, de la ${v(HP, 'n_baza_T0', 0)} rot/min în gol la ${v(HP, 'n_baza_Tmax', 0)} rot/min la cuplul maxim; în hartă i_{d} coboară până la ${v(HP, 'id_min', 0)} A. La v_{max} curentul de slăbire (i_{d} = ${f(get(PCT[3], 'id'), 0)} A) produce ${f(get(PCT[3], 'P_Cu') / 1e3, 1)} kW pierderi în cupru, iar factorul de putere scade la ${f(get(PCT[3], 'cos_phi'), 2)}. La sarcină mică pierderile care nu depind de cuplu (fier și mecanice) domină: la 50 km/h fiecare din cele ${v(T, 'N', 0)} motoare dă ${f(get(PCT[5], 'T'), 1)} N·m cu η = ${f(get(PCT[5], 'eta') * 100, 1)} %, iar randamentul roți ↔ baterie la viteză constantă scade la ${v(S3, 'C.eta_pal_stabil', 3)}. Acesta este motivul optimizării din § 8.1. Rezultatul cel mai incert este zona de cuplu mic lângă n_{max}, pentru că depinde de raportul ψ/L_{d}, care este o ipoteză.`);
 
 // ------------------------------------------------------------------------ 6. Simulare
 h1('Simulare');
@@ -783,7 +804,7 @@ table('Modelele de simulare', ['Model', 'Ce rezolvă', 'Pas / durată', 'Verific
   ['cca_tractiune_YM720_mediu (valori medii)', 'ciclul P3 scurtat cu frânare recuperativă; accelerare cu slăbire de câmp', `${v(P, 'TsMediu', 0, 1e6)} µs / ${v(P, 'stop', 2)} s`, '(\'ciclu\'), (\'slabire\')'],
   ['cca_incarcator_P50B', 'încărcătorul CC 26,75 A → CV 798 V → oprire la 1,55 A', `${v(P, 'Ts', 0, 1e6)} µs / 0,12 s`, '(\'incarcator\')'],
   ['cca_vehicul_YM720 (nivel de vehicul)', 'FTP75, accelerare și v_{max} pe pante 0–30 %, ciclul P3 complet (557 km)', `${f(PV.dt * 1e3, 0)} ms / până la ${f(n(D, 'p3.tf'), 0)} s`, 'verifica_vehicul(…)'],
-  ['etapa 3 (MATLAB, RK4)', 'modelul MCC echivalent C3: pornire, accelerare cu slăbire de câmp, ansamblu', '10–100 µs', 'valori teoretice'],
+  ['etapa 3 (MATLAB și Python, RK4)', 'modelul PMSM d-q (C3): bucla de curent a comenzii vectoriale, accelerarea cu slăbire de câmp, ansamblul pe ciclul P3 scurtat', `${f(n(IPM, 'simulare.A_dt') * 1e6, 0)} µs (A); ${f(n(IPM, 'simulare.B_dt') * 1e3, 0)} ms (B, C)`, 'MATLAB = Python; valori teoretice'],
 ], { widths: [1.8, 2.6, 1.0, 1.3], align: ['l', 'l', 'c', 'l'], size: 16 });
 p('Două niveluri sunt necesare: modelul cu PMSM și comutație arată cum se obțin cuplul și curenții, dar simulează ≈ 460 de pași pe secundă de calcul; pentru minute sau ore de rulare (viteza maximă, pante, consum, autonomie) se folosește modelul la nivel de vehicul, care păstrează aceleași limite și pierderi, fără comutație.');
 
@@ -800,7 +821,7 @@ h3('Protecția PMSM: limitele de cuplu, cercul de curent și slăbirea câmpului
 p(`Limitarea cuplului (MinMax, Divide, Saturation Dynamic): cuplul la aderență ${v(P, 'Tdrive', 1)} N·m/motor, puterea sistemului P = M·ω ≤ ${v(P, 'Pdrive', 1, 1e-3)} kW/motor, reducere lângă U_{min}/U_{max} și SOC 0/1. Peste viteza de bază comanda impune i_{d}* < 0 din limita de tensiune (k_{V} = ${v(P, 'kV', 2)}), iar curentul de fază este limitat la cercul |i| ≤ I_{max} = ${f(IMAX, 1)} A:`);
 eq('ψ_{disp} = k_{V}·(U_{dc}/√3)/|ω_{e}|;   i_{d}* = min(0; (√(ψ_{disp}^{2} − (L_{q}·i_{q}*)^{2}) − ψ)/L_{d}) ∈ [−I_{max}; 0];   |i_{q}| ≤ √(I_{max}^{2} − i_{d}*^{2})');
 p(`Sub viteza de bază ψ_{disp} > ψ, deci i_{d}* = 0. Fezabilitatea ipotezelor PMSM este verificată automat la construire: 700 N·m la viteza de colț de ${v(P, 'verificare.w_colt_rad_s', 0)} rad/s cer ${v(P, 'verificare.U_colt_V', 1)} V ≤ ${v(P, 'verificare.Umax_faza_V', 1)} V (= 800 V/√3), iar în gol, cu i_{d} = −I_{max}, mașina ar ajunge la ${v(P, 'verificare.n_max_atins_rpm', 0)} rot/min ≥ ${v(MOT, 'n_max_rpm', 0)} rot/min.`);
-figure('etapa3-tema-motor/figuri/c3_caracteristici_mecanice.png', 'Caracteristicile mecanice n = f(T_{ax}): reglarea prin tensiune sub viteza de bază și prin slăbirea câmpului peste ea (modelul C3)', { maxW: 500 });
+figure('etapa3-tema-motor/figuri/c3_caracteristici_pmsm.png', `Caracteristicile cuplu-turație ale PMSM pentru U_{dc} = ${(get(CAR, 'U_dc') || []).map(x => f(x, 0)).join(' / ')} V: viteza de bază la I_{max} este ${(get(CAR, 'n_b') || []).map(x => f(x, 0)).join(' / ')} rot/min (modelul d-q, etapa 3)`, { maxW: 520 });
 h3('Stocarea energiei');
 p(`Bateria este blocul Battery (Table-Based) din Simscape Electrical, cu curba OCV(SOC) a celulei P50B (curba de descărcare la 0,2C din fișă) × ${v(P, 'Ns', 0)} celule, capacitatea ${v(P, 'Ah', 0)} Ah și rezistența internă R = ${v(P, 'Rpack', 1, 1e3)} mΩ. Modelul la nivel de vehicul folosește blocul Datasheet Battery din Powertrain Blockset (ca în cursul C4 ${cite('C4')}) cu aceleași date pe celulă și N_{s} = ${v(P, 'Ns', 0)}, N_{p} = ${v(P, 'Np', 0)}.`);
 const socT = Array.isArray(get(P, 'soc')) ? P.soc : [], ocvT = Array.isArray(get(P, 'ocv')) ? P.ocv : [];
@@ -825,7 +846,7 @@ bullets([
 
 h2('6.4 Parametrii de simulare');
 table('Parametrii de simulare', ['Parametru', 'Valoare', 'Folosit în'], [
-  ['Pasul fix – varianta cu comutație', `${v(P, 'Ts', 0, 1e6)} µs`, 'PWM 10 / 20 kHz, curenții de fază'],
+  ['Pasul fix – varianta cu comutație', `${v(P, 'Ts', 0, 1e6)} µs`, `PWM ${v(P, 'finv', 0, 1e-3)} kHz, curenții de fază`],
   ['Pasul fix – varianta cu valori medii', `${v(P, 'TsMediu', 0, 1e6)} µs`, 'ciclul P3 scurtat'],
   ['Perioada regulatoarelor de curent (d, q)', `${v(P, 'Ti', 0, 1e6)} µs`, 'comanda vectorială'],
   ['Perioada regulatoarelor DC-DC', `${v(P, 'Tdc', 0, 1e6)} µs`, 'PI tensiune / curent pe fază'],
@@ -838,9 +859,9 @@ table('Parametrii de simulare', ['Parametru', 'Valoare', 'Folosit în'], [
 ], { widths: [2.3, 2.3, 1.6], align: ['l', 'c', 'l'], size: 16 });
 
 h2('6.5 Parametrii componentelor – exemple de calcul');
-p('**Rezistența de fază R_{s}** se calculează din aceeași cotă a pierderilor în cupru (50 %) ca echivalentul MCC: la punctul nominal pierderile sunt P_{n}·(1/η_{n} − 1), iar i_{q,n} = M_{n}/K_{t}:', { keepNext: true });
+p(`**Rezistența de fază R_{s}** se calculează din pierderile în cupru ale calibrării (${f(n(MO, 'P_Cu_n') / n(MO, 'SP_n') * 100, 0)} % din pierderile nominale, § 5.4): la punctul nominal pierderile sunt P_{n}·(1/η_{n} − 1), iar i_{q,n} = M_{n}/K_{t}:`, { keepNext: true });
 eq(`K_{t} = 1,5·p·ψ = 1,5·${v(P, 'pp', 0)}·${v(P, 'psi', 3)} = **${v(P, 'Kt', 3)} N·m/A**;  i_{q,n} = ${v(MO, 'M_n', 0)}/${v(P, 'Kt', 2)} = ${f(n(MO, 'M_n') / n(P, 'Kt'), 1)} A`);
-eq(`P_{Cu} = 0,5·${v(MO, 'P_n', 0)}·(1/${v(MO, 'eta_n', 2)} − 1) = ${f(0.5 * n(MO, 'SP_n'), 0)} W = 1,5·R_{s}·i_{q,n}^{2}  ⇒  R_{s} = ${f(0.5 * n(MO, 'SP_n'), 0)}/(1,5·${f(n(MO, 'M_n') / n(P, 'Kt'), 1)}^{2}) = **${v(P, 'Rs', 1, 1e3)} mΩ**`);
+eq(`P_{Cu,n} = ${f(n(MO, 'P_Cu_n') / n(MO, 'SP_n'), 2)}·${v(MO, 'P_n', 0)}·(1/${v(MO, 'eta_n', 2)} − 1) = ${v(MO, 'P_Cu_n', 0)} W = 1,5·R_{s}·i_{q,n}^{2}  ⇒  R_{s} = ${v(MO, 'P_Cu_n', 0)}/(1,5·${f(n(MO, 'M_n') / n(P, 'Kt'), 1)}^{2}) = **${v(P, 'Rs', 1, 1e3)} mΩ**`);
 eq(`I_{max} = M_{max}/K_{t} = ${v(P, 'Tpeak', 0)}/${v(P, 'Kt', 2)} = **${f(IMAX, 1)} A**`);
 p('**Regulatoarele de curent** sunt acordate prin compensare pol-zero (constanta electrică L/R_{s} este anulată de zeroul PI-ului), cu banda ω_{i} = 2π·500 rad/s:', { keepNext: true });
 eq(`K_{p} = L·ω_{i} = ${v(P, 'Ld', 0, 1e6)}·10^{−6}·${v(P, 'wi', 1)} = **${f(n(P, 'Ld') * n(P, 'wi'), 4)} V/A**;  K_{i} = R_{s}·ω_{i} = ${v(P, 'Rs', 4)}·${v(P, 'wi', 1)} = **${f(n(P, 'Rs') * n(P, 'wi'), 2)} V/(A·s)**`);
@@ -871,7 +892,7 @@ figure('simulink/rezultate/pmsm_ciclu.png', 'Ciclul P3 scurtat cu frânare recup
 
 h2('7.2 Semnale de comandă și mărimi fizice');
 p(`**Pornirea cu PWM real** (modelul cu comutație, ${v(PORN, 'durata_s', 2)} s, pas ${v(PORN, 'Ts_s', 0, 1e6)} µs): i_{q} urmărește referința (${v(PORN, 'iq_A', 1)} A față de ${v(PORN, 'iq_ref_A', 1)} A), i_{d} rămâne ≈ 0 (${v(PORN, 'id_A', 2)} A), iar cuplul măsurat pe arbore este ${v(PORN, 'T_masurat_Nm', 1)} N·m față de ${v(PORN, 'T_electric_Nm', 1)} N·m comandat (diferența este cuplul de accelerare al rotorului). Tensiunea circuitului intermediar rămâne între ${v(PORN, 'Udc_min_V', 1)} și ${v(PORN, 'Udc_max_V', 1)} V, cu PWM de ${v(PORN, 'f_PWM_invertor_Hz', 0, 1e-3)} kHz la invertoare și ${v(PORN, 'f_PWM_dcdc_Hz', 0, 1e-3)} kHz la DC-DC.`);
-figure('simulink/rezultate/pmsm_pornire_pwm.png', 'Pornirea cu PWM de 10 kHz: curenții de fază (ultimele 20 ms), i_{d}, i_{q} și tensiunile', { maxH: 560 });
+figure('simulink/rezultate/pmsm_pornire_pwm.png', `Pornirea cu PWM de ${v(PORN, 'f_PWM_invertor_Hz', 0, 1e-3)} kHz: curenții de fază (ultimele 20 ms), i_{d}, i_{q} și tensiunile`, { maxH: 560 });
 table('Mărimile fizice pe componente – modelul PMSM', ['Componentă', 'Mărime', 'Valoare simulată', 'Limită / calcul'], [
   ['Circuit intermediar', 'U_{dc} pe ciclul P3', `${v(CICLU, 'Udc_range_V.0', 1)} … ${v(CICLU, 'Udc_range_V.1', 1)} V`, `${v(P, 'bus', 0)} V (vârfurile apar la începutul frânării)`],
   ['Baterie', 'U_{bat} pe ciclul P3', `${v(CICLU, 'Ubat_range_V.0', 1)} … ${v(CICLU, 'Ubat_range_V.1', 1)} V`, `${v(P, 'Umin', 0)}–${v(P, 'Umax', 0)} V`],
@@ -884,13 +905,21 @@ table('Mărimile fizice pe componente – modelul PMSM', ['Componentă', 'Mărim
   ['Încărcător', 'CV pornind de la SOC = ' + pct(INC, 'CV.0.SOC0', 2) + ' %', `${v(INC, 'CV.0.U_V', 2)} V, ${v(INC, 'CV.0.I_A', 2)} A`, `${v(INC, 'U_CV_ref_V', 0)} V`],
   ['Încărcător', 'oprire pornind de la SOC = ' + pct(INC, 'CV.1.SOC0', 3) + ' %', `${v(INC, 'CV.1.U_V', 2)} V, ${fe(n(INC, 'CV.1.I_A'), 1)} A, oprit: ${get(INC, 'CV.1.terminat') === 1 ? 'DA' : get(INC, 'CV.1.terminat') === 0 ? 'NU' : '—'}`, `tăiere sub ${v(INC, 'I_taiere_ref_A', 2)} A`],
 ], { widths: [1.2, 1.9, 1.8, 1.9], align: ['l', 'l', 'c', 'l'], size: 16 });
-p(`**Slăbirea câmpului** (accelerare la maxim până la 220 km/h, testul verifica_tractiune('slabire')): ${SLAB ? 'rezultatele sunt în simulink/rezultate/pmsm_slabire_camp.json.' : 'fișierul de rezultate simulink/rezultate/pmsm_slabire_camp.json **lipsește** (testul nu a fost încă rulat în GitHub Actions), de aceea valorile apar ca „—”. Comportamentul așteptat: i_{d} < 0 peste ≈ 190 km/h și |i| ≤ ' + f(IMAX, 0) + ' A.'}`);
-if (SLAB) {
-  table('Slăbirea câmpului – rezultate', ['Mărime', 'Valoare'], Object.entries(SLAB).filter(([, x]) => isNum(x)).map(([k, x]) => [k.replace(/_/g, ' '), f(x, 2)]), { widths: [2, 1], size: 16 });
+p(`**Slăbirea câmpului** (testul verifica_tractiune('slabire'): modelul cu valori medii urmărește o rampă de referință 0 → 220 km/h în 12 s, mai rapidă decât poate vehiculul). Starea testului: ${FW.text}.${SLAB ? '' : ' Fișierul simulink/rezultate/pmsm_slabire_camp.json lipsește, de aceea nu se prezintă valori.'}`);
+if (SLAB && FW.ok) {
+  table('Slăbirea câmpului – rezultatele testului', ['Mărime', 'Valoare', 'Criteriul testului'], [
+    ['Viteza maximă atinsă', `${v(SLAB, 'v_max_kmh', 1)} km/h`, '> 205 km/h'],
+    ['Curentul i_{d} minim', `${v(SLAB, 'id_min_A', 0)} A`, '< −30 A (slăbirea câmpului este activă)'],
+    ['Curentul de fază maxim |i|', `${v(SLAB, 'i_max_A', 0)} A`, `< 1,05·I_{max} = ${f(1.05 * n(SLAB, 'Imax_A'), 0)} A`],
+    ['Tensiunea circuitului intermediar', `${v(SLAB, 'Udc_min_V', 0)} … ${v(SLAB, 'Udc_max_V', 0)} V`, `0,88…1,12·${v(P, 'bus', 0)} V`],
+  ], { widths: [2, 1.4, 2.2], align: ['l', 'c', 'l'], size: 16, note: `Timpii 0–100 km/h (${v(SLAB, 't_0_100_s', 2)} s) și 0–200 km/h (${v(SLAB, 't_0_200_s', 2)} s) din acest test urmează rampa referinței; ei nu sunt performanța vehiculului, care este în § 7.4.` });
+  figure('simulink/rezultate/pmsm_slabire_camp.png', 'Testul de slăbire a câmpului: viteza, curenții i_{d}, i_{q}, |i| și tensiunea circuitului intermediar', { maxH: 560 });
+} else if (SLAB) {
+  p('Rezultatele acestui test nu se prezintă ca rezultate de proiect până când testul nu trece în GitHub Actions; comportamentul cerut este i_{d} < 0 peste viteza de bază, cu |i| ≤ ' + f(IMAX, 0) + ' A și U_{dc} în banda de ±12 %.');
 }
 
 h2('7.3 Consumul de energie și autonomia');
-p(`**Ciclul P3 scurtat (modelul PMSM):** din baterie se iau ${v(CICLU, 'E_discharge_Wh', 1)} Wh și se returnează ${v(CICLU, 'E_charge_Wh', 1)} Wh, din care ${v(CICLU, 'charge_during_braking_Wh', 1)} Wh la frânare (energia recuperată netă). Modelul echivalent din etapa 3 dă pe același tip de ciclu randamentul roți ↔ baterie ${v(S3, 'C.eta_acc', 3)} la accelerare, ${v(S3, 'C.eta_pal_stabil', 3)} la palier și ${v(S3, 'C.eta_rec', 3)} la recuperare.`);
+p(`**Ciclul P3 scurtat (modelul PMSM):** din baterie se iau ${v(CICLU, 'E_discharge_Wh', 1)} Wh și se returnează ${v(CICLU, 'E_charge_Wh', 1)} Wh, din care ${v(CICLU, 'charge_during_braking_Wh', 1)} Wh la frânare (energia recuperată netă). Modelul PMSM din etapa 3 (simularea C) dă pe același tip de ciclu randamentul roți ↔ baterie ${v(S3, 'C.eta_acc', 3)} la accelerare, ${v(S3, 'C.eta_pal_stabil', 3)} la palier și ${v(S3, 'C.eta_rec', 3)} la recuperare.`);
 table('Consumul de energie pe cicluri (modelul la nivel de vehicul)', ['Mărime', 'FTP75', 'P3 complet, 3 motoare cuplate', 'P3 complet, un motor activ'], [
   ['Distanța [km]', v(FTP, 'distanta_km', 2), v(VA, 'distanta_km', 1), v(UNM, 'distanta_km', 1)],
   ['Energia netă din baterie [kWh]', v(FTP, 'energie_kWh', 3), v(VA, 'energie_kWh', 2), v(UNM, 'energie_kWh', 2)],
@@ -912,16 +941,16 @@ table('Performanțele vehiculului în funcție de panta drumului (simulare)', ['
   { widths: [0.8, 1, 1, 1, 1, 1.2], size: 17 });
 figure('simulink/rezultate/vehicul_performanta.png', 'Accelerarea la maxim pe pante de 0–30 % și viteza maximă în funcție de pantă', { maxH: 560 });
 
-h2('7.5 Simulările modelului echivalent (etapa 3)');
-p(`Modelul MCC echivalent din cursul C3, integrat cu Runge-Kutta 4 în MATLAB (etapa3-tema-motor), completează modelele Simulink și a fost folosit la dimensionare:`);
-table('Simulările modelului echivalent C3', ['Scenariu', 'Rezultat', 'Teoretic / calcul'], [
-  ['A – pornire în gol la U_{p}, treaptă de sarcină M_{n}', `I_{vârf} ${v(S3, 'A.I_varf', 1)} A; Ω_{gol} ${v(S3, 'A.W_gol', 3)} rad/s; cu sarcină ${v(S3, 'A.W_final', 3)} rad/s, ${v(S3, 'A.I_final', 1)} A`, `${v(S3, 'A.W_gol_teoretic', 3)}; ${v(S3, 'A.W_sarcina_teoretic', 3)} rad/s; ${v(S3, 'A.I_sarcina_teoretic', 1)} A`],
-  ['B – accelerare cu regulator de curent și slăbire de câmp', `0–100 km/h ${v(S3, 'B.t_100', 2)} s; 0–200 km/h ${v(S3, 'B.t_200', 2)} s; v_{max} în ${v(S3, 'B.t_vmax', 1)} s`, `P2: ${v(D, 'p2.ta', 2)} s`],
-  ['D – rampă de tensiune cu sarcina vehiculului', `I_{vârf} ${v(S3, 'D.I_varf', 1)} A; n final ${f(n(S3, 'D.W_final') * 30 / Math.PI, 0)} rot/min`, `I_{max} = ${v(MO, 'I_max', 1)} A`],
-  ['C – ansamblu pe ciclul P3 scurtat', `η roți ↔ baterie: ${v(S3, 'C.eta_acc', 3)} / ${v(S3, 'C.eta_pal_stabil', 3)} / ${v(S3, 'C.eta_rec', 3)}; I_{bat} ${v(S3, 'C.I_bat_min', 0)} … ${v(S3, 'C.I_bat_max', 0)} A; E_{bat} ${v(S3, 'C.E.total_bat', 1, 1e-3)} kJ`, `P3 cu η = 0,8: ${v(S3, 'C.P3.W_stocata', 1, 1e-3)} kJ`],
-], { widths: [1.8, 2.8, 1.6], align: ['l', 'l', 'l'], size: 16 });
-figure('etapa3-tema-motor/figuri/sim_B_accelerare.png', 'Simularea B: accelerarea cu slăbire de câmp până la v_{max} (modelul echivalent C3)', { maxH: 600 });
-figure('etapa3-tema-motor/figuri/sim_C_ansamblu.png', 'Simularea C: ansamblul baterie → DC-DC → invertoare → motoare pe ciclul P3 scurtat (modelul echivalent)', { maxH: 560 });
+h2('7.5 Simulările modelului PMSM din etapa 3');
+p(`Modelul d-q al PMSM (§ 5.4), integrat cu Runge-Kutta 4 cu pas fix în MATLAB și, independent, în Python (etapa3-tema-motor), completează modelele Simulink: el verifică bucla de curent, accelerarea cu slăbire de câmp și bilanțul energetic pe ciclul P3 scurtat cu aceiași parametri ca modelul Simscape (cursul C3, exercițiul 2) ${cite('C3')}.`);
+table('Simulările modelului PMSM (etapa 3)', ['Scenariu', 'Rezultat', 'Teoretic / calcul'], [
+  ['A – treaptă de curent i_{q}* = I_{max} cu bucla de curent a comenzii vectoriale (rotor practic blocat)', `τ = ${v(S3, 'A.tau_63', 4, 1e3)} ms; t_{95 %} = ${v(S3, 'A.t_95', 3, 1e3)} ms; i_{q} final ${v(S3, 'A.iq_final', 1)} A; |v|_{max} ${v(S3, 'A.U_max', 0)} V; saturație: ${get(S3, 'A.saturat') === false ? 'NU' : get(S3, 'A.saturat') === true ? 'DA' : '—'}`, `τ = 1/ω_{c} = ${v(S3, 'A.tau_teoretic', 4, 1e3)} ms (banda ${f(n(S3, 'A.wc') / (2 * Math.PI), 0)} Hz); i_{d} = ${v(S3, 'A.id_max_abs', 0)} A`],
+  ['B – accelerare la maxim până la v_{max}, cu slăbire de câmp', `0–100 km/h ${v(S3, 'B.t_100', 2)} s; 0–200 km/h ${v(S3, 'B.t_200', 2)} s; v_{max} în ${v(S3, 'B.t_vmax', 1)} s; slăbirea câmpului de la ${v(S3, 'B.v_slabire', 1, 3.6)} km/h, i_{d} până la ${v(S3, 'B.id_min', 0)} A, |i|_{max} ${v(S3, 'B.I_varf', 1)} A`, `P2: ${v(D, 'p2.ta', 2)} s; I_{max} = ${v(PM, 'I_FOC', 1)} A`],
+  ['C – ansamblu baterie → DC-DC → invertoare → motoare pe ciclul P3 scurtat', `η roți ↔ baterie: ${v(S3, 'C.eta_acc', 3)} / ${v(S3, 'C.eta_pal_stabil', 3)} / ${v(S3, 'C.eta_rec', 3)}; I_{bat} ${v(S3, 'C.I_bat_min', 0)} … ${v(S3, 'C.I_bat_max', 0)} A; U_{bat} ${v(S3, 'C.U_bat_min', 0)} … ${v(S3, 'C.U_bat_max', 0)} V; E_{bat} ${v(S3, 'C.E.total_bat', 1, 1e-3)} kJ`, `P3 cu η = 0,8: ${v(S3, 'C.P3.W_stocata', 1, 1e-3)} kJ`],
+], { widths: [1.9, 2.8, 1.6], align: ['l', 'l', 'l'], size: 16 });
+figure('etapa3-tema-motor/figuri/sim_A_curent_foc.png', 'Simularea A: răspunsul buclei de curent a comenzii vectoriale la o treaptă i_{q}* = I_{max} (modelul PMSM)', { maxH: 520 });
+figure('etapa3-tema-motor/figuri/sim_B_accelerare.png', 'Simularea B: accelerarea cu slăbire de câmp până la v_{max} (modelul PMSM)', { maxH: 600 });
+figure('etapa3-tema-motor/figuri/sim_C_ansamblu.png', 'Simularea C: ansamblul baterie → DC-DC → invertoare → motoare pe ciclul P3 scurtat (modelul PMSM)', { maxH: 560 });
 
 h2('7.6 Comparația calcul – simulare');
 table('Rezultatele simulării comparate cu calculele', ['Mărime', 'Calcul (etapa)', 'Simulare', 'Observație'], [
@@ -935,9 +964,9 @@ table('Rezultatele simulării comparate cu calculele', ['Mărime', 'Calcul (etap
   ['Frânarea recuperativă', `${pct(T, 'cota_rec', 1)} % din forță`, `${v(CICLU, 'charge_during_braking_Wh', 1)} Wh recuperați net`, 'restul: frâna mecanică'],
   ['Încărcătorul CC / CV', `${v(CHG, 'I_CC', 2)} A / ${v(CHG, 'U_CV', 0)} V`, `${v(INC, 'I_CC_A', 2)} A / ${v(INC, 'CV.1.U_V', 1)} V`, `oprire sub ${v(CHG, 'I_taiere', 2)} A`],
   ['Consumul pe ciclul P3', `${f(n(D, 'p3.consum_stoc_kWh100') * 10, 1)} Wh/km (η = 0,8)`, `${v(VA, 'consum_Wh_km', 1)} / ${v(UNM, 'consum_Wh_km', 1)} Wh/km`, '3 motoare / un motor activ'],
-  ['Rezerva bateriei pe ciclul P3', `30 % (cerință); etapa 3: ${pct(S3, 'C.palier.0.rezerva', 1)} / ${pct(S3, 'C.palier.2.rezerva', 1)} %`, `${v(VA, 'rezerva_pct', 1)} / ${v(UNM, 'rezerva_pct', 1)} %`, '3 motoare / un motor activ'],
+  ['Rezerva bateriei pe ciclul P3', `30 % (cerință); etapa 3 (static): ${pct(PAL[0], 'rezerva', 1)} / ${pct(PAL[2], 'rezerva', 1)} %`, `${v(VA, 'rezerva_pct', 1)} / ${v(UNM, 'rezerva_pct', 1)} %`, '3 motoare / un motor activ'],
   ['Consumul FTP75', `GT 63 WLTP: ${GT ? f(GT.consum_min_kWh100 * 10, 0) + '–' + f(GT.consum_max_kWh100 * 10, 0) : '—'} Wh/km`, `${v(FTP, 'consum_Wh_km', 1)} Wh/km`, 'plauzibil'],
-  ['Slăbirea câmpului (220 km/h)', `i_{d} < 0 peste ≈ 190 km/h; |i| ≤ ${f(IMAX, 0)} A`, SLAB ? 'vezi § 7.2' : '—', SLAB ? '' : 'pmsm_slabire_camp.json lipsește'],
+  ['Slăbirea câmpului (rampă până la 220 km/h)', `i_{d} < 0 peste ≈ ${v(S3, 'B.v_slabire', 0, 3.6)} km/h (etapa 3, B); |i| ≤ ${f(IMAX, 0)} A`, SLAB && FW.ok ? `i_{d} ≥ ${v(SLAB, 'id_min_A', 0)} A; |i| ≤ ${v(SLAB, 'i_max_A', 0)} A` : '—', SLAB ? FW.text : 'pmsm_slabire_camp.json lipsește'],
 ], { widths: [1.5, 1.9, 1.5, 1.6], align: ['l', 'c', 'c', 'l'], size: 16 });
 if (LIPSA.length) p(`**Fișiere lipsă la generarea raportului** (valorile lor apar ca „—”): ${[...new Set(LIPSA)].join('; ')}.`, { align: AlignmentType.LEFT });
 p('Încrederea în rezultate: accelerația și viteza maximă sunt sigure în cadrul ipotezei µ = 0,8 (sunt limitate de aderență, respectiv de turația din catalog); cuplul, curenții și tensiunile din modelul PMSM au încredere medie, pentru că p, L_{d}, L_{q} și ψ nu sunt publicate; consumul și autonomia au o incertitudine de ±10–15 % (randamentul invertoarelor și consumul auxiliar sunt ipoteze, temperatura bateriei nu este modelată). Rezultatul calitativ privind rezerva bateriei este robust: modelul MATLAB din etapa 3 și modelul Simulink dau aceeași concluzie. Nu sunt modelate: temperatura componentelor, pierderile de comutație și în fier în modelul Simscape cu PMSM (sunt incluse în modelul de vehicul prin harta PMSM și randamente), saturația magnetică, alunecarea anvelopelor și transferul de sarcină în modelul de vehicul.');
@@ -946,8 +975,7 @@ p('Încrederea în rezultate: accelerația și viteza maximă sunt sigure în ca
 h1('Optimizări posibile și concluzii');
 h2('8.1 Decuplarea motoarelor nefolosite');
 p(`La 50 km/h puterea la roți este doar ${v(D, 'p3.P1p', 2, 1e-3)} kW, iar pierderile de mers în gol ale celor ${v(T, 'N', 0)} motoare (fier + frecare, ≈ ${f((n(E3, 'puncte.5.P_Fe') + n(E3, 'puncte.5.P_fv')) / 1e3, 2)} kW fiecare) sunt comparabile cu ea. Cu toate motoarele cuplate rezerva bateriei pe ciclul P3 complet este **${pct(VA, 'soc_final', 1)} %**; cu motoarele nefolosite decuplate mecanic (un singur motor activ la viteză constantă) consumul scade de la ${v(VA, 'consum_Wh_km', 1)} la ${v(UNM, 'consum_Wh_km', 1)} Wh/km (−${f((1 - n(UNM, 'consum_Wh_km') / n(VA, 'consum_Wh_km')) * 100, 0)} %) și rezerva crește la **${pct(UNM, 'soc_final', 1)} %**, peste cei 30 % ceruți. Calculul static din etapa 3 confirmă tendința:`);
-const PAL = get(S3, 'C.palier') || [];
-table('Efectul numărului de motoare active la 50 km/h (calcul etapa 3, harta C3)', ['Motoare active', 'Cuplu pe motor [N·m]', 'η motor [%]', 'η roți → baterie', 'Rezerva bateriei [%]'],
+table('Efectul numărului de motoare active la 50 km/h (calcul static, etapa 3, modelul PMSM)', ['Motoare active', 'Cuplu pe motor [N·m]', 'η motor [%]', 'η roți → baterie', 'Rezerva bateriei [%]'],
   PAL.map(x => [f(x.N_activ), f(x.T_motor, 1), f(x.eta_motor * 100, 1), f(x.eta, 3), f(x.rezerva * 100, 1)]), { widths: [1, 1.2, 1, 1.2, 1.2], size: 17 });
 p('Decuplarea (unitate de decuplare pe puntea față, ca la variantele GT 53, sau ambreiaje la motoarele spate) devine astfel o cerință a temei. Varianta alternativă – mărirea bateriei la 37 de ramuri în paralel (≈ 126,5 kWh) – ar duce pachetul la ≈ 792 kg, peste limita de 30 % din masa vehiculului.');
 h2('8.2 Dimensionarea protecțiilor bateriei');

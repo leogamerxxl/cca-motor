@@ -295,8 +295,8 @@ export const Aer: React.FC = () => {
 			})}
 
 			{f > TMAX + 8 && f < T_ATERIZARE + 40 ? (
-				<Eticheta x={nas + 40} y={SOL - 250} color={C.cyan} size={36} opacity={track(f, [[TMAX + 8, 0], [TMAX + 16, 1], [T_ATERIZARE + 30, 1], [T_ATERIZARE + 40, 0]])}>
-					aici împing motoarele!
+				<Eticheta x={nas - 250} y={SOL - 262} color={C.cyan} size={36} weight={800} style={{background: 'rgba(11,13,18,0.88)', padding: '4px 16px', borderRadius: 12, border: `2px solid ${C.cyan}55`}} opacity={track(f, [[TMAX + 8, 0], [TMAX + 16, 1], [T_ATERIZARE + 30, 1], [T_ATERIZARE + 40, 0]])}>
+					aici împing motoarele (3 × YASA) ↓
 				</Eticheta>
 			) : null}
 

@@ -133,7 +133,9 @@
   }
   .gp-stage > svg {
     width: 116%;
-    margin: -4% -8% -2%;
+    margin: -4% -16% -2% 0;
+    /* centrat: decupare egală stânga–dreapta (8/116 din lățimea desenului) */
+    transform: translateX(-6.897%);
   }
   .gp .iso-plate {
     padding: 48px 8px 84px;

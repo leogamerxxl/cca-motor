@@ -10,6 +10,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# O singură rulare pe ramură: un push nou oprește rularea veche (testele durează ore, iar două rulări care își
+# publică rezultatele în același timp intră în conflict pe figurile PNG).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   model:
     runs-on: ubuntu-22.04
@@ -42,47 +47,86 @@ jobs:
           done
           if ! git diff --cached --quiet; then
             git commit -m "Compiled Simscape models (MATLAB R2023b) built from ${GITHUB_SHA::7}"
-            git pull --rebase origin "${GITHUB_REF_NAME}"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
+            for i in 1 2 3 4 5; do
+              if git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"; then
+                if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+              else
+                git rebase --abort || true
+              fi
+              sleep $((15 * i))
+            done
+            echo "::error::The models could not be pushed after 5 attempts."
+            exit 1
           fi
       - name: Export the model parameters (and diagrams, if printing is available)
+        id: capturi
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('capturi')
       - name: Verify the charger in CC, CV and cutoff
+        id: incarcator
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('incarcator')
       - name: Switching model - startup with PWM in all three inverters
+        id: pornire
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('pornire')
       - name: Average-value model - full P3 traction and regeneration cycle
+        id: ciclu
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('ciclu')
       - name: Average-value model - field weakening, full throttle to 220 km/h
+        id: slabire
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('slabire')
-      - name: Commit the measured results to the branch
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - name: Commit the measured results and the CI status to the branch
+        # Rulează și când un test a eșuat: rezultatele se publică, iar simulink/rezultate/stare_ci.json arată
+        # rezultatul fiecărui pas (success / failure / skipped), deci un rezultat eșuat este marcat ca atare.
+        id: publicare
+        if: ${{ !cancelled() }}
+        env:
+          STARE_CI_SECTIUNE: ${{ runner.temp }}/stare_simscape.json
+          PAS_BUILD: ${{ steps.build.outcome }}
+          PAS_CAPTURI: ${{ steps.capturi.outcome }}
+          PAS_INCARCATOR: ${{ steps.incarcator.outcome }}
+          PAS_PORNIRE: ${{ steps.pornire.outcome }}
+          PAS_CICLU: ${{ steps.ciclu.outcome }}
+          PAS_SLABIRE: ${{ steps.slabire.outcome }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 simulink/stare_ci.py scrie simscape build="$PAS_BUILD" capturi="$PAS_CAPTURI" \
+            incarcator="$PAS_INCARCATOR" pornire="$PAS_PORNIRE" ciclu="$PAS_CICLU" slabire="$PAS_SLABIRE"
+          python3 simulink/stare_ci.py readme
           shopt -s nullglob
-          for f in simulink/rezultate/*.json simulink/rezultate/*.png; do git add -f "$f"; done
-          if ! git diff --cached --quiet; then
-            git commit -m "Simulation results (MATLAB R2023b) from ${GITHUB_SHA::7}"
-            git pull --rebase origin "${GITHUB_REF_NAME}"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
+          for f in simulink/rezultate/*.json simulink/rezultate/*.png simulink/README.md; do git add -f "$f"; done
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Simulation results (MATLAB R2023b) from ${GITHUB_SHA::7}"
+          # La conflict (alt commit pe ramură între timp) se păstrează rezultatele acestei rulări (-X theirs în
+          # rebase = commitul CI); starea celuilalt flux se ia de pe server, apoi tabelul din README se regenerează.
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"; then
+              python3 simulink/stare_ci.py uneste simscape "$STARE_CI_SECTIUNE"
+              git add -f simulink/rezultate/stare_ci.json simulink/README.md
+              git diff --cached --quiet || git commit --amend --no-edit
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            else
+              git rebase --abort || true
+            fi
+            sleep $((15 * i))
+          done
+          echo "::error::The results could not be pushed after 5 attempts."
+          exit 1
       - name: Save measured cycle results
         uses: actions/upload-artifact@v4
         if: always()

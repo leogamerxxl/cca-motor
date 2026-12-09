@@ -13,6 +13,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# O singură rulare pe ramură: un push nou oprește rularea veche.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   vehicul:
     # Modelul la nivel de vehicul, în job separat: rulează în paralel cu modelele PMSM și își publică jurnalul repede.
@@ -31,29 +35,57 @@ jobs:
         with:
           command: cd simulink; verifica_vehicul('construire')
       - name: Vehicle model - FTP75 / WLTP drive cycles, consumption
+        id: cicluri
         if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_vehicul('cicluri')
       - name: Vehicle model - full-throttle performance on 0-30 % slopes
+        id: performanta
         if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_vehicul('performanta')
       - name: Vehicle model - range on the complete P3 cycle (557 km)
+        id: autonomie
         if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_vehicul('autonomie')
-      - name: Commit the vehicle model and its results to the branch
-        if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
+      - name: Commit the vehicle model, its results and the CI status to the branch
+        # Rulează și când un test a eșuat: simulink/rezultate/stare_ci.json arată rezultatul fiecărui pas.
+        id: publicare
+        if: ${{ !cancelled() }}
+        env:
+          STARE_CI_SECTIUNE: ${{ runner.temp }}/stare_vehicul.json
+          PAS_VBUILD: ${{ steps.vbuild.outcome }}
+          PAS_CICLURI: ${{ steps.cicluri.outcome }}
+          PAS_PERFORMANTA: ${{ steps.performanta.outcome }}
+          PAS_AUTONOMIE: ${{ steps.autonomie.outcome }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 simulink/stare_ci.py scrie vehicul vbuild="$PAS_VBUILD" cicluri="$PAS_CICLURI" \
+            performanta="$PAS_PERFORMANTA" autonomie="$PAS_AUTONOMIE"
+          python3 simulink/stare_ci.py readme
           shopt -s nullglob
-          git add -f simulink/modele/cca_vehicul_YM720.slx
-          for f in simulink/rezultate/vehicul_*.json simulink/rezultate/vehicul_*.png; do git add -f "$f"; done
-          if ! git diff --cached --quiet; then
-            git commit -m "Vehicle model and results (MATLAB R2023b) from ${GITHUB_SHA::7}"
-            for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 10; done
+          if [ "$PAS_VBUILD" = "success" ] && [ -f simulink/modele/cca_vehicul_YM720.slx ]; then
+            git add -f simulink/modele/cca_vehicul_YM720.slx
           fi
+          for f in simulink/rezultate/vehicul_*.json simulink/rezultate/vehicul_*.png \
+                   simulink/rezultate/stare_ci.json simulink/README.md; do git add -f "$f"; done
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Vehicle model and results (MATLAB R2023b) from ${GITHUB_SHA::7}"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -X theirs origin "${GITHUB_REF_NAME}"; then
+              python3 simulink/stare_ci.py uneste vehicul "$STARE_CI_SECTIUNE"
+              git add -f simulink/rezultate/stare_ci.json simulink/README.md
+              git diff --cached --quiet || git commit --amend --no-edit
+              if git push origin "HEAD:${GITHUB_REF_NAME}"; then exit 0; fi
+            else
+              git rebase --abort || true
+            fi
+            sleep $((15 * i))
+          done
+          echo "::error::The results could not be pushed after 5 attempts."
+          exit 1
