@@ -1129,11 +1129,15 @@ def build_studio(M, parent):
     L["rim_r"] = area("LIGHT_rim_rear_R", (-6.0, -3.6, 1.6), (-1.0, -0.6, 0.8), 0.6, 3.0, 160,
                       color=(0.80, 0.90, 1.0), spread=40)
     # broad soft pool on the floor only (light-linked to the studio) -> car sits in a glow
-    L["pool"] = area("LIGHT_floor_pool", (0.0, 0.0, 7.0), (0.0, 0.0, 0.0), 9.0, 5.0, 220,
+    L["pool"] = area("LIGHT_floor_pool", (0.0, 0.0, 7.0), (0.0, 0.0, 0.0), 9.0, 5.0, 1800,
                      color=(0.92, 0.95, 1.0), spread=35)
     # front fill: soft panel low in front of the nose (car only) so the fascia reads
     L["front"] = area("LIGHT_front_fill", (6.5, 1.5, 1.4), (1.5, 0.0, 0.5), 2.5, 1.2, 60,
                       color=(1.0, 0.98, 0.96), spread=60)
+    # tall soft panel on the far side, high: gives the bonnet / front wing a long gradient
+    # highlight in the low 3/4 hero view (car only, so it never shows on the floor)
+    L["back"] = area("LIGHT_far_panel", (-3.6, -4.6, 3.0), (1.0, 0.5, 0.7), 5.0, 2.4, 140,
+                     color=(0.95, 0.97, 1.0), spread=70)
     # low side kicker strip for sills / wheels / lower door
     L["kick"] = area("LIGHT_kick_side_L", (0.3, 5.2, 0.45), (0.3, 0.0, 0.40), 6.0, 0.30, 12,
                      color=(0.95, 0.97, 1.0), spread=60)
@@ -1324,7 +1328,7 @@ def build():
     _, lights = build_studio(M, studio)
     # light linking: rim + kicker lights only touch the car (no floor hot-spots / reflections);
     # strips and key also light the floor -> soft pool under the car
-    for k in ("rim_l", "rim_r", "kick", "front"):
+    for k in ("rim_l", "rim_r", "kick", "front", "back"):
         lights[k].light_linking.receiver_collection = car_coll
     lights["pool"].light_linking.receiver_collection = studio_coll
     build_world()

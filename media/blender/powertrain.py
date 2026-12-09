@@ -789,12 +789,12 @@ def build_motor(M, root):
 # =============================================================================================== (b) 1:4 planetary gearbox
 def build_gearbox(M, root):
     R = Matrix(((0, 0, 1), (1, 0, 0), (0, 1, 0))).to_quaternion()  # rows: world x = local z, y = x, z = y
-    asm = empty("ASM_Gearbox", root, loc_m=PLACE["motor"], rot=R, size=0.2, offset_mm=(330, 0, 0))
+    asm = empty("ASM_Gearbox", root, loc_m=PLACE["motor"], rot=R, size=0.2, offset_mm=(360, 0, 0))
     asm["assembly"] = "single-speed planetary reduction i = 1 + Zr/Zs = 1 + 72/24 = 4 (sun in, ring fixed, carrier out)"
     G = GEAR
     m = G["m"]
     # -------------------------------------------------------------- housing bell
-    s_h = sub("SUB_GB_Housing", asm, (0, 0, 420))
+    s_h = sub("SUB_GB_Housing", asm, (0, 0, 480))
     prof = [(70.0, 65.2), (150.0, 65.2), (152.0, 67.2), (152.0, 71.0), (150.0, 73.0), (137.0, 73.0), (134.0, 76.0),
             (134.0, 128.0), (128.0, 140.0), (80.0, 142.0), (74.0, 146.0), (74.0, 152.0), (64.0, 152.0),
             (64.0, 136.0), (124.0, 132.0), (124.0, 79.0), (70.0, 79.0)]
@@ -812,7 +812,7 @@ def build_gearbox(M, root):
     obj("GB_OutputSeal", bm_finish(bm, "ME_GB_Seal", [M["rubber"]]), s_h, bevel_mm=0.4)
 
     # -------------------------------------------------------------- fixed ring gear (internal, 72 teeth)
-    s_r = sub("SUB_GB_RingGear", asm, (0, 0, 175))
+    s_r = sub("SUB_GB_RingGear", asm, (0, 0, 235))
     rp = G["Zr"] * m / 2
     inner = toothed(G["Zr"], rp - m, rp + 1.25 * m, phase=0.0, per=16)
     outer = circle(123.5, len(inner))
@@ -828,18 +828,18 @@ def build_gearbox(M, root):
     obj("GB_Sun_Z24", bm_finish(bm, "ME_GB_Sun", [M["gear"]], angle=40), s_s, bevel_mm=0.35, bevel_angle=40)
 
     # -------------------------------------------------------------- 3 planets (24 teeth) on pins
-    s_p = sub("SUB_GB_Planets", asm, (0, 0, 105))
+    s_p = sub("SUB_GB_Planets", asm, (0, 0, 125))
     out = toothed(G["Zp"], rs + m, rs - 1.25 * m, per=20, phase=math.pi / G["Zp"])
     bm = bmesh.new(); bm_ring_prism(bm, out, circle(13.0, len(out)), G["z0"] + 2.0, G["z1"] - 2.0)
     me_pl = bm_finish(bm, "ME_GB_Planet", [M["gear"]], angle=40)
     for k in range(G["planets"]):
         a = math.pi / 2 + TAU * k / G["planets"]
         p = (G["centre"] * math.cos(a), G["centre"] * math.sin(a), 0.0)
-        sp = sub(f"SUB_GB_Planet_{k + 1}", s_p, (60.0 * math.cos(a), 60.0 * math.sin(a), 0.0))
+        sp = sub(f"SUB_GB_Planet_{k + 1}", s_p, (70.0 * math.cos(a), 70.0 * math.sin(a), 0.0))
         obj(f"GB_Planet_{k + 1}_Z24", me_pl, sp, loc_mm=p, bevel_mm=0.35, bevel_angle=40)
 
     # -------------------------------------------------------------- carrier (output) + pins + output flange
-    s_c = sub("SUB_GB_Carrier", asm, (0, 0, 235))
+    s_c = sub("SUB_GB_Carrier", asm, (0, 0, 335))
 
     def trilobe(n=180, r_in=None):
         pts = []
@@ -1564,7 +1564,7 @@ def build_studio(sc):
     me.transform(Matrix.Diagonal((1000.0, 1000.0, 1.0, 1.0)))
     fl = bpy.data.objects.new("Studio_InfiniteFloor", me)
     col.objects.link(fl)
-    m = mat("M_StudioFloor", (0.006, 0.006, 0.007), 0.0, 0.20, spec=0.08)
+    m = mat("M_StudioFloor", (0.006, 0.006, 0.007), 0.0, 0.20, spec=0.06)
     add_noise_bump(m, scale=3.0, strength=0.0, rough_var=0.06)
     # fade the floor colour into the black far away so the horizon disappears
     nt = m.node_tree; p = _p(m)
@@ -1638,7 +1638,7 @@ def build_lights_and_cameras(sc):
     # ---- motor rig (subject around world (0.1, 0, 0.2))
     tgt = (0.12, 0.0, 0.2)
     rigs["motor"] = [
-        area_light(col, "L_Motor_Key", (-0.9, -1.5, 1.9), tgt, 1.8, 1.4, 900.0, (1.0, 0.97, 0.93), 120),
+        area_light(col, "L_Motor_Key", (-0.7, -1.2, 2.2), tgt, 1.8, 1.4, 900.0, (1.0, 0.97, 0.93), 75),
         area_light(col, "L_Motor_StripTop", (0.2, -0.25, 1.6), tgt, 3.0, 0.12, 380.0, (0.95, 0.97, 1.0), 60),
         area_light(col, "L_Motor_StripSide", (0.2, -1.6, 0.35), (0.2, 0.0, 0.25), 3.0, 0.10, 260.0, (0.95, 0.97, 1.0), 70),
         area_light(col, "L_Motor_RimL", (-1.3, 1.3, 1.5), tgt, 0.5, 1.6, 650.0, (0.80, 0.88, 1.0), 70),
@@ -1666,7 +1666,7 @@ def build_lights_and_cameras(sc):
     ]
     cams = {
         "motor": look_cam(col, "CAM_Motor_Hero", (0.78, -1.36, 0.70), (0.05, 0.0, 0.205), 60.0, 4.0, (0.05, -0.17, 0.22)),
-        "motor_exploded": look_cam(col, "CAM_Motor_Exploded", (1.02, -1.78, 0.86), (0.17, 0.0, 0.2), 40.0, 8.0,
+        "motor_exploded": look_cam(col, "CAM_Motor_Exploded", (1.12, -1.86, 0.88), (0.22, 0.0, 0.19), 40.0, 8.0,
                                    (0.10, 0.0, 0.2)),
         "battery": look_cam(col, "CAM_Battery_Lineup", (1.45, 0.25, 0.62), (0.05, 2.75, 0.12), 40.0, 5.6,
                             (0.5, 2.25, 0.06)),

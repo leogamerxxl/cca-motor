@@ -2,7 +2,7 @@ import React from 'react';
 import {ro} from './fmt';
 import {C, FONT_TEXT} from './tema';
 
-const SWEEP = 270;
+const SWEEP = 240;
 
 /** Punct pe cadranul instrumentului: t = 0..1 → unghi de la −135° la +135° (0 = sus). */
 const pe = (cx: number, cy: number, r: number, t: number) => {
@@ -81,7 +81,16 @@ export const Cadran: React.FC<{
 						<line x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y} stroke={col} strokeWidth={5} strokeLinecap="round" />
 						{txt ? (
 							<text x={pt.x} y={pt.y + 8} textAnchor="middle" fill={col} fontSize={22} fontFamily={FONT_TEXT} fontWeight={800}>
-								{txt}
+								{txt.includes('_') ? (
+									<>
+										{txt.split('_')[0]}
+										<tspan fontSize={15} dy={6}>
+											{txt.split('_')[1]}
+										</tspan>
+									</>
+								) : (
+									txt
+								)}
 							</text>
 						) : null}
 					</g>

@@ -157,7 +157,7 @@ export const Aderenta: React.FC = () => {
 		const prive = ff > T_APASA + 20 && ff < T_TC + 40 ? 30 : 0;
 		return (
 			<Omulet
-				p={pose({x: tinta.x - 8 + tr, y: tinta.y - 78, torso: 12, head: prive * 0.5, lua: 160, lla: -20, rua: -150, rla: 10}, POZE.drept)}
+				p={pose({x: tinta.x - 8 + tr, y: tinta.y - 78, torso: 14, head: prive * 0.5, lua: -70, lla: -110, rua: 70, rla: 110}, POZE.drept)}
 				lFoot={{x: tinta.x - 26, y: tinta.y + 4}}
 				rFoot={{x: tinta.x + 22, y: tinta.y - 6}}
 				scale={1.2}
@@ -310,7 +310,7 @@ export const Aderenta: React.FC = () => {
 						<Bara x={580} y={914} w={760} value={cerere} max={32000} plafon={Fcap} color={C.amber} />
 						{f > T_APASA ? (
 							<text x={580 + (760 * Fcap) / 32000} y={892} fill={C.alb} fontSize={30} fontFamily="Inter" fontWeight={800} textAnchor="middle">
-								{`μ = ${ro(mu, 2)} → ${ro(Fcap, 0)} N`}
+								<tspan fontFamily="KaTeX_Math">μ</tspan>{` = ${ro(mu, 2)}  ⇒  ${ro(Fcap, 0)} N`}
 							</text>
 						) : null}
 						{f > T_APASA + 8 && cerere > Fcap + 50 ? (
@@ -336,7 +336,7 @@ export const Aderenta: React.FC = () => {
 						/>
 					</g>
 					<g opacity={track(f, [[T_LANSARE - 10, 0], [T_LANSARE, 1]])}>
-						<Cronometru x={1690} y={500} r={84} t={lipicios ? tCron2 : tCron} tura={5} text={`${ro(lipicios ? tCron2 : tCron, 2)} s`} color={lipicios ? C.verde : C.amber} />
+						<Cronometru x={1000} y={470} r={74} t={lipicios ? tCron2 : tCron} tura={5} text={`${ro(lipicios ? tCron2 : tCron, 2)} s`} color={lipicios ? C.verde : C.amber} />
 					</g>
 				</Lume>
 			</Camera>
@@ -373,7 +373,7 @@ export const Aderenta: React.FC = () => {
 				const a = aparitie(f, T_TC + 4);
 				const b = aparitie(f, T_100 + 2);
 				return (
-					<div style={{position: 'absolute', left: 90, top: 380, display: 'flex', flexDirection: 'column', gap: 10, fontSize: 50, color: C.text}}>
+					<div style={{position: 'absolute', left: 90, top: 340, display: 'flex', flexDirection: 'column', gap: 10, fontSize: 50, color: C.text}}>
 						<div style={{scale: `${a.s}`, opacity: a.o, transformOrigin: 'left center', display: 'flex', alignItems: 'center', gap: 14}}>
 							<Mv>a</Mv> <Mn>=</Mn>
 							<Fr n={<span><Vi b="F" s="a" /> <Mn>−</Mn> <Vi b="F" s="f" /> <Mn>−</Mn> <Vi b="F" s="ra" /></span>} d={<Mv>M</Mv>} size={0.78} />
@@ -407,7 +407,7 @@ export const Aderenta: React.FC = () => {
 				</Eticheta>
 			) : null}
 			{lipicios ? (
-				<Eticheta x={1450} y={700} color={C.verde} size={40} weight={800} scale={pop(f, T_LIPIT + 6)} anchor="center">
+				<Eticheta x={CAR_X} y={620} color={C.verde} size={40} weight={800} scale={pop(f, T_LIPIT + 6)} anchor="center">
 					μ ≈ {ro(A.mu_necesar, 2)} (GT 63: {ro(A.mu_necesar_gt63, 2)})
 				</Eticheta>
 			) : null}

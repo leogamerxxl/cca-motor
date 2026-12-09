@@ -172,7 +172,16 @@ export const Omulet: React.FC<OmuletProps> = (props) => {
 			) : null}
 			{label ? (
 				<g transform={`translate(${(j.hip.x + j.umar.x) / 2} ${(j.hip.y + j.umar.y) / 2}) rotate(${unghiTorso})`}>
-					<rect x={-30 * s} y={-17 * s} width={60 * s} height={34 * s} rx={8 * s} fill={C.fundal} stroke={label.color ?? color} strokeWidth={2.5 * s} />
+					<rect
+						x={(-Math.max(60, 26 + label.b.length * 15 + (label.s ? label.s.length * 9 : 0)) / 2) * s}
+						y={-17 * s}
+						width={Math.max(60, 26 + label.b.length * 15 + (label.s ? label.s.length * 9 : 0)) * s}
+						height={34 * s}
+						rx={8 * s}
+						fill={C.fundal}
+						stroke={label.color ?? color}
+						strokeWidth={2.5 * s}
+					/>
 					<text textAnchor="middle" y={9 * s} fill={label.color ?? color} fontSize={26 * s} fontFamily={FONT_MATH}>
 						{label.b}
 						{label.s ? (

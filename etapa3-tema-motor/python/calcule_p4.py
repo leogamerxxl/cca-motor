@@ -144,7 +144,7 @@ def fig_harta_pmsm(R, d):
     H, M, Pm, P = R["harta"], R["M"], R["P"], R["puncte"]
     cmap = ListedColormap([ALBASTRU[i] for i in (0, 1, 2, 3, 4, 6, 7, 9, 11, 12)])
     norm = BoundaryNorm(NIV, cmap.N)
-    fig, ax = plt.subplots(figsize=(8.6, 7.2))
+    fig, ax = plt.subplots(figsize=(8.6, 6.9))
     cs = ax.contourf(H["n"], H["T"], H["eta"], levels=NIV, cmap=cmap, norm=norm)
     cl = ax.contour(H["n"], H["T"], H["eta"], levels=NIV[1:-1], colors="white", linewidths=0.6)
     ax.clabel(cl, fmt=lambda v: f"{v*100:.0f} %", fontsize=7, colors=TEXT, inline_spacing=2)
@@ -171,7 +171,7 @@ def fig_harta_pmsm(R, d):
                  f"R_s = {ro(Pm['Rs']*1e3, 1)} mΩ, U_dc = {ro(Pm['U_dc'], 0)} V, |i| ≤ {ro(Pm['I_max'], 0)} A")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), fontsize=7.8, ncol=1)
     virgula(ax)
-    fig.tight_layout(rect=(0, 0.15, 1, 1))
+    fig.tight_layout(rect=(0, 0.12, 1, 1))
     fig.savefig(d / "c3_harta_randament_pmsm.png", dpi=140)
     plt.close(fig)
 
@@ -303,7 +303,7 @@ def fig_simulari(R, d):
                               (B["t"], B["I"], "|i|", TEXT, "-")]),
              ("pierderi [kW]", [(B["t"], B["P_Cu"] / 1e3, "P_Cu", CUL[0], "-"), (B["t"], B["P_Fe"] / 1e3, "P_Fe", CUL[1], "-"),
                                 (B["t"], B["P_fv"] / 1e3, "P_fv", CUL[2], "-")])],
-            f"B – accelerare la maxim (un PMSM, 1/3 din vehicul): 0–100 km/h în {ro(B['t_100'], 2)} s, "
+            f"B – accelerare la maxim (un PMSM, 1/3 din vehicul)\n0–100 km/h în {ro(B['t_100'], 2)} s, "
             f"v_max în {ro(B['t_vmax'], 1)} s; i_d < 0 peste {ro(B['v_slabire']*3.6, 0)} km/h",
             "sim_B_accelerare.png", d)
     panouri([("v [km/h]", [(C["t"], C["v_ref"] * 3.6, "referință", TEXT2, "--"), (C["t"], C["v"] * 3.6, "vehicul", CUL[0], "-")]),
@@ -313,7 +313,7 @@ def fig_simulari(R, d):
              ("curenți de fază [A]", [(C["t"], C["iq"], "i_q", CUL[0], "-"), (C["t"], C["id"], "i_d", CUL[1], "-")]),
              ("I_bat [A]", [(C["t"], C["I_bat"], "I_bat", CUL[0], "-")]),
              ("U_bat [V]", [(C["t"], C["U_bat"], "U_bat", CUL[0], "-")])],
-            "C – ciclul P3 scurtat cu bateria, DC-DC, invertoarele și 3 PMSM (accelerare, palier 50 km/h, "
+            "C – ciclul P3 scurtat cu bateria, DC-DC, invertoarele și 3 PMSM\n(accelerare, palier 50 km/h, "
             "frânare recuperativă)", "sim_C_ansamblu.png", d)
 
 
@@ -356,8 +356,8 @@ def fig_schema(R, d):
     bloc(23, 50, 16, 7, "Regulator U_dc\n(PI tensiune → PI curent)", cul=reg, tc="white", fs=8)
     bloc(50, 50, 26, 7, "Regulator de viteză (PI) → T_ref\nlimitat: M_max, P_max/Ω, aderență", cul=reg, tc="white", fs=8)
     bloc(100, 50, 17, 7, "Ciclu de viteză\n(P3: 0 → 50 → 0 km/h)", cul="#e3f4ec", fs=8)
-    bloc(43, 6, 41, 12, "Comandă vectorială (FOC), pentru fiecare motor\n"
-                         f"i_q* = T_ref/K_t,  i_d* ≤ 0 peste viteza de bază (slăbire de câmp)\n"
+    bloc(43, 6, 37, 12, "Comandă vectorială (FOC), pentru fiecare motor\n"
+                         "i_q* = T_ref/K_t; i_d* < 0 peste viteza de bază\n"
                          f"|i| ≤ {ro(Pm['I_FOC'], 0)} A,  |v_dq| ≤ {ro(Pm['kV'], 2)}·U_dc/√3\n"
                          "PI pe i_d și i_q (500 Hz) + decuplare → v_d, v_q → Park⁻¹ → PWM",
          cul=reg, tc="white", fs=7.8)
@@ -367,7 +367,7 @@ def fig_schema(R, d):
     traseu([(42, y0 + 6.5), (42, 53.5), (39.5, 53.5)], cul=gri, ls=":")     # măsura U_dc
     traseu([(99.6, 53.5), (76.5, 53.5)])                                   # ciclu → regulator viteză
     traseu([(110.5, y0 + h0 + 0.5), (110.5, 46), (70, 46), (70, 49.6)], cul=gri, ls=":")   # măsura vitezei
-    traseu([(63, 49.6), (63, 44), (82.7, 44), (82.7, 12), (84.6, 12)])    # T_ref → FOC
+    traseu([(63, 49.6), (63, 44), (82.7, 44), (82.7, 12), (80.6, 12)])    # T_ref → FOC
     ax.text(64, 44.8, "T_ref", fontsize=7.5, color=TEXT2)
     traseu([(52, 18.5), (52, y0 - 0.5)])                                   # comenzi PWM → invertor
     ax.text(52.6, 21.5, "PWM", fontsize=7.5, color=TEXT2)
