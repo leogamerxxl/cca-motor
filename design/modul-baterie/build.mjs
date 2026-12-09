@@ -56,7 +56,7 @@ const BZ = 90; // fața de jos a plăcii BMS
 const BT = 1.6;
 const BOARD_TOP = BZ + BT;
 const LANE = { x0: -368.8, x1: -360 }; // folia de măsură
-const DAISY = { y: 34, z: 95 };
+const DAISY = { y: 34, z: 96.1 }; // centre of the COML connector's face (board top 91,6 + 9 / 2)
 
 // plate boundaries: halfway between rows, minus half of a 1,2 mm gap
 const mid = (j) => (rowY(j) + rowY(j + 1)) / 2;
@@ -624,9 +624,10 @@ const STANDOFFS = [
   comp(bx(18), -50, bx(28), -40, 5, "mid", 0.3);
   for (const y of [41, 46, -45, -50]) comp(bx(31), y, bx(34), y + 2, 1.2, "lo");
   const connector = (x0, y0) => {
+    const h = 9;
     const pins = [];
-    for (const dy of [2.5, 6, 9.5]) for (const dx of [3, 6.5]) pins.push(at([x0 + dx, y0 + dy, z0 + 6.4]));
-    comp(x0, y0, x0 + 12, y0 + 12, 6.4, "hi", 0.4, Ln(k.planOutline({ x: x0 + 1.4, y: y0 + 1.4, w: 9.2, d: 9.2, r: 0.4 }, z0 + 6.4, P, 2), { tone: "faint" }) + Dots(pins, { size: 0.42, tone: "mid" }));
+    for (const dy of [2.5, 6, 9.5]) for (const dx of [3, 6.5]) pins.push(at([x0 + dx, y0 + dy, z0 + h]));
+    comp(x0, y0, x0 + 12, y0 + 12, h, "hi", 0.4, Ln(k.planOutline({ x: x0 + 1.4, y: y0 + 1.4, w: 9.2, d: 9.2, r: 0.4 }, z0 + h, P, 2), { tone: "faint" }) + Dots(pins, { size: 0.42, tone: "mid" }));
   };
   connector(bx(3), DAISY.y - 6); // COML: to the test interface
   connector(bx(3), -DAISY.y - 6); // COMH: to the next module (open on the fixture)
