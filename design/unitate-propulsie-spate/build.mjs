@@ -36,7 +36,7 @@ const PIECES = {
   stand: { name: "", move: [0, 0, 0] },
 };
 const STAGGER = ["capacInv", "iesire", "capacS", "comanda", "coroana", "rotorS", "putere", "planetar", "capacF", "rotorF", "segment"];
-const SPRING = { stagger: 0.04, stiffness: 64, damping: 14.2, substeps: 4 };
+const SPRING = { stagger: 0.04, stiffness: 64, damping: 16, substeps: 4 };
 const ORDER = ["capacInv", "comanda", "putere", "carcasaInv", "capacS", "rotorS", "carcasa", "segment", "rotorF", "capacF", "planetar", "coroana", "iesire"];
 
 // ------------------------------------------------------------------ camera
@@ -83,20 +83,29 @@ function put(piece, ref, svg, shapes, { bias = 0, ride, name, route, chunk } = {
 const meta = (piece, name, extra = {}) => ({ name, owner: piece, ...extra });
 
 // Piese strunjite pe axa motorului (sau pe orice cadru F).
-function turned(piece, name, profile, { F = MF, tone = "hi", extra = "", inner = "", bias = 0, bevel = 0, smooth, shapes, ride } = {}) {
+function turned(piece, name, profile, { F = MF, tone = "hi", extra = "", inner = "", bias = 0, bevel = 0, smooth, shapes, see, ride } = {}) {
   const id = R.nameFor(name);
   const paths = G.solidOf(profile, F, P, { bevel, ...(smooth ? { smooth } : {}) });
   const mid = (profile[0][0] + profile[profile.length - 1][0]) / 2;
-  const recorded = (shapes ?? [A.solid(F, profile, { ...(smooth?.radius ? { radius: smooth.radius } : {}) })]).map((shape) => record({ ...shape, ...meta(piece, id) }));
-  put(piece, G.add3(F.o, G.mul3(F.a, mid)), S(paths, { tone, inner }) + extra, recorded, { bias, name: id, ride });
+  const r = ride ?? piece;
+  const recorded = (shapes ?? [A.solid(F, profile, { ...(smooth?.radius ? { radius: smooth.radius } : {}) })]).map((shape) => record({ ...shape, ...meta(piece, id), move: PIECES[r].move, ride: r, piece }));
+  put(piece, G.add3(F.o, G.mul3(F.a, mid)), S(paths, { tone, inner }) + extra, see ? see.map((shape) => ({ ...shape, name: id, owner: piece })) : recorded, { bias, name: id, ride });
   return recorded[0];
 }
+// Formă doar fizică (joc, sprijin, trecere prin altele), fără desen: miezuri ascunse, bolțuri.
+function phys(piece, name, shape, ride = piece) {
+  return record({ ...shape, ...meta(piece, R.nameFor(name)), move: PIECES[ride].move, ride, piece });
+}
+// `see`: forma pentru ordinea de desen = anvelopa vizibilă (un corp închis la vedere e plin);
+// `shapes`: forma fizică reală (inele, alezaje) pentru joc și sprijin.
 function discOn(piece, name, s0, s1, r, opts = {}) {
   const { F = MF, rIn = 0, hole = false } = opts;
   const id = R.nameFor(name);
   const paths = hole ? G.ringBand(s0, s1, rIn, r, F, P, { bevel: opts.bevel ?? 0 }) : G.disc(s0, s1, r, F, P, { bevel: opts.bevel ?? 0 });
-  const shapes = (opts.shapes ?? [rIn ? A.ring(F, s0, s1, rIn, r) : A.disc(F, s0, s1, r)]).map((shape) => record({ ...shape, ...meta(piece, id, opts.meta) }));
-  put(piece, G.add3(F.o, G.mul3(F.a, (s0 + s1) / 2)), S(paths, { tone: opts.tone ?? "hi", inner: opts.inner ?? "" }) + (opts.extra ?? ""), shapes, { bias: opts.bias ?? 0, name: id, ride: opts.ride });
+  const ride = opts.ride ?? piece;
+  const shapes = (opts.shapes ?? [rIn ? A.ring(F, s0, s1, rIn, r) : A.disc(F, s0, s1, r)]).map((shape) => record({ ...shape, ...meta(piece, id, opts.meta), move: PIECES[ride].move, ride, piece }));
+  const see = opts.see ? opts.see.map((shape) => ({ ...shape, name: id, owner: piece })) : shapes;
+  put(piece, G.add3(F.o, G.mul3(F.a, (s0 + s1) / 2)), S(paths, { tone: opts.tone ?? "hi", inner: opts.inner ?? "" }) + (opts.extra ?? ""), see, { bias: opts.bias ?? 0, name: id, ride: opts.ride });
   return shapes[0];
 }
 function prismOn(piece, name, poly, s0, s1, { F = MF, tone = "hi", extra = "", inner = "", bias = 0, ride } = {}) {
@@ -224,20 +233,22 @@ cradle("a", -49, -35, GM.shellR);
 cradle("b", 4, 18, GM.shellR);
 
 // ================================================================== CARCASA + STATOR
-const SHELL = A.disc(MF, -49.5, 20, GM.shellR, { name: "carcasa.shell" });
-discOn("carcasa", "carcasa.rear-flange", -53.5, -49.5, 166, { rIn: GM.boreR, tone: "hi", bevel: 0.6, extra: Dots(G.dotsOf(MF, -49.5, 164.2, 24, P, { fade: FADE }), { size: 0.45, tone: "mid" }) });
-const SHELL_RING = (() => {
+// Carcasa se vede ca un corp închis (capacele o închid): pentru ordinea de desen e plină, fizic e un inel.
+const SHELL = { ...A.disc(MF, -49.5, 20, GM.shellR), name: "carcasa.shell", owner: "carcasa", piece: "carcasa", ride: "carcasa", move: [0, 0, 0] };
+const FACE = 27.5; // fața flanșei de montaj = fața statorului
+discOn("carcasa", "carcasa.rear-flange", -53.5, -49.5, 166, { rIn: GM.boreR, see: [A.disc(MF, -53.5, -49.5, 166)], tone: "hi", bevel: 0.6, extra: Dots(G.dotsOf(MF, -49.5, 164.2, 24, P, { fade: FADE }), { size: 0.45, tone: "mid" }) });
+{
   const ribs = G.ribsOf(MF, -45, 15, GM.shellR, 96, P, { fade: [0.1, 0.55], seams: true });
-  return discOn("carcasa", "carcasa.shell", -49.5, 20, GM.shellR, { rIn: GM.boreR, tone: "hi", extra: Faded(ribs, { tone: "faint" }) });
-})();
-discOn("carcasa", "carcasa.flange", 20, 27.5, GM.flangeR, {
+  discOn("carcasa", "carcasa.shell", -49.5, 20, GM.shellR, { rIn: GM.boreR, see: [A.disc(MF, -49.5, 20, GM.shellR)], tone: "hi", extra: Faded(ribs, { tone: "faint" }) });
+}
+discOn("carcasa", "carcasa.flange", 20, FACE, GM.flangeR, {
   rIn: GM.boreR,
-  hole: true,
+  see: [A.disc(MF, 20, FACE, GM.flangeR)],
   tone: "hi",
   bevel: 0.8,
-  extra: Dots(G.dotsOf(MF, 27.5, 167, 12, P, { all: true, phase: 15 * DEG }), { size: 0.55, tone: "mid" }),
+  extra: Dots(G.dotsOf(MF, FACE, 167, 12, P, { all: true, phase: 15 * DEG }), { size: 0.55, tone: "mid" }),
 });
-// stator: butuc + rășină (o singură piesă desenată, două forme), cu buzunarul segmentului scos
+// statorul: butuc + rășină (ascunse, doar fizic), o placă de față la FACE și tălpile polare ieșite 1 mm
 const SEG_DEG = 0;
 const trap = (deg, half, r0, r1) => [
   [r0 * Math.cos((deg - half) * DEG), r0 * Math.sin((deg - half) * DEG)],
@@ -246,22 +257,24 @@ const trap = (deg, half, r0, r1) => [
   [r0 * Math.cos((deg + half) * DEG), r0 * Math.sin((deg + half) * DEG)],
 ];
 const POCKET_POLY = trap(SEG_DEG, 8.3, 106.5, GM.boreR + 0.1);
-const POCKET = A.prism(MF, POCKET_POLY, -24.5, 24.5, { name: "carcasa.pocket" });
+const POCKET = A.prism(MF, POCKET_POLY, -24.5, FACE + 0.6, { name: "carcasa.pocket" });
+phys("carcasa", "carcasa.stator-hub", A.ring(MF, -24, 24, 30.1, GM.hubR));
+phys("carcasa", "carcasa.stator-resin", { ...A.ring(MF, -24, FACE, GM.hubR, GM.boreR), cut: POCKET });
 {
   const id = "carcasa.stator";
-  const hub = record(A.ring(MF, -24, 24, 30.1, GM.hubR, meta("carcasa", id)));
-  const resin = record(A.ring(MF, -24, 24, GM.hubR, GM.boreR, meta("carcasa", `${id}.resin`, { cut: POCKET })));
-  const pocket = trap(SEG_DEG, 8.3, 106.5, GM.boreR).map(([u, v]) => at(G.add3(onAxis(24), [0, u, v])));
+  const plate = { ...A.ring(MF, FACE, FACE + 0.5, 30.1, GM.boreR), cut: POCKET };
+  const pocket = POCKET_POLY.map(([u, v]) => at(G.add3(onAxis(FACE + 0.5), [0, Math.min(u, GM.boreR * 0.999), v])));
   const face =
-    voidOf(MF, 24, 30.4) +
+    voidOf(MF, FACE + 0.5, 30.1) +
     `<path class="up-void" d="${k.pathOf(pocket, true)}"/>` +
-    Ln(G.circleOf(MF, 24, GM.hubR, P) + G.circleOf(MF, 24, 40, P), { tone: "faint" }) +
-    Dots(G.dotsOf(MF, 24, 70, 8, P, { all: true, phase: 22.5 * DEG }), { size: 0.45, tone: "mid" });
-  put("carcasa", onAxis(0), S(G.ringBand(-24, 24, 30.4, GM.boreR, MF, P), { tone: "mid" }) + face, [hub, resin], { name: id });
+    Ln(G.circleOf(MF, FACE + 0.5, GM.hubR, P) + G.circleOf(MF, FACE + 0.5, 40, P), { tone: "faint" }) +
+    Dots(G.dotsOf(MF, FACE + 0.5, 70, 8, P, { all: true, phase: 22.5 * DEG }), { size: 0.45, tone: "mid" });
+  put("carcasa", onAxis(FACE), S(G.disc(FACE, FACE + 0.5, GM.boreR, MF, P), { tone: "mid" }) + face, [{ ...plate, name: id, owner: "carcasa" }], { name: id });
+  record({ ...plate, ...meta("carcasa", id), move: [0, 0, 0], ride: "carcasa", piece: "carcasa" });
 }
 for (let slot = 1; slot < M.MOTOR_MODEL.slots; slot++) {
   const deg = SEG_DEG + slot * (360 / M.MOTOR_MODEL.slots);
-  prismOn("carcasa", "carcasa.shoe", trap(deg, 9, GM.shoeIn, GM.shoeOut), 24, GM.shoe, { tone: "mid" });
+  prismOn("carcasa", "carcasa.shoe", trap(deg, 9, GM.shoeIn, GM.shoeOut), FACE + 0.5, FACE + 1.4, { tone: "mid" });
 }
 // picioarele invertorului, cutia de borne și porturile de ulei (turnate pe carcasă)
 for (const [x, y] of [
@@ -271,10 +284,10 @@ for (const [x, y] of [
   [4, 80],
 ]) {
   const base = [x, y, ZA + Math.sqrt(GM.shellR ** 2 - y * y) - 1];
-  padOn("carcasa", "carcasa.inv-foot", SHELL, base, [0, 0, 1], 12, TUB.z0 - base[2], { cut: SHELL_RING, tone: "mid", extra: Dots([at([x, y, TUB.z0])], { size: 0.4 }) });
+  padOn("carcasa", "carcasa.inv-foot", SHELL, base, [0, 0, 1], 12, TUB.z0 - base[2], { tone: "mid", extra: Dots([at([x, y, TUB.z0])], { size: 0.4 }) });
 }
 const TERM = { x: -20, y: 128, r: 20, top: ZA + 130 };
-padOn("carcasa", "carcasa.term-pad", SHELL, [TERM.x, TERM.y, ZA + Math.sqrt(GM.shellR ** 2 - (TERM.y - TERM.r) ** 2) - 1], [0, 0, 1], TERM.r, TERM.top - (ZA + Math.sqrt(GM.shellR ** 2 - (TERM.y - TERM.r) ** 2) - 1), { cut: SHELL_RING, tone: "hi" });
+padOn("carcasa", "carcasa.term-pad", SHELL, [TERM.x, TERM.y, ZA + Math.sqrt(GM.shellR ** 2 - (TERM.y - TERM.r) ** 2) - 1], [0, 0, 1], TERM.r, TERM.top - (ZA + Math.sqrt(GM.shellR ** 2 - (TERM.y - TERM.r) ** 2) - 1), { tone: "hi" });
 const PHASES = [
   { id: "U", c: -28, x: -36, y: 126 },
   { id: "V", c: 36, x: -20, y: 132 },
@@ -299,7 +312,7 @@ block("stand", "stand.oil-block", planOf(OIL.x0, OIL.y0, OIL.x1, OIL.y1, 2), 0, 
 for (const x of [-25, -6]) {
   const n = [0, Math.cos(45 * DEG), -Math.sin(45 * DEG)];
   const base = G.add3([x, 0, ZA], G.mul3(n, GM.shellR - 1));
-  const top = padOn("carcasa", "carcasa.oil-boss", SHELL, base, n, 8, 11, { cut: SHELL_RING, tone: "hi" });
+  const top = padOn("carcasa", "carcasa.oil-boss", SHELL, base, n, 8, 11, { tone: "hi" });
   const p1 = G.add3(top, G.mul3(n, 14));
   pipe("carcasa", "carcasa.oil", [top, p1, [x, p1[1], OIL.top]], 4.5, { tone: "hi" });
 }
@@ -307,20 +320,27 @@ for (const x of [-25, -6]) {
 // ================================================================== SEGMENTUL (scos în față)
 {
   const deg = SEG_DEG;
-  prismOn("segment", "segment.shoe-rear", trap(deg, 9, GM.shoeIn, GM.shoeOut), -GM.shoe, -24, { tone: "mid" });
+  prismOn("segment", "segment.shoe-rear", trap(deg, 9, GM.shoeIn, GM.shoeOut), -27, -24, { tone: "mid" });
   const coil = trap(deg, 8.3, 106.5, 149.5);
   const outer = [coil[1], coil[2]];
-  const turns = [];
-  for (let s = -22.8; s <= 22.9; s += 2.4) turns.push(k.pathOf(outer.map(([u, v]) => at([s, u, ZA + v]))));
-  prismOn("segment", "segment.coil", coil, -24, 24, { tone: "hi", extra: Ln(turns.join(""), { tone: "lo" }) });
-  prismOn("segment", "segment.shoe", trap(deg, 9, GM.shoeIn, GM.shoeOut), 24, GM.shoe, { tone: "mid" });
+  const turnsIn = (a, b) => {
+    const list = [];
+    for (let s = -22.8; s <= 22.9; s += 2.4) if (s > a + 0.3 && s < b - 0.3) list.push(k.pathOf(outer.map(([u, v]) => at([s, u, ZA + v]))));
+    return Ln(list.join(""), { tone: "lo" });
+  };
+  prismOn("segment", "segment.coil", coil, -24, 20, { tone: "hi", extra: turnsIn(-24, 20) });
+  prismOn("segment", "segment.coil", coil, 20, 24, { tone: "hi", extra: turnsIn(20, 24) });
+  prismOn("segment", "segment.core", trap(deg, 6.4, 112, 144), 24, FACE, { tone: "mid" });
+  prismOn("segment", "segment.shoe", trap(deg, 9, GM.shoeIn, GM.shoeOut), FACE, FACE + 1.4, { tone: "mid" });
 }
 
 // ================================================================== ROTOARE ȘI ARBORE
+const ROTOR_F = [FACE + 2.4, FACE + 16.4]; // întrefier 1 mm după tălpi, jug + magneți 14 mm
 // rotorul spate: jug + 20 de magneți pe fața spre stator (+x), N/S alternativ
 discOn("rotorS", "rotorS.yoke", -42, -34, GM.rotorR, {
   rIn: 30.1,
   hole: true,
+  see: [A.disc(MF, -42, -34, GM.rotorR)],
   tone: "hi",
   bevel: 0.6,
   extra: voidOf(MF, -34, 30.1) + Ln(G.circleOf(MF, -34, 44, P), { tone: "faint" }) + Dots(G.dotsOf(MF, -34, 62, 10, P, { all: true }), { size: 0.5, tone: "mid" }),
@@ -329,15 +349,24 @@ for (let index = 0; index < M.MOTOR_MODEL.magnets; index++) {
   const deg = index * (360 / M.MOTOR_MODEL.magnets) + 9;
   prismOn("rotorS", "rotorS.magnet", trap(deg, 7.3, GM.magnetIn, GM.magnetOut), -34, -28.5, { tone: index % 2 ? "mid" : "hi" });
 }
-// rotorul față (magneții pe fața dinspre stator nu se văd) + arborele + capătul canelat
-discOn("rotorF", "rotorF.yoke", 28, 42, GM.rotorR, {
+// arborele: o formă fizică; desenat în bucăți, fiecare într-un singur corp care o ascunde la repaus
+phys("rotorF", "rotorF.shaft-body", A.disc(MF, -49.5, 65.5, GM.shaftR));
+for (const [s0, s1] of [
+  [-49.5, 20],
+  [20, FACE],
+  [FACE, ROTOR_F[0]],
+  [ROTOR_F[1], 65.5],
+])
+  discOn("rotorF", "rotorF.shaft", s0, s1, GM.shaftR, { tone: "hi", shapes: [], see: [A.disc(MF, s0, s1, GM.shaftR)], inner: s0 < -24 && s1 > -24 ? Ln(G.arcOf(MF, -24, GM.shaftR, P), { tone: "faint" }) : "" });
+// rotorul față (magneții pe fața dinspre stator nu se văd)
+discOn("rotorF", "rotorF.yoke", ROTOR_F[0], ROTOR_F[1], GM.rotorR, {
   rIn: GM.shaftR,
+  see: [A.disc(MF, ROTOR_F[0], ROTOR_F[1], GM.rotorR)],
   tone: "hi",
   bevel: 0.6,
-  inner: Ln(G.arcOf(MF, 34, GM.rotorR, P), { tone: "faint" }),
-  extra: Ln(G.circleOf(MF, 42, 46, P) + G.circleOf(MF, 42, 100, P), { tone: "faint" }) + Dots(G.dotsOf(MF, 42, 62, 10, P, { all: true }), { size: 0.5, tone: "mid" }),
+  inner: Ln(G.arcOf(MF, ROTOR_F[0] + 6, GM.rotorR, P), { tone: "faint" }),
+  extra: Ln(G.circleOf(MF, ROTOR_F[1], 46, P) + G.circleOf(MF, ROTOR_F[1], 100, P), { tone: "faint" }) + Dots(G.dotsOf(MF, ROTOR_F[1], 62, 10, P, { all: true }), { size: 0.5, tone: "mid" }),
 });
-discOn("rotorF", "rotorF.shaft", -50, 65.5, GM.shaftR, { tone: "hi", inner: Ln([-24, 24].map((s) => G.arcOf(MF, s, GM.shaftR, P)).join(""), { tone: "faint" }) });
 {
   const ribs = G.ribsOf(MF, 70, GM.stubEnd - 2, GM.stubR, 24, P, { fade: [0.1, 0.55], seams: true });
   discOn("rotorF", "rotorF.spline", 65.5, GM.stubEnd, GM.stubR, { tone: "hi", bevel: 0.4, extra: Faded(ribs, { tone: "lo" }) + Ln(G.circleOf(MF, GM.stubEnd, 8, P), { tone: "faint" }) });
@@ -347,18 +376,18 @@ discOn("rotorF", "rotorF.shaft", -50, 65.5, GM.shaftR, { tone: "hi", inner: Ln([
 discOn("capacS", "capacS.cover", GM.rearFace, GM.rearJoint, GM.shellR, {
   tone: "hi",
   bevel: 0.8,
-  shapes: [A.disc(MF, GM.rearFace, GM.rearJoint, GM.shellR)],
   extra: Ln(G.circleOf(MF, GM.rearJoint, 50, P) + G.circleOf(MF, GM.rearJoint, 36, P), { tone: "faint" }) + Dots(G.dotsOf(MF, GM.rearJoint, 159.5, 16, P, { all: true }), { size: 0.45, tone: "mid" }),
 });
 discOn("capacS", "capacS.resolver", -71.5, GM.rearFace, 48, { tone: "mid", bevel: 0.5 });
-discOn("capacF", "capacF.cover", GM.frontJoint, GM.frontFace, GM.shellR, {
+discOn("capacF", "capacF.cover", FACE, GM.frontFace, GM.shellR, {
   tone: "hi",
   bevel: 0.8,
-  shapes: [A.ring(MF, GM.frontJoint, 55.5, 155.5, GM.shellR), A.ring(MF, 55.5, GM.frontFace, 30.1, GM.shellR)],
+  shapes: [A.ring(MF, FACE, 55.5, GM.boreR + 0.1, GM.shellR), A.ring(MF, 55.5, GM.frontFace, 30.1, GM.shellR)],
+  see: [A.disc(MF, FACE, GM.frontFace, GM.shellR)],
   inner: Ln(G.arcOf(MF, 33, GM.shellR, P), { tone: "faint" }),
   extra: Dots(G.dotsOf(MF, GM.frontFace, 151, 16, P, { all: true, phase: 11.25 * DEG }), { size: 0.5, tone: "mid" }) + Ln(G.circleOf(MF, GM.frontFace, 140.5, P), { tone: "faint" }),
 });
-discOn("capacF", "capacF.boss", GM.frontFace, 65.5, 50, { rIn: 30.1, hole: true, tone: "hi", bevel: 0.4, extra: voidOf(MF, 65.5, 30.4) + Ln(G.circleOf(MF, 65.5, 38, P), { tone: "faint" }) });
+discOn("capacF", "capacF.boss", GM.frontFace, 65.5, 50, { rIn: 30.1, hole: true, see: [A.disc(MF, GM.frontFace, 65.5, 50)], tone: "hi", bevel: 0.4, extra: voidOf(MF, 65.5, 30.1) + Ln(G.circleOf(MF, 65.5, 38, P), { tone: "faint" }) });
 
 // ================================================================== REDUCTORUL PLANETAR
 const [GS0, GS1] = GM.gearS;
@@ -369,8 +398,9 @@ const SAT = [90, 210, 330];
   discOn("planetar", "planetar.sun", GS0, GS1, GM.sunPitchR + 1.5, {
     rIn: GM.stubR + 0.1,
     hole: true,
-    tone: "hi",
     shapes: [A.ring(MF, GS0, GS1, GM.stubR + 0.1, GM.sunPitchR)],
+    see: [A.disc(MF, GS0, GS1, GM.sunPitchR)],
+    tone: "hi",
     extra: Faded(ribs, { tone: "lo" }) + voidOf(MF, GS1, GM.stubR + 0.1) + Ln(G.spokesOf(MF, GS1, GM.sunPitchR - 2.2, GM.sunPitchR + 1.5, M.GEAR.Zs, P), { tone: "lo" }),
   });
 }
@@ -382,9 +412,10 @@ for (const deg of SAT) {
     F,
     tone: "hi",
     shapes: [A.ring(F, 0, GS1 - GS0, 10.1, GM.sunPitchR)],
-    extra: Faded(ribs, { tone: "lo" }) + Ln(G.spokesOf(F, GS1 - GS0, GM.sunPitchR - 2.2, GM.sunPitchR + 1.5, M.GEAR.Zp, P) + G.circleOf(F, GS1 - GS0, 16, P), { tone: "lo" }),
+    see: [A.disc(F, 0, GS1 - GS0, GM.sunPitchR)],
+    extra: Faded(ribs, { tone: "lo" }) + Ln(G.spokesOf(F, GS1 - GS0, GM.sunPitchR - 2.2, GM.sunPitchR + 1.5, M.GEAR.Zp, P) + G.circleOf(F, GS1 - GS0, 16, P), { tone: "lo" }) + Dots([at(G.add3(F.o, [GS1 - GS0, 0, 0]))], { size: 1.6, tone: "lo" }),
   });
-  discOn("planetar", "planetar.pin", 0, 127 - GS0, 10, { F, tone: "mid", bias: -0.2 });
+  phys("planetar", "planetar.pin", A.disc(F, 0, 127 - GS0, 10));
 }
 {
   const circles = [...SAT.map((deg) => [GM.centre * Math.cos(deg * DEG), GM.centre * Math.sin(deg * DEG), 18]), [0, 0, 42]];
@@ -392,30 +423,33 @@ for (const deg of SAT) {
   const hull = G.hullOf(pts);
   const bolts = SAT.map((deg) => at(G.add3(onAxis(133), [0, GM.centre * Math.cos(deg * DEG), GM.centre * Math.sin(deg * DEG)])));
   prismOn("planetar", "planetar.carrier", hull, 127, 133, { tone: "hi", extra: Dots(bolts, { size: 1.1, tone: "mid" }) + Ln(SAT.map((deg) => G.circleOf(G.frameOf(polar(133, GM.centre, deg), [1, 0, 0], [0, 1, 0], [0, 0, 1]), 0, 6, P)).join(""), { tone: "faint" }) });
-  discOn("planetar", "planetar.hub", 133, 141.5, 40, { tone: "hi", bevel: 0.4 });
+  discOn("planetar", "planetar.hub", 133, 140.5, 40, { tone: "hi", bevel: 0.4 });
 }
 // coroana: carcasa reductorului cu dantura interioară de 72 de dinți
 {
   const ribs = G.ribsOf(MF, 74, 136, GM.ringHousingR, 48, P, { fade: [0.1, 0.55], seams: true });
-  turned("coroana", "coroana.housing", [
-    [61.5, 140],
-    [69.5, 140],
-    [69.5, GM.ringHousingR],
-    [140.5, GM.ringHousingR],
-  ], {
+  discOn("coroana", "coroana.flange", 61.5, 69.5, 140, {
+    rIn: GM.ringPitchR,
+    see: [A.disc(MF, 61.5, 69.5, 140)],
     tone: "hi",
     bevel: 0.8,
-    shapes: [A.ring(MF, 61.5, 69.5, GM.ringPitchR, 140), A.ring(MF, 69.5, 133.5, GM.ringPitchR, GM.ringHousingR), A.ring(MF, 133.5, 140.5, 42, GM.ringHousingR)],
-    extra: Faded(ribs, { tone: "faint" }) + voidOf(MF, 140.5, 42) + Ln(G.circleOf(MF, 140.5, 50, P), { tone: "faint" }) + Dots(G.dotsOf(MF, 69.5, 135, 12, P, { all: true }), { size: 0.5, tone: "mid" }),
+    extra: Dots(G.dotsOf(MF, 69.5, 135, 12, P, { all: true }), { size: 0.5, tone: "mid" }),
+  });
+  discOn("coroana", "coroana.housing", 69.5, 140.5, GM.ringHousingR, {
+    shapes: [A.ring(MF, 69.5, 133.5, GM.ringPitchR, GM.ringHousingR), A.ring(MF, 133.5, 140.5, 42, GM.ringHousingR)],
+    see: [A.disc(MF, 69.5, 140.5, GM.ringHousingR)],
+    tone: "hi",
+    bevel: 0.8,
+    extra: Faded(ribs, { tone: "faint" }) + voidOf(MF, 140.5, 42) + Ln(G.circleOf(MF, 140.5, 50, P), { tone: "faint" }),
   });
 }
 
 // ================================================================== IEȘIREA: flanșă + articulație homocinetică + planetară
-const SPIN = { s: 151.5, r: 71, count: 8 };
+const SPIN = { s: 150.5, r: 71, count: 8 };
 {
   const dots = G.dotsOf(MF, SPIN.s, SPIN.r, SPIN.count, P, { all: true });
   const spin = `<g class="up-spin">${Dots(dots, { size: 0.9, tone: "mid" })}${Ln(k.pathOf([at(polar(SPIN.s, 64, 90)), at(polar(SPIN.s, 79.5, 90))]), { tone: "lit", free: "end", className: "up-index" })}</g>`;
-  discOn("iesire", "iesire.flange", 141.5, SPIN.s, GM.outFlangeR, { tone: "hi", bevel: 0.6, extra: Ln(G.circleOf(MF, SPIN.s, 64, P), { tone: "faint" }) + spin });
+  discOn("iesire", "iesire.flange", 140.5, SPIN.s, GM.outFlangeR, { tone: "hi", bevel: 0.6, extra: Ln(G.circleOf(MF, SPIN.s, 64, P), { tone: "faint" }) + spin });
 }
 const bell = (s) => 46 + 16 * Math.sqrt(Math.max(0, 1 - ((s - 163) / 36.5) ** 2));
 const bellSlope = (s) => {
@@ -424,7 +458,7 @@ const bellSlope = (s) => {
 };
 {
   const knots = Array.from({ length: 25 }, (_, index) => {
-    const s = 151.5 + (199 - 151.5) * (index / 24);
+    const s = SPIN.s + (199 - SPIN.s) * (index / 24);
     return [s, bell(s), index && index < 24 ? 1 : 0];
   });
   turned("iesire", "iesire.bell", knots, { tone: "hi", smooth: { slope: bellSlope, rows: 5 }, inner: Ln(G.arcOf(MF, 163, bell(163), P), { tone: "faint" }) });
@@ -508,7 +542,7 @@ const NOTCH = 430;
     Dots(screws.map(([x, y]) => at([x, y, top])), { size: 0.45 }) +
     S(k.slabOf(plate, top, 1.2, P, 3, 0.3), { tone: "hi" }) +
     Ln(k.planOutline(k.insetPlan(plate, 2.5), top + 1.2, P, 3), { tone: "faint" }) +
-    k.faceTextSvg(k.topMatrix([-8, -30], top + 1.2, P, "y"), "SiC · 800 V", { size: 9, tone: "mid" });
+    k.faceTextSvg(k.topMatrix([-10, 4], top + 1.2, P, "x"), "SiC · 800 V", { size: 9, tone: "mid" });
   block("capacInv", "capacInv.lid", lid, TUB.z1, top, { tone: "hi", steps: 6, bevel: 1.2, extra, inner: Ln(k.sideSeam(lid, TUB.z1 + 3, P, 6), { tone: "faint" }) });
 }
 // etajul de putere: 3 module SiC (lung pe y), condensatorii DC-link, bara DC laminată, barele de fază și senzorii
@@ -602,7 +636,7 @@ for (const ph of PHASES) {
 // ================================================================== settle + page
 console.log(`geometry ${((Date.now() - T0) / 1000).toFixed(1)} s · ${R.items.length} items · ${R.solids.length} solids`);
 const FAST = process.argv.includes("--fast");
-A.settle(R, P, FAST ? { states: [0, 1, ...A.prefixStates(STAGGER)] } : {});
+A.settle(R, P, FAST ? { states: [0, 1, ...A.prefixStates(STAGGER)], step: 0.5 } : { step: 0.5 });
 console.log(`settled ${((Date.now() - T0) / 1000).toFixed(1)} s`);
 const items = R.items.slice().sort((a, b) => a.key - b.key);
 const groups = items.map((item, index) => {

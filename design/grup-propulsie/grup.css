@@ -1,0 +1,224 @@
+.gp {
+  --gp-void: #060606;
+  --gp-bond: #8e8e8e;
+  --gp-ring: #ffffff10;
+  --gp-hover: #ffffff0a;
+}
+
+[data-theme="light"] .gp {
+  --gp-void: #94948f;
+  --gp-bond: #6e6e72;
+  --gp-ring: #00000014;
+  --gp-hover: #0000000a;
+}
+
+.gp .iso-plate {
+  padding: 52px 20px 60px;
+  overflow: hidden;
+}
+
+.gp-stage {
+  position: relative;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gp-stage:focus-visible {
+  outline: 1px solid var(--anatomy-muted);
+  outline-offset: 6px;
+}
+
+.gp-stage > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.gp-void {
+  fill: var(--gp-void);
+  stroke: none;
+}
+
+.gp-bond {
+  fill: var(--gp-bond);
+  stroke: none;
+}
+
+.gp-celltop {
+  fill: var(--anatomy-top);
+  stroke: none;
+}
+
+.gp-stage[data-focus] .it:not([data-on]) {
+  --anatomy-hi: var(--anatomy-mid);
+  --anatomy-mid: var(--anatomy-lo);
+}
+
+.it[data-on] {
+  --anatomy-hi: var(--anatomy-lit);
+  --anatomy-mid: var(--anatomy-hi);
+}
+
+.it[data-on] .iso-top,
+.it[data-on] .tb-shine,
+.it[data-on] .gp-celltop {
+  fill: var(--anatomy-lit-top);
+}
+
+.it[data-on] .iso-shade,
+.it[data-on] .tb-body {
+  fill: var(--anatomy-lit-shade);
+}
+
+.it[data-on] [data-seamless] > .iso-shade {
+  stroke: var(--anatomy-lit-shade);
+}
+
+.it[data-on] [data-seamless] > .iso-top {
+  stroke: var(--anatomy-lit-top);
+}
+
+.gp-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.gp-part {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--anatomy-muted);
+  font: 12.5px/1.3 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--gp-ring);
+  transition: color 160ms var(--anatomy-ease), background 160ms var(--anatomy-ease);
+}
+
+.gp-part:hover,
+.gp-part:focus-visible,
+.gp-part[data-on] {
+  color: var(--anatomy-strong);
+  background: var(--gp-hover);
+  outline: none;
+}
+
+.gp-num {
+  font-family: var(--anatomy-mono);
+  font-size: 10px;
+  color: var(--anatomy-muted);
+}
+
+.gp-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .gp .iso-plate {
+    padding: 48px 8px 84px;
+  }
+  .gp .iso-plate-corner[data-corner="readout"] {
+    bottom: 0;
+    right: 0;
+    left: 0;
+    text-align: right;
+    white-space: normal;
+    line-height: 1.35;
+  }
+  .gp .iso-plate-corner[data-corner="hint"] {
+    bottom: 34px;
+  }
+  .gp .iso-plate-corner[data-corner="title"] {
+    font-size: 9.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp * {
+    transition: none !important;
+  }
+}
+
+.gp-index {
+  stroke-width: 1.3;
+}
+
+.gp .iso-plate-corner[data-corner="readout"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* cablurile HV: portocaliu ca pe mașină (singura culoare din figură: e subiectul) */
+.gp {
+  --gp-hv: #c8561c;
+  --gp-hv-shine: #e07a3c;
+  --gp-hv-shade: #8f3a10;
+  --gp-flow-ink: #ffe2c4;
+}
+[data-theme="light"] .gp {
+  --gp-hv: #f08a3e;
+  --gp-hv-shine: #ffb37a;
+  --gp-hv-shade: #d06a22;
+  --gp-flow-ink: #ffffff;
+}
+.gp-hv .tb-body { fill: var(--gp-hv); }
+.gp-hv .tb-shine { fill: var(--gp-hv-shine); }
+.gp-hv .tb-shade { fill: var(--gp-hv-shade); }
+.gp-stage[data-focus] .it:not([data-on]) .gp-hv { opacity: 0.55; }
+.it[data-on] .gp-hv .tb-body { fill: var(--gp-hv-shine); }
+
+/* sensul puterii: liniuțe care curg pe cablu, de la sursă la consumator (înapoi la recuperare) */
+.gp-flow {
+  fill: none;
+  stroke: var(--gp-flow-ink);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-dasharray: 1.6 7.4;
+  stroke-dashoffset: calc((var(--o) - var(--f, 0)) * 1px);
+  opacity: var(--a, 0);
+  pointer-events: none;
+}
+.gp-stage { --a-bat: 0; --a-bus: 0; --a-aux: 0; --a-ac: 0; }
+.gp-flow[data-g="bat"] { --f: var(--f-bat, 0); --a: var(--a-bat); }
+.gp-flow[data-g="bus"] { --f: var(--f-bus, 0); --a: var(--a-bus); }
+.gp-flow[data-g="aux"] { --f: var(--f-aux, 0); --a: var(--a-aux); }
+.gp-flow[data-g="ac"] { --f: var(--f-ac, 0); --a: var(--a-ac); }
+
+.gp-void { fill: var(--gp-void); stroke: none; }
+
+.gp-modes {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 6px 0 4px;
+}
+.gp-mode {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--anatomy-muted);
+  font: 11.5px/1.3 var(--anatomy-mono);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--gp-ring);
+}
+.gp-mode:hover,
+.gp-mode:focus-visible,
+.gp-mode[data-on] {
+  color: var(--anatomy-strong);
+  background: var(--gp-hover);
+  outline: none;
+}

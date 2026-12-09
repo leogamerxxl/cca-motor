@@ -237,7 +237,7 @@ export function sayings() {
     top: `0–100 km/h în ${ro(L.t100, 1)} s · ${ro(pAxleMax() / 1000, 1)} kW = 3 × ${ro(per, 1)} kW`,
     regen: (v) => {
       const R = regen(v);
-      return `recuperare · ${ro(v * 3.6)} km/h · ${ro(R.el / 1000, 2)} din ${ro(R.need / 1000, 2)} kN electric (${ro(R.share * 100, 1)} %) · ${ro(R.pAxle / 1000)} kW`;
+      return `recuperare · ${ro(v * 3.6)} km/h · ${ro(R.el / 1000, 2)} din ${ro(R.need / 1000, 2)} kN electric (${ro(R.share * 100)} %) · ${ro(R.pAxle / 1000)} kW`;
     },
     stop: `oprit · la 50 km/h (P3) ${ro(BRAKE.fEl / 1000, 2)} / ${ro(BRAKE.fP3 / 1000, 2)} kN = ${ro((BRAKE.fEl / BRAKE.fP3) * 100, 1)} % recuperat`,
     charge: (h) => {
