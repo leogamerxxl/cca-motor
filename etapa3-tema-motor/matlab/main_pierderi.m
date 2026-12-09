@@ -70,6 +70,20 @@ fprintf('\nHarta de randament: eta_max = %.2f %% la n = %.0f rot/min, T_ax = %.0
 fprintf('Zona cu eta >= 95 %%: %.1f %% din domeniul de funcționare\n', ...
         100 * sum(H.eta(:) >= 0.95) / sum(~isnan(H.eta(:))));
 
+%% 4b. Harta de randament a PMSM (model dq, aceiași parametri ca modelul Simscape)
+Pm = identificare_pmsm(M, S.ip);
+Hp = harta_randament_pmsm(M, Pm, 120);
+fprintf('\nPMSM: Rs = %.4f Ohm, K_t = %.3f Nm/A, V_m = %.1f V, I_max = %.1f A\n', Pm.Rs, Pm.Kt, Pm.V_m, Pm.I_max);
+fprintf('Harta PMSM: eta_max = %.2f %% la n = %.0f rot/min, T_ax = %.0f Nm; eta >= 95 %%: %.1f %%; i_d minim = %.0f A\n', ...
+        100 * Hp.eta_max, Hp.n_eta_max, Hp.T_eta_max, 100 * Hp.cota_95, Hp.id_min);
+puncte_pm = struct('nume', {}, 'L', {});
+for q = 1:numel(puncte)
+    Lq = punct_pmsm(M, Pm, puncte(q).n / rpm, puncte(q).T);
+    puncte_pm(q).nume = puncte(q).nume;  puncte_pm(q).L = Lq;
+    fprintf('%-32s i_d = %7.1f A  i_q = %6.1f A  U = %6.1f V  eta = %6.2f %% (MCC %6.2f %%)\n', puncte(q).nume, ...
+            Lq.id, Lq.iq, Lq.U, 100 * Lq.eta, 100 * puncte(q).L.eta);
+end
+
 %% 5. Caracteristicile mecanice n = f(T_ax)
 K = caracteristici_mecanice(M, [1 0.75 0.5 0.25], [0.8 0.6 M.W_b / M.W_max]);
 fprintf('\nCaracteristici mecanice: mers în gol la U_n: n_0 = %.0f rot/min; la M_max cu U_n: %.0f rot/min\n', ...

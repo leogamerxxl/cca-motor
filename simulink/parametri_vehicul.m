@@ -11,13 +11,21 @@ pv.S = s.V.S; pv.Cx = s.V.Cx; pv.r = p.r; pv.gear = p.gear; pv.eta_rd = P.T.eta_
 pv.N = p.N; pv.Tdrive = p.Tdrive; pv.Tregen = p.Tregen; pv.Pdrive = p.Pdrive; pv.Jrot = p.Jrot;
 pv.wmax = s.mot.n_max_rpm*pi/30;
 pv.Mech = pv.M + pv.N*pv.Jrot*(pv.gear/pv.r)^2;     % masa echivalentă, cu inerția rotoarelor
-% Pierderile unui motor (diagrama de puteri din C3, modelul echivalent al etapei 3) pe o grilă cuplu × turație
+% Pierderile unui motor pe o grilă cuplu × turație, din harta PMSM a etapei 3 (§ 6.2: model d-q cu slăbire de
+% câmp, aceiași p, L_d, L_q, ψ, R_s ca modelul Simscape; pierderile în fier și mecanice calibrate în C3).
+% Peste limita de tensiune/curent (în afara anvelopei, unde vehiculul nu ajunge) se păstrează pierderile de la limită.
 pv.loss_T = linspace(0, s.mot.M_max_Nm, 36);
 pv.loss_n = linspace(50, s.mot.n_max_rpm, 41);
 [TT, NN] = ndgrid(pv.loss_T, pv.loss_n);
-L = punct_functionare(P.M, NN*pi/30, TT);
-loss = L.SP; loss(~isfinite(loss)) = max(loss(isfinite(loss)));
+Pm = identificare_pmsm(P.M, s.ip);
+L = punct_pmsm(P.M, Pm, NN*pi/30, TT);
+loss = L.SP; loss(~(L.fezabil & isfinite(loss))) = NaN;
+for j = 1:size(loss, 2)                   % pe fiecare turație: cuplurile nerealizabile iau pierderea de la limită
+    k = find(isfinite(loss(:, j)), 1, 'last');
+    loss(k+1:end, j) = loss(k, j);
+end
 pv.loss_W = loss;
+pv.loss_sursa = 'harta PMSM (etapa 3, § 6.2)';
 % Convertoare: invertor SiC (ipoteză: 98,5 % mediu pe ciclu) × DC-DC (calculul P5, la puterea maximă)
 pv.eta_inv = 0.985; pv.eta_dcdc = P.D.eta_calc; pv.eta_conv = pv.eta_inv*pv.eta_dcdc;
 % Sistemele auxiliare de 12 V: consum mediu 600 W (ipoteză, ordinul de mărime al măsurătorilor INL 310–640 W)

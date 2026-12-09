@@ -30,6 +30,7 @@ structura prezentării), notele de cercetare cu fișele tehnice din
 |---|---|---|---|---|
 | Calcule de dimensionare | `etapa2-calcule`, `etapa3-tema-motor`, `etapa4-convertoare` (`matlab/`, `python/`) | forțe, puteri, energie, baterie, tema, pierderi, convertoare | — | MATLAB = Python (< 10⁻⁶) |
 | Model MCC echivalent (C3) | `etapa3-tema-motor/matlab/*.m` | pierderi, hartă de randament, încălzire, accelerare cu slăbire ideală de câmp (RK4) | 10–100 µs | valori teoretice (pornire în gol) |
+| Harta de randament PMSM | `etapa3-tema-motor/matlab/punct_pmsm.m`, `harta_randament_pmsm.m` (+ Python) | model d-q cu slăbire de câmp, aceiași p, L_d, L_q, ψ, R_s ca modelul Simscape; harta de pierderi a modelului de vehicul | grilă 120 × 120 | MATLAB = Python; η nominal = 95,98 % (calibrat 96 %) |
 | PMSM cu comutație | `simulink/model_tractiune.m` → `cca_tractiune_YM720.slx` | PWM real în 3 invertoare + 4 faze DC-DC, curenți de fază, ondulații, pornirea | 1 µs, 0,1 s | `verifica_tractiune('pornire')` |
 | PMSM cu valori medii | același constructor → `cca_tractiune_YM720_mediu.slx` | ciclul P3 scurtat cu frânare recuperativă; accelerare la maxim până la 220 km/h cu slăbire de câmp | 10 µs, 6,6 s / 16 s | `('ciclu')`, `('slabire')` |
 | Încărcătorul | `cca_incarcator_P50B.slx` | CC 26,75 A → CV 798 V → oprire la 1,55 A | 1 µs | `('incarcator')` |
@@ -39,7 +40,7 @@ De ce două niveluri în Simulink: modelul cu PMSM și comutație arată **cum**
 convertorului și a mașinii), dar simulează aproximativ 460 de pași pe secundă (6,6 s de ciclu ≈ 24 min). Cerințele
 P10–P11 cer și viteza maximă, accelerația maximă, consumul și variația cu panta: pentru minute sau ore de rulare se
 folosește modelul la nivel de vehicul, care păstrează **aceleași limite și pierderi** (cuplul la aderență, puterea
-sistemului, T_rec, n_max, harta de pierderi din C3, randamentele convertoarelor, bateria P50B), dar nu comutația.
+sistemului, T_rec, n_max, harta de pierderi a PMSM-ului, randamentele convertoarelor, bateria P50B), dar nu comutația.
 
 ---
 
@@ -77,8 +78,11 @@ sistemului, T_rec, n_max, harta de pierderi din C3, randamentele convertoarelor,
 3. **Forța la roți** = comanda × min(cuplul la aderență, puterea sistemului / v, µ·M·g·cos α) × limita n_max.
    La frânare: comanda × aderența, din care motoarele preiau cât permit T_rec și puterea, restul frâna mecanică.
 4. **Vehiculul**: M_ech·dv/dt = F_motoare + F_frână − F_rulare − F_aer − M·g·sin α, M_ech = 2 434 kg (cu inerția rotoarelor).
-5. **Motoarele**: cuplul pe motor → pierderile din tabelul 2-D calculat cu modelul de pierderi din C3 (cupru, fier,
-   frecare + ventilație) → puterea electrică; × randamentul invertoare · DC-DC (0,985 · 0,995); + 600 W auxiliare prin
+5. **Motoarele**: cuplul pe motor → pierderile din tabelul 2-D calculat cu harta PMSM a etapei 3
+   ([§ 6.2](etapa3-tema-motor/README.md#62-harta-pmsm-cum-a-fost-construită-și-din-ce-parametri)) → puterea electrică.
+   Harta este un model d-q cu slăbire de câmp: pierderi în cupru 1,5·R_s·(i_d² + i_q²), pierderi în fier scalate cu
+   fluxul statoric, pierderi mecanice din C3. Puterea electrică se împarte (la tracțiune) sau se înmulțește (la
+   recuperare) cu randamentul invertoare · DC-DC (0,985 · 0,995), iar la ea se adaugă 600 W auxiliare prin
    DC-DC 12 V (95 %).
 6. **Bateria**: blocul **`Datasheet Battery`** (Powertrain Blockset, ca în C4) cu tabelul OCV al celulei, R = 12,8 mΩ,
    Ns = 190, Np = 31. SOC-ul blocului este comparat cu o numărare independentă a sarcinii: diferență **10⁻¹⁴**.
@@ -111,12 +115,12 @@ sistemului, T_rec, n_max, harta de pierderi din C3, randamentele convertoarelor,
 | Accelerația, 0–100 km/h | **mare** în cadrul ipotezei µ = 0,8 | e limitată de aderență: un µ de 1,2 (anvelope sport) ar da ≈ 2,5 s. Rezultatul depinde de µ, nu de motor. |
 | Viteza maximă | **mare** | e limitată de turația maximă din catalog și de raportul 1:4; puterea are rezervă (334 kW necesari la 330 km/h, 514 kW disponibili). |
 | Cuplul, curenții, tensiunile din modelul PMSM | **medie** | forma și mărimea sunt corecte (același K_t, aceleași limite), dar p, L_d, L_q, ψ nu sunt publicate de YASA: sunt ipoteze, verificate să permită 700 N·m la 500 rad/s cu 800 V și 350 kW la 10 000 rot/min (|i| ≈ 574 A < 667 A). |
-| Consumul (Wh/km) | **medie (±10–15 %)** | randamentul invertoarelor (98,5 %) și consumul auxiliar (600 W) sunt ipoteze; harta de pierderi a motorului este din modelul C3 (cote de pierderi presupuse, η_n = 96 %); temperatura bateriei nu este modelată. |
+| Consumul (Wh/km) | **medie (±10–15 %)** | randamentul invertoarelor (98,5 %) și consumul auxiliar (600 W) sunt ipoteze; harta de pierderi a motorului este harta PMSM d-q (cote de pierderi presupuse, η_n = 96 %, p, L_d, L_q, ψ presupuse); temperatura bateriei nu este modelată. |
 | Autonomia pe P3 complet | **medie** | aceleași motive; rezultatul calitativ (rezerva < 30 % cu 3 motoare) este robust: și modelul MATLAB din etapa 3 dă 17,9 %. |
 | Încărcătorul | **mare** pentru CC/CV; timpul total vine din modelul mediu | celula are o singură rezistență (12,8 mΩ), fără dependență de temperatură. |
 
 Ce **nu** este modelat (limitări declarate): temperatura componentelor (bateria are 25 °C constant, motorul nu se
-încălzește în Simulink), pierderile de comutație și în fier în modelul PMSM (sunt în modelul de vehicul prin harta C3
+încălzește în Simulink), pierderile de comutație și în fier în modelul Simscape cu PMSM (sunt în modelul de vehicul prin harta PMSM
 și randamente), saturația magnetică a PMSM, dinamica anvelopelor (alunecare), transferul de sarcină între punți în
 modelul de vehicul (forța de aderență este a vehiculului întreg).
 
@@ -135,6 +139,15 @@ modelul de vehicul (forța de aderență este a vehiculului întreg).
 5. **Sistemele auxiliare** (cerute în C4 și P10–P11) nu apăreau → 600 W la 12 V printr-un DC-DC 800 V → 12 V (95 %).
 6. Exemplele de curs cu mașina de curent continuu își scriau modelele peste cele ale proiectului → separate în
    `simulink/exemple_curs`.
+7. **Harta de randament era a echivalentului MCC, nu a PMSM-ului.** Acel model nu are curent de axă d, deci slăbirea
+   câmpului nu costă nimic, iar pierderile în fier rămân cele de la flux nominal. → adăugată harta PMSM d-q
+   (`etapa3-tema-motor`, § 6.2), cu explicația construcției și proveniența fiecărui parametru; ea înlocuiește harta
+   MCC în modelul de vehicul.
+   - Sub viteza de bază (4 936–5 985 rot/min) cele două hărți coincid.
+   - La 350 kW și 10 000 rot/min PMSM-ul are 94,7 % față de 92,8 %, pentru că fluxul și pierderile în fier scad.
+   - La v_max curentul de slăbire i_d ≈ −417 A dă 6,2 kW pierderi în cupru, pe care modelul MCC nu le vedea.
+   - Parametrii p, L_d, L_q, ψ sunt acum scriși o singură dată, în `etapa3-tema-motor/date/ipoteze_masina.json`
+     (`pmsm`), și sunt citiți și de modelul Simscape.
 
 **În premise și texte** (din cercetarea fișelor tehnice):
 

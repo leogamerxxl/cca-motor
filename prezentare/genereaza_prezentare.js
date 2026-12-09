@@ -571,9 +571,48 @@ divider(5, 'Schema bloc a acționării', 'Lanțul baterie → DC-DC → invertoa
   figure(s, 'etapa3-tema-motor/figuri/c3_harta_randament.png', { x: 7.45, y: 1.3, w: 5.3, h: 4.05 }, 'Harta de randament a unui YM720 (modelul C3)');
   bullets(s, [
     ['η_max = ' + f(E3.harta.eta_max * 100, 0) + ' %', `lângă punctul nominal; la 50 km/h constant randamentul scade la ${f(I.p3.eta * 100, 0)} % (motoare mari pentru câțiva kW).`],
-    ['Legătura cu PMSM:', 'R_s al blocului PMSM se calculează din aceeași cotă de pierderi în cupru.'],
+    ['Legătura cu PMSM:', 'harta mașinii reale (model d-q) este pe slide-urile următoare.'],
   ], { x: 7.45, y: 5.45, w: 5.3, h: 1.4 }, 13);
-  note(s, 'Cursul C3 descrie mașina comandată vectorial prin echivalentul ei de curent continuu. Modelul echivalent servește la pierderi, randament și încălzire, iar harta de pierderi pe grila cuplu × turație intră în modelul de vehicul din Simulink. În modelul cu PMSM se folosește blocul PMSM real; legătura este rezistența de fază, calculată din aceeași cotă de pierderi în cupru.');
+  note(s, 'Cursul C3 descrie mașina comandată vectorial prin echivalentul ei de curent continuu. Modelul echivalent servește la pierderi, randament și încălzire. Harta folosită de modelul de vehicul este însă cea a PMSM-ului (slide-urile următoare), cu aceiași parametri ca blocul PMSM din Simscape; R_s se calculează din aceeași cotă de pierderi în cupru.');
+}
+if (E3.harta_pmsm) { // Harta PMSM: parametri și algoritm
+  const PM = E3.pmsm, HP = E3.harta_pmsm;
+  const s = slide(); title(s, 'Harta de randament PMSM: din ce parametri și cum se calculează', 'C3');
+  table(s, ['Mărime', 'Valoare', 'Proveniență'], [
+    ['P_n, M_n / P_max, M_max, n_max', `${f(MO.P_n / 1000, 0)} kW, ${f(MO.M_n, 0)} N·m / ${f(MO.P_max / 1000, 0)} kW, ${f(MO.M_max, 0)} N·m, ${f(MO.n_max, 0)} rot/min`, 'catalog YM720'],
+    ['U_dc', '800 V', 'proiect (etapa 4)'],
+    ['p, L_d = L_q, ψ', '10, 65 µH, 0,070 Wb', 'ipoteze (YASA nu publică)'],
+    ['k_V', '0,95', 'ipoteză (rezerva comenzii vectoriale)'],
+    ['η_n; Cu / Fe / mec.', `${f(MO.eta_n * 100, 0)} %; 50 / 35 / 15 %`, 'ipoteze din literatură'],
+    ['K_t = 1,5·p·ψ', f(PM.Kt, 3) + ' N·m/A', 'calculat'],
+    ['V_m = k_V·U_dc/√3', f(PM.V_m, 1) + ' V', 'calculat'],
+    ['R_s', f(PM.Rs * 1000, 1) + ' mΩ', 'calculat: 1,5·R_s·i_q,n² = 50 % din ΣP_n'],
+    ['K_H, K_F, T_m0, F_m', 'din C3 (§ motor)', 'calculat la flux nominal'],
+    ['I_max', f(PM.I_max, 0) + ' A (vârf)', 'calculat: M_max la viteza de colț'],
+  ], { x: MX, y: 1.4, w: 6.7 }, { colW: [2.0, 2.5, 2.2], rowH: 0.47, size: 12 });
+  bullets(s, [
+    ['1. Cuplul → i_q:', 'T_em = T_ax + P_fv/Ω, i_q = T_em/K_t (cu L_d = L_q cuplul nu depinde de i_d).'],
+    ['2. Tensiunea cu i_d = 0:', 'v_d = R_s·i_d − ω_e·L_q·i_q, v_q = R_s·i_q + ω_e·(L_d·i_d + ψ); dacă |v| ≤ V_m, punctul e sub viteza de bază.'],
+    ['3. Slăbirea de câmp:', 'altfel i_d < 0 din |v_dq| = V_m (ecuație de gradul 2; rădăcina cea mai apropiată de 0).'],
+    ['4. Limitele:', `|i| ≤ ${f(PM.I_max, 0)} A și T_ax ≤ min(M_max, P_max/Ω).`],
+    ['5. Pierderile:', 'P_Cu = 1,5·R_s·|i|²; P_Fe = (K_H·Ω + K_F·Ω²)·(ψ_s/ψ_s,n)²; P_fv = T_m0·Ω + F_m·Ω².'],
+    ['6. Randamentul:', 'η = T_ax·Ω / (T_ax·Ω + P_Cu + P_Fe + P_fv), pe o grilă 120 × 120.'],
+  ], { x: 7.3, y: 1.35, w: 5.45, h: 3.9 }, 14);
+  stat(s, 7.3, 5.35, 2.6, 1.35, f(E3.puncte_pmsm[0].eta * 100, 2) + ' %', 'η în punctul nominal (calibrat: 96 %)', C.teal);
+  stat(s, 10.1, 5.35, 2.65, 1.35, f(HP.cota_anvelopa * 100, 0) + ' %', 'din anvelopa de catalog este realizabilă cu 800 V', C.teal);
+  note(s, `Harta PMSM se calculează punct cu punct din ecuațiile d-q ale mașinii (valori de vârf pe fază, ca în blocul PMSM din Simscape). Parametrii de catalog dau anvelopa și punctul nominal; p, L_d, L_q și ψ sunt ipoteze, pentru că YASA nu le publică, și sunt aceleași în modelul Simscape. R_s și coeficienții pierderilor în fier și mecanice sunt calibrați astfel încât punctul nominal să aibă randamentul de 96 % cu împărțirea pierderilor din literatură. Verificarea: în punctul nominal harta dă ${f(E3.puncte_pmsm[0].eta * 100, 2)} %, iar implementările MATLAB și Python dau aceleași valori. Curentul maxim pe hartă este ${f(HP.I_max_harta, 0)} A, iar i_d minim ${f(HP.id_min, 0)} A.`);
+}
+if (E3.harta_pmsm) { // Harta PMSM: rezultat
+  const HP = E3.harta_pmsm, PP = E3.puncte_pmsm;
+  const s = slide(); title(s, `Harta PMSM: η_max = ${f(HP.eta_max * 100, 1)} %, iar slăbirea de câmp costă curent`, 'C3');
+  figure(s, 'etapa3-tema-motor/figuri/c3_harta_randament_pmsm.png', { x: MX, y: 1.3, w: 5.9, h: 5.0 }, 'Harta de randament PMSM a unui YM720 (model d-q)');
+  figure(s, 'etapa3-tema-motor/figuri/c3_harta_pmsm_constructie.png', { x: 6.75, y: 1.3, w: 6.0, h: 3.3 }, 'Pașii: i_d, |i|, |v|, P_Cu, P_Fe, diferența față de MCC');
+  bullets(s, [
+    ['Sub viteza de bază', `(${f(HP.n_baza_Tmax, 0)}–${f(HP.n_baza_T0, 0)} rot/min): i_d = 0, iar harta PMSM coincide cu cea MCC (nominal ${f(PP[0].eta * 100, 1)} %).`],
+    ['Putere mare la n_max:', `${f(PP[2].eta * 100, 1)} % față de ${f(E3.puncte[2].eta * 100, 1)} % (MCC), pentru că fluxul scade și pierderile în fier scad odată cu el.`],
+    ['Cuplu mic la turație mare:', `i_d ≈ ${f(PP[3].id, 0)} A doar pentru tensiune, deci ${f(PP[3].P_Cu / 1000, 1)} kW pierderi în cupru la v_max; MCC nu vede această pierdere.`],
+  ], { x: 6.75, y: 4.75, w: 6.0, h: 2.1 }, 12);
+  note(s, 'Linia portocalie este viteza de bază: punctele de la dreapta ei au nevoie de curent negativ pe axa d ca tensiunea să rămână sub 0,95·U_dc/√3. Zona cu randament peste 95 % este mai mare decât în modelul MCC, dar randamentul la cuplu mic și viteză mare este mai slab. Diferențele vin din fizica PMSM: fluxul magneților nu se poate reduce, deci slăbirea se plătește cu curent. Aceasta este harta care intră în modelul de vehicul (consum FTP75 și autonomie).');
 }
 { // Frânarea recuperativă
   const s = slide(); title(s, 'Frânarea recuperativă: cât preiau motoarele', 'P4', C.green);

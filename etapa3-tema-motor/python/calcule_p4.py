@@ -85,6 +85,11 @@ def iesire(R):
     Z, C = R["Z"], R["C"]
     o = dict(motor=R["M"], tema=R["T"], puncte=R["puncte"],
              harta={k: R["harta"][k] for k in ("eta_max", "n_eta_max", "T_eta_max", "cota_95")},
+             pmsm={k: R["P_pmsm"][k] for k in ("Rs", "Kt", "V_m", "I_max", "I_FOC", "psi_s_n")},
+             harta_pmsm={k: R["harta_pmsm"][k] for k in ("eta_max", "n_eta_max", "T_eta_max", "cota_95", "I_max_harta",
+                                                         "id_min", "U_max_harta", "cota_anvelopa", "n_baza_T0", "n_baza_Tmax")},
+             puncte_pmsm=[{k: q[k] for k in ("nume", "id", "iq", "I", "U", "P1", "P_Cu", "P_Fe", "P_fv", "P2", "eta")}
+                          for q in R["puncte_pmsm"]],
              caracteristici=dict(n0_Un=float(R["K"]["n_U"][0, 0]), n_Mmax_Un=float(R["K"]["n_U"][0, -1])),
              incalzire=R["H"])
     o["sim"] = dict(
@@ -159,6 +164,108 @@ def fig_harta(R, d):
     virgula(ax)
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     fig.savefig(d / "c3_harta_randament.png", dpi=140)
+    plt.close(fig)
+
+
+def fig_harta_pmsm(R, d):
+    H, M, Pm, P = R["harta_pmsm"], R["M"], R["P_pmsm"], R["puncte_pmsm"]
+    niv = [0.5, 0.80, 0.85, 0.88, 0.90, 0.92, 0.93, 0.94, 0.95, 0.96, 1.0]
+    cmap = ListedColormap([ALBASTRU[i] for i in (0, 1, 2, 3, 4, 6, 7, 9, 11, 12)])
+    norm = BoundaryNorm(niv, cmap.N)
+    fig, ax = plt.subplots(figsize=(8.6, 7.2))
+    cs = ax.contourf(H["n"], H["T"], H["eta"], levels=niv, cmap=cmap, norm=norm)
+    cl = ax.contour(H["n"], H["T"], H["eta"], levels=niv[1:-1], colors="white", linewidths=0.6)
+    ax.clabel(cl, fmt=lambda v: f"{v*100:.0f} %", fontsize=7, colors=TEXT, inline_spacing=2)
+    # curentul de axă d (slăbirea de câmp): izolinii la −100 … −500 A și granița i_d = 0
+    ci = ax.contour(H["n"], H["T"], np.ma.masked_invalid(H["id"]), levels=[-500, -400, -300, -200, -100],
+                    colors=CUL[1], linewidths=0.9, linestyles="--")
+    ax.clabel(ci, fmt=lambda v: f"i_d = {v:.0f} A", fontsize=6.8, colors=CUL[1], inline_spacing=2)
+    nb = H["n_baza"]
+    ax.plot(nb, H["T"], color=CUL[1], lw=1.8, label="viteza de bază: |v_dq| = 0,95·U_dc/√3 cu i_d = 0 "
+                                                     "(la dreapta: slăbire de câmp, i_d < 0)")
+    ax.plot(H["anv_n"], H["anv_T"], color=TEXT, lw=1.6, label="limita din catalog: min(M_max, P_max/Ω)")
+    for q, p in enumerate(P):
+        ax.plot(p["n"], p["T"], "o", ms=7, mfc="white", mec=TEXT, mew=1.4)
+        ax.annotate(f"{q+1}", (p["n"], p["T"]), textcoords="offset points", xytext=(6, 4), fontsize=8, color=TEXT)
+    txt = [f"{q+1} – {p['nume']}: η = {ro(100*p['eta'], 1)} % (MCC: {ro(100*p['eta_mcc'], 1)} %)"
+           for q, p in enumerate(P)]
+    fig.text(0.06, 0.012, "\n".join(txt[:3]), fontsize=7.4, color=TEXT, va="bottom")
+    fig.text(0.52, 0.012, "\n".join(txt[3:]), fontsize=7.4, color=TEXT, va="bottom")
+    cb = fig.colorbar(cs, ax=ax, fraction=0.04, pad=0.02)
+    cb.set_ticks(niv[1:-1])
+    cb.set_ticklabels([f"{v*100:.0f}" for v in niv[1:-1]])
+    cb.set_label("η [%]")
+    ax.set(xlabel="n [rot/min]", ylabel="T_ax [Nm]", xlim=(0, M["n_max"]), ylim=(0, M["M_max"] * 1.03),
+           title=f"Harta de randament – un motor YM720, model PMSM dq (η_max = {ro(100*H['eta_max'], 2)} %)\n"
+                 f"p = {Pm['pp']}, L_d = L_q = {ro(Pm['Ld']*1e6, 0)} µH, ψ = {ro(Pm['psi'], 3)} Wb, "
+                 f"R_s = {ro(Pm['Rs']*1e3, 1)} mΩ, U_dc = {Pm['U_dc']} V, I ≤ {ro(Pm['I_max'], 0)} A")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), fontsize=7.8, ncol=1)
+    virgula(ax)
+    fig.tight_layout(rect=(0, 0.15, 1, 1))
+    fig.savefig(d / "c3_harta_randament_pmsm.png", dpi=140)
+    plt.close(fig)
+
+
+def fig_constructie_pmsm(R, d):
+    """Etapele de calcul ale hărții PMSM: i_d, curentul, tensiunea, pierderile Cu și Fe, diferența față de MCC."""
+    H, Hm, M = R["harta_pmsm"], R["harta"], R["M"]
+    with np.errstate(invalid="ignore"):
+        deta = 100 * (H["eta"] - Hm["eta"])
+    panouri = (("id", "1. i_d [A] din |v_dq| = V_m", H["id"], "Oranges_r", 1),
+               ("I", "2. |i| = √(i_d² + i_q²) [A]", H["I"], "Blues", 1),
+               ("U", "3. |v_dq| [V] (vârf pe fază)", H["U"], "Blues", 1),
+               ("P_Cu", "4. P_Cu = 1,5·R_s·|i|² [kW]", H["P_Cu"], "Reds", 1e-3),
+               ("P_Fe", "5. P_Fe = (K_H·Ω + K_F·Ω²)·(ψ_s/ψ_s,n)² [kW]", H["P_Fe"], "Purples", 1e-3),
+               ("deta", "6. η_PMSM − η_MCC [puncte procentuale]", deta, "RdBu", 1))
+    fig, axe = plt.subplots(2, 3, figsize=(13, 7.2), sharex=True, sharey=True)
+    for ax, (cheie, titlu, Z, cm, sc) in zip(axe.flat, panouri):
+        Zs = Z * sc
+        if cheie == "deta":
+            cs = ax.contourf(H["n"], H["T"], np.clip(Zs, -3, 3), levels=np.linspace(-3, 3, 13), cmap=cm)
+            fig.colorbar(cs, ax=ax, fraction=0.05, pad=0.02, ticks=[-3, -2, -1, 0, 1, 2, 3])
+        else:
+            cs = ax.contourf(H["n"], H["T"], Zs, levels=14, cmap=cm)
+            fig.colorbar(cs, ax=ax, fraction=0.05, pad=0.02)
+        ax.plot(H["anv_n"], H["anv_T"], color=TEXT, lw=1.2)
+        ax.set_title(titlu, fontsize=9.5)
+        virgula(ax)
+    for ax in axe[1]:
+        ax.set_xlabel("n [rot/min]")
+    for ax in axe[:, 0]:
+        ax.set_ylabel("T_ax [Nm]")
+    axe[0, 0].set(xlim=(0, M["n_max"]), ylim=(0, M["M_max"] * 1.03))
+    fig.suptitle("Cum se construiește harta PMSM: pentru fiecare punct (n, T_ax) se află i_q din cuplu, i_d din limita "
+                 "de tensiune, apoi pierderile și η = P2/(P2 + ΣP)", fontsize=10.5)
+    fig.tight_layout()
+    fig.savefig(d / "c3_harta_pmsm_constructie.png", dpi=130)
+    plt.close(fig)
+
+
+def fig_pierderi_pmsm(R, d):
+    P = R["puncte_pmsm"]
+    Pc = R["puncte"]
+    fig, ax = plt.subplots(figsize=(9.2, 4.6))
+    y = np.arange(len(P))[::-1] * 1.0
+    h = 0.36
+    for dy, sursa, chei, et in ((h / 2 + 0.02, P, ("P_Cu", "P_Fe", "P_fv"), "PMSM"),
+                                (-h / 2 - 0.02, Pc, ("P_a", "P_Fe", "P_fv"), "MCC")):
+        st = np.zeros(len(P))
+        for q, (cheie, nume, cul) in enumerate(zip(chei, ("cupru", "fier", "mecanice"), CUL[:3])):
+            v = np.array([p[cheie] for p in sursa]) / 1e3
+            ax.barh(y + dy, v, left=st, height=h, color=cul, alpha=1.0 if et == "PMSM" else 0.45, edgecolor="white",
+                    linewidth=1.2, label=f"{nume} ({et})")
+            st += v
+        for yy, p, s in zip(y + dy, sursa, st):
+            ax.text(s + 0.15, yy, f"{et}: {ro(s, 2)} kW, η = {ro(100*p['eta'], 1)} %", va="center", fontsize=7.4,
+                    color=TEXT)
+    ax.set_yticks(y, [p["nume"] for p in P], fontsize=8)
+    ax.set(xlabel="pierderi pe motor [kW]", xlim=(0, 35),
+           title="Pierderile în punctele caracteristice: model PMSM dq (sus) față de modelul MCC echivalent (jos)")
+    ax.legend(fontsize=7, loc="lower right", ncol=2)
+    ax.grid(alpha=0.25, lw=0.6, axis="x")
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: f"{x:g}".replace(".", ",")))
+    fig.tight_layout()
+    fig.savefig(d / "c3_pierderi_pmsm.png", dpi=140)
     plt.close(fig)
 
 
@@ -326,6 +433,9 @@ def figuri(R, d):
     d.mkdir(exist_ok=True)
     stil()
     fig_harta(R, d)
+    fig_harta_pmsm(R, d)
+    fig_constructie_pmsm(R, d)
+    fig_pierderi_pmsm(R, d)
     fig_pierderi(R, d)
     fig_caracteristici(R, d)
     fig_simulari(R, d)
@@ -410,6 +520,60 @@ def tabele(R, nr_comp=None):
                     f"{ro(p['I'], 1)} | {ro(p['P1']/1e3, 2)} | {ro(p['P_a']/1e3, 3)} | {ro(p['P_Fe']/1e3, 3)} | "
                     f"{ro(p['P_fv']/1e3, 3)} | {ro(p['P2']/1e3, 2)} | {ro(100*p['eta'], 2)} |")
     tb["puncte"] = "\n".join(rows)
+    # ---- harta PMSM: parametrii cu proveniența lor, punctele caracteristice și rezumatul
+    Pm, Hp, Pp = R["P_pmsm"], R["harta_pmsm"], R["puncte_pmsm"]
+    ip = S["ip"]
+    tb["pmsm_parametri"] = "\n".join([
+        "| Mărime | Valoare | Proveniență | Cum se obține |",
+        "|---|---|---|---|",
+        f"| P_n, M_n | {ro(M['P_n']/1e3, 0)} kW, {ro(M['M_n'], 0)} Nm | catalog YM720 | `date/motor_ales.json` |",
+        f"| P_max, M_max, n_max | {ro(M['P_max']/1e3, 0)} kW, {ro(M['M_max'], 0)} Nm, {ro(M['n_max'], 0)} rot/min | catalog YM720 | "
+        "anvelopa T_ax ≤ min(M_max, P_max/Ω) |",
+        f"| U_dc | {ro(Pm['U_dc'], 0)} V | proiect (etapa 4) | magistrala DC a invertoarelor |",
+        f"| p (perechi de poli) | {Pm['pp']} | **ipoteză** | YASA nu publică; ω_e = p·Ω |",
+        f"| L_d = L_q | {ro(Pm['Ld']*1e6, 0)} µH | **ipoteză** | magneți de suprafață, fără cuplu de reluctanță |",
+        f"| ψ (fluxul magneților) | {ro(Pm['psi'], 3)} Wb | **ipoteză** | aleasă pentru M_max = 700 Nm la ≈ 667 A și n_max atins cu U_dc |",
+        f"| k_V (rezerva de tensiune) | {ro(Pm['kV'], 2)} | **ipoteză** | aceeași ca în comanda vectorială din Simulink |",
+        f"| η_n, cotele de pierderi la n_n | {ro(100*M['eta_n'], 0)} %; Cu {ro(100*ip['cota_Cu'], 0)} / Fe {ro(100*ip['cota_Fe'], 0)} / "
+        f"mec. {ro(100*(1-ip['cota_Cu']-ip['cota_Fe']), 0)} % | **ipoteze din literatură** (§ 4) | aceleași ca la modelul MCC |",
+        f"| K_t | {ro(Pm['Kt'], 3)} Nm/A | calculat | K_t = 1,5·p·ψ |",
+        f"| V_m | {ro(Pm['V_m'], 1)} V | calculat | V_m = k_V·U_dc/√3 (vârf pe fază, modulație cu injecție min-max) |",
+        f"| R_s | {ro(Pm['Rs']*1e3, 2)} mΩ | calculat | 1,5·R_s·(M_n/K_t)² = cota_Cu·ΣP_n, ΣP_n = P_n(1/η_n − 1) = {ro(M['SP_n']/1e3, 2)} kW |",
+        f"| K_H, K_F | {ro(M['K_H'], 4)} Nm; {sci(M['K_F'])} Nm·s/rad | calculat (§ 4) | P_Fe(n_n) = cota_Fe·ΣP_n, "
+        f"P_Fe(n_max) = {ro(ip['raport_Fe_max'], 1)}·P_Fe(n_n), la flux nominal |",
+        f"| T_m0, F_m | {ro(M['T_m0'], 4)} Nm; {sci(M['F_m'])} Nm·s/rad | calculat (§ 4) | P_fv(n_n) = cota_mec·ΣP_n, "
+        f"P_fv(n_max) = {ro(ip['raport_mec_max'], 1)}·P_fv(n_n) |",
+        f"| ψ_s,n | {ro(Pm['psi_s_n']*1e3, 2)} mWb | calculat | fluxul statoric în punctul nominal (i_d = 0), referința pierderilor în fier |",
+        f"| I_max | {ro(Pm['I_max'], 1)} A (vârf) | calculat | (M_max + T_m0 + F_m·Ω_colț)/K_t; comanda din Simulink limitează "
+        f"la M_max/K_t = {ro(Pm['I_FOC'], 1)} A |",
+    ])
+    rows = ["| # | Punct de funcționare | n [rot/min] | T_ax [Nm] | i_d [A] | i_q [A] | \\|i\\| [A] | \\|v\\| [V] | P_Cu [kW] | "
+            "P_Fe [kW] | P_fv [kW] | η PMSM [%] | η MCC [%] |", "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for q, p in enumerate(Pp):
+        rows.append(f"| {q+1} | {p['nume']} | {ro(p['n'], 0)} | {ro(p['T'], 1)} | {ro(p['id'], 1)} | {ro(p['iq'], 1)} | "
+                    f"{ro(p['I'], 1)} | {ro(p['U'], 1)} | {ro(p['P_Cu']/1e3, 3)} | {ro(p['P_Fe']/1e3, 3)} | "
+                    f"{ro(p['P_fv']/1e3, 3)} | {ro(100*p['eta'], 2)} | {ro(100*p['eta_mcc'], 2)} |")
+    tb["pmsm_puncte"] = "\n".join(rows)
+    p3, p4 = Pp[2], Pp[3]
+    L0 = mp.scalar(mp.punct_pmsm(M, Pm, M["W_max"], 1.0))
+    tb["pmsm_harta"] = (
+        f"Randamentul maxim al hărții PMSM este **η_max = {ro(100*Hp['eta_max'], 2)} %** la n = {ro(Hp['n_eta_max'], 0)} rot/min, "
+        f"T_ax = {ro(Hp['T_eta_max'], 0)} Nm; zona cu η ≥ 95 % ocupă {ro(100*Hp['cota_95'], 1)} % din domeniu "
+        f"(modelul MCC: {ro(100*H['cota_95'], 1)} %). Viteza de bază scade de la {ro(Hp['n_baza_T0'], 0)} rot/min în gol la "
+        f"{ro(Hp['n_baza_Tmax'], 0)} rot/min la M_max (căderea de tensiune ω_e·L_q·i_q crește cu cuplul). Toată anvelopa din catalog "
+        f"este realizabilă cu U_dc = {ro(Pm['U_dc'], 0)} V și |i| ≤ {ro(Pm['I_max'], 0)} A (curentul maxim pe hartă: "
+        f"{ro(Hp['I_max_harta'], 1)} A; i_d minim: {ro(Hp['id_min'], 0)} A).\n\n"
+        f"Diferența față de modelul MCC vine din slăbirea de câmp. (1) La putere mare și turație mare PMSM-ul are randament mai bun "
+        f"(punctul 3: {ro(100*p3['eta'], 1)} % față de {ro(100*p3['eta_mcc'], 1)} %) deoarece fluxul statoric scade la "
+        f"ψ_s ≈ {ro(100*mp.scalar(mp.punct_pmsm(M, Pm, M['W_max'], p3['T']))['psi_s']/Pm['psi_s_n'], 0)} % din cel nominal, deci "
+        f"pierderile în fier scad la {ro(p3['P_Fe']/1e3, 2)} kW (MCC: {ro(R['puncte'][2]['P_Fe']/1e3, 2)} kW, flux considerat constant). "
+        f"(2) La turație mare și cuplu mic PMSM-ul are randament mai slab: curentul i_d necesar doar pentru a ține tensiunea sub "
+        f"limită produce pierderi în cupru fără cuplu. La n_max și 1 Nm, i_d = {ro(L0['id'], 0)} A dă P_Cu = "
+        f"{ro(L0['P_Cu']/1e3, 2)} kW, iar la v_max (punctul 4) {ro(p4['P_Cu']/1e3, 2)} kW din {ro(p4['P_Cu']/1e3+p4['P_Fe']/1e3+p4['P_fv']/1e3, 2)} kW "
+        f"de pierderi sunt în cupru, cu i_d = {ro(p4['id'], 0)} A. Modelul MCC echivalent nu are curent de axă d și nu vede "
+        f"această pierdere. (3) Sub viteza de bază i_d = 0 și cele două modele coincid aproape exact (punctul nominal: "
+        f"{ro(100*Pp[0]['eta'], 2)} % față de {ro(100*Pp[0]['eta_mcc'], 2)} %; diferența vine din cuplul pierderilor mecanice, "
+        f"inclus în i_q).")
     p3, p4, p5, p6 = P[2], P[3], P[4], P[5]
     pal = {x["N_activ"]: x for x in C["palier"]}
     tb["puncte_text"] = (
@@ -471,7 +635,7 @@ def tabele(R, nr_comp=None):
         f"bateria și DC-DC-ul), nu de cei {ro(N*M['P_max']/1e3, 0)} kW de vârf ai motoarelor; cu slăbirea câmpului vehiculul atinge "
         f"v_max în {ro(Bz['t_vmax'], 1)} s. În scenariul D fluxul urmează legea ideală Φ = Φ_n·Ω_b/Ω (t.e.m. constantă), de aceea "
         "curentul tinde spre I_max. Scenariile A și D sunt refăcute și cu blocuri Simulink (modelele `c3_A`, `c3_D` din "
-        "[`../simulink`](../simulink)); modelele nu au fost încă rulate în MATLAB.")
+        "[`../simulink/exemple_curs`](../simulink/exemple_curs/README.md)); modelele nu au fost încă rulate în MATLAB.")
     E = C["E"]
     P3 = C["P3"]
     tb["ansamblu"] = "\n".join([

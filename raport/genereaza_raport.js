@@ -740,6 +740,39 @@ table('Diagrama de puteri a unui motor în punctele caracteristice (modelul C3)'
 figure('etapa3-tema-motor/figuri/c3_pierderi_puncte.png', 'Pierderile unui motor în punctele caracteristice (cupru, fier, frecare + ventilație)');
 figure('etapa3-tema-motor/figuri/c3_harta_randament.png', `Harta de randament a motorului: η_{max} = ${pct(E3, 'harta.eta_max', 2)} % la ${v(E3, 'harta.n_eta_max', 0)} rot/min și ${v(E3, 'harta.T_eta_max', 0)} N·m`, { maxW: 500 });
 p(`La sarcină mică pierderile care nu depind de cuplu (fier și mecanice) domină: la 50 km/h fiecare din cele ${v(T, 'N', 0)} motoare dă ${v(E3, 'puncte.5.T', 1)} N·m cu η = ${pct(E3, 'puncte.5.eta', 1)} %, iar randamentul roți ↔ baterie la viteză constantă scade la ${v(S3, 'C.eta_pal_stabil', 3)}. Acesta este motivul optimizării din § 8.1.`);
+if (E3 && E3.harta_pmsm) {
+  const PM = E3.pmsm, HP = E3.harta_pmsm, PP = E3.puncte_pmsm;
+  h3('Harta de randament a mașinii sincrone (PMSM): cum a fost construită');
+  p('Modelul C3 nu are un curent de axă d. De aceea el slăbește fluxul fără niciun cost și păstrează pierderile în fier la valoarea de la flux nominal. YM720 este însă o mașină sincronă cu magneți permanenți: fluxul magneților nu se poate reduce, iar invertorul îl compensează cu un curent i_{d} < 0. Acest curent nu produce cuplu, dar produce pierderi în cupru. Harta folosită în modelul de vehicul se calculează din ecuațiile d-q ale mașinii (valori de vârf pe fază, ca în blocul PMSM din Simscape):');
+  eq('v_{d} = R_{s}·i_{d} − ω_{e}·L_{q}·i_{q};  v_{q} = R_{s}·i_{q} + ω_{e}·(L_{d}·i_{d} + ψ);  ω_{e} = p·Ω;  T_{em} = 1,5·p·ψ·i_{q} = K_{t}·i_{q}  (L_{d} = L_{q})');
+  eq(`|v_{dq}| ≤ V_{m} = k_{V}·U_{dc}/√3 = ${f(PM.V_m, 1)} V;  |i| = √(i_{d}^{2} + i_{q}^{2}) ≤ I_{max} = ${f(PM.I_max, 1)} A`);
+  eq('P_{Cu} = 1,5·R_{s}·(i_{d}^{2} + i_{q}^{2});  P_{Fe} = (K_{H}·Ω + K_{F}·Ω^{2})·(ψ_{s}/ψ_{s,n})^{2};  P_{fv} = T_{m0}·Ω + F_{m}·Ω^{2};  η = T_{ax}·Ω/(T_{ax}·Ω + P_{Cu} + P_{Fe} + P_{fv})');
+  table('Parametrii hărții PMSM și proveniența lor', ['Mărime', 'Valoare', 'Proveniență'], [
+    ['P_{n}, M_{n}, P_{max}, M_{max}, n_{max}', `${f(MO.P_n / 1e3, 0)} kW, ${f(MO.M_n, 0)} N·m, ${f(MO.P_max / 1e3, 0)} kW, ${f(MO.M_max, 0)} N·m, ${f(MO.n_max, 0)} rot/min`, 'catalog YM720'],
+    ['U_{dc}', '800 V', 'proiect (etapa 4)'],
+    ['p, L_{d} = L_{q}, ψ', '10; 65 µH; 0,070 Wb', 'ipoteze: YASA nu publică aceste date; aceleași în modelul Simscape'],
+    ['k_{V}', '0,95', 'ipoteză: rezerva de tensiune a comenzii vectoriale'],
+    ['η_{n}; Cu / Fe / mecanice', `${f(MO.eta_n * 100, 0)} %; 50 / 35 / 15 %`, 'ipoteze din literatură (§ modelul C3)'],
+    ['K_{t}', `${f(PM.Kt, 3)} N·m/A`, 'calculat: 1,5·p·ψ'],
+    ['R_{s}', `${f(PM.Rs * 1e3, 2)} mΩ`, 'calculat: 1,5·R_{s}·(M_{n}/K_{t})^{2} = 0,5·ΣP_{n}'],
+    ['K_{H}, K_{F}, T_{m0}, F_{m}', 'ca în modelul C3', 'calculat din punctul nominal și n_{max}, la flux nominal'],
+    ['ψ_{s,n}', `${f(PM.psi_s_n * 1e3, 2)} mWb`, 'calculat: fluxul statoric în punctul nominal'],
+  ], { widths: [1.8, 2.2, 2.6], align: ['l', 'l', 'l'], size: 16 });
+  p('Algoritmul se aplică pentru fiecare punct al grilei de 120 × 120 (turație × cuplu):', { keepNext: true });
+  numbered([
+    'i_{q} rezultă din cuplul la arbore plus cuplul pierderilor mecanice;',
+    'dacă tensiunea cu i_{d} = 0 depășește V_{m}, i_{d} este rădăcina negativă cea mai apropiată de zero a ecuației |v_{dq}|^{2} = V_{m}^{2}, de gradul 2 în i_{d};',
+    'se verifică limita de curent și anvelopa din catalog;',
+    'se calculează pierderile și randamentul.',
+  ]);
+  p(`În punctul nominal harta dă ${f(PP[0].eta * 100, 2)} % față de cei 96 % impuși, iar implementările MATLAB și Python sunt identice.`);
+  figure('etapa3-tema-motor/figuri/c3_harta_randament_pmsm.png', `Harta de randament PMSM: η_{max} = ${f(HP.eta_max * 100, 2)} % la ${f(HP.n_eta_max, 0)} rot/min și ${f(HP.T_eta_max, 0)} N·m; linia portocalie este viteza de bază`, { maxW: 500 });
+  figure('etapa3-tema-motor/figuri/c3_harta_pmsm_constructie.png', 'Pașii de calcul: i_{d}, |i|, |v_{dq}|, P_{Cu}, P_{Fe} și diferența de randament față de modelul C3');
+  table('Punctele caracteristice cu modelul PMSM', ['Punct', 'i_{d} [A]', 'i_{q} [A]', '|v| [V]', 'P_{Cu} [kW]', 'P_{Fe} [kW]', 'P_{fv} [kW]', 'η PMSM [%]', 'η C3 [%]'],
+    PP.map(x => [x.nume, f(x.id, 0), f(x.iq, 0), f(x.U, 0), f(x.P_Cu / 1e3, 2), f(x.P_Fe / 1e3, 2), f(x.P_fv / 1e3, 2), f(x.eta * 100, 2), f(E3.puncte[PP.indexOf(x)].eta * 100, 2)]),
+    { widths: [2.2, 0.6, 0.6, 0.6, 0.7, 0.7, 0.7, 0.8, 0.7], size: 15 });
+  p(`Diferențele față de modelul C3 apar numai peste viteza de bază (${f(HP.n_baza_Tmax, 0)}–${f(HP.n_baza_T0, 0)} rot/min). La putere maximă și n_{max}, PMSM-ul are ${f(PP[2].eta * 100, 1)} % față de ${f(E3.puncte[2].eta * 100, 1)} %, pentru că fluxul statoric scade și pierderile în fier scad odată cu el. La cuplu mic și turație mare, curentul de slăbire (i_{d} = ${f(PP[3].id, 0)} A la v_{max}) produce ${f(PP[3].P_Cu / 1e3, 1)} kW pierderi în cupru, pe care modelul C3 nu le vede. Rezultatul cel mai incert este tocmai această zonă, pentru că depinde de raportul ψ/L_{d}, care este o ipoteză.`);
+}
 
 // ------------------------------------------------------------------------ 6. Simulare
 h1('Simulare');

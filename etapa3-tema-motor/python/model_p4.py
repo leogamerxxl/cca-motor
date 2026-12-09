@@ -496,6 +496,118 @@ def harta_randament(M, n_puncte=120):
     return H
 
 
+# ---------------------------------------------------------------- harta_randament_pmsm.m
+def identificare_pmsm(M, ip):
+    """Parametrii dq ai PMSM (aceiași ca în simulink/parametri_tractiune.m) și calibrarea pierderilor din C3."""
+    q = ip["pmsm"]
+    P = dict(pp=q["pp"], Ld=q["Ld_H"], Lq=q["Lq_H"], psi=q["psi_Wb"], kV=q["kV"])
+    P["Kt"] = 1.5 * P["pp"] * P["psi"]                       # T_em = 1,5·p·ψ·i_q  (L_d = L_q)
+    P["U_dc"] = M["U_n"]
+    P["V_m"] = P["kV"] * P["U_dc"] / math.sqrt(3)            # tensiunea de fază maximă (vârf) a invertorului
+    iq_n = M["M_n"] / P["Kt"]
+    P["Rs"] = ip["cota_Cu"] * M["SP_n"] / (1.5 * iq_n ** 2)  # P_Cu,n = 1,5·Rs·i_q,n² = cota_Cu·ΣP_n
+    P["I_FOC"] = M["M_max"] / P["Kt"]                        # limita din FOC (Simulink): T_em = M_max
+    T_fv_b = M["T_m0"] + M["F_m"] * M["W_b"]
+    P["I_max"] = (M["M_max"] + T_fv_b) / P["Kt"]             # M_max la arbore la viteza de colț
+    iq_ref = (M["M_n"] + M["T_m0"] + M["F_m"] * M["W_n"]) / P["Kt"]
+    P["psi_s_n"] = math.hypot(P["psi"], P["Lq"] * iq_ref)    # fluxul statoric în punctul nominal (i_d = 0)
+    return P
+
+
+def punct_pmsm(M, P, W, T_ax):
+    """Punctul de funcționare PMSM pentru Ω [rad/s] și T_ax [Nm] (vectorizat), comandă cu i_d = 0 + slăbire de câmp."""
+    W, T_ax = np.broadcast_arrays(np.atleast_1d(np.asarray(W, float)), np.atleast_1d(np.asarray(T_ax, float)))
+    Rs, Ld, Lq, psi, we = P["Rs"], P["Ld"], P["Lq"], P["psi"], P["pp"] * W
+    L = {}
+    L["P_fv"] = M["T_m0"] * W + M["F_m"] * W ** 2
+    L["T_em"] = T_ax + L["P_fv"] / W
+    iq = L["T_em"] / P["Kt"]
+    # |v_dq| = V_m cu v_d = Rs·i_d − ω_e·L_q·i_q, v_q = Rs·i_q + ω_e·(L_d·i_d + ψ)  ->  a·i_d² + b·i_d + c = 0
+    a = Rs ** 2 + (we * Ld) ** 2
+    b = 2 * (-Rs * we * Lq * iq + we * Ld * (Rs * iq + we * psi))
+    c = (we * Lq * iq) ** 2 + (Rs * iq + we * psi) ** 2 - P["V_m"] ** 2
+    disc = b ** 2 - 4 * a * c
+    idd = np.where(c <= 0, 0.0, (-b + np.sqrt(np.maximum(disc, 0))) / (2 * a))
+    L["id"] = np.minimum(idd, 0.0)
+    L["iq"] = iq
+    L["I"] = np.hypot(L["id"], iq)
+    L["vd"] = Rs * L["id"] - we * Lq * iq
+    L["vq"] = Rs * iq + we * (Ld * L["id"] + psi)
+    L["U"] = np.hypot(L["vd"], L["vq"])
+    L["psi_s"] = np.hypot(psi + Ld * L["id"], Lq * iq)
+    L["P_Cu"] = 1.5 * Rs * L["I"] ** 2
+    L["P_Fe"] = (M["K_H"] * W + M["K_F"] * W ** 2) * (L["psi_s"] / P["psi_s_n"]) ** 2
+    L["P2"] = T_ax * W
+    L["P1"] = 1.5 * (L["vd"] * L["id"] + L["vq"] * iq) + L["P_Fe"]   # = P2 + P_Cu + P_Fe + P_fv
+    L["SP"] = L["P1"] - L["P2"]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        L["eta"] = L["P2"] / L["P1"]
+    with np.errstate(divide="ignore"):
+        lim = np.minimum(M["M_max"], M["P_max"] / W)
+    L["tensiune_ok"] = (c <= 0) | (disc >= 0)
+    L["curent_ok"] = L["I"] <= P["I_max"] * (1 + 1e-9)
+    L["in_anvelopa"] = T_ax <= lim * (1 + 1e-9)
+    L["fezabil"] = L["tensiune_ok"] & L["curent_ok"]
+    L["eta"] = np.where(L["in_anvelopa"] & L["fezabil"], L["eta"], np.nan)
+    return L
+
+
+def harta_randament_pmsm(M, P, n_puncte=120):
+    n = np.linspace(M["n_max"] / n_puncte, M["n_max"], n_puncte)
+    Tq = np.linspace(0, M["M_max"], n_puncte)
+    NN, TT = np.meshgrid(n, Tq)
+    L = punct_pmsm(M, P, NN * 2 * math.pi / 60, TT)
+    ok = L["in_anvelopa"] & L["fezabil"]
+    H = dict(n=n, T=Tq, eta=L["eta"])
+    for k in ("id", "I", "U", "P_Cu", "P_Fe", "P_fv", "SP"):
+        H[k] = np.where(ok, L[k], np.nan)
+    H["anv_n"] = n
+    H["anv_T"] = np.minimum(M["M_max"], M["P_max"] / (n * 2 * math.pi / 60))
+    # anvelopa realizabilă cu U_dc și I_max (bisecție pe cuplu la fiecare turație)
+    lo, hi = np.zeros_like(n), H["anv_T"].copy()
+    W = n * 2 * math.pi / 60
+    tot = punct_pmsm(M, P, W, hi)
+    hi_ok = tot["fezabil"]
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        f = punct_pmsm(M, P, W, mid)["fezabil"]
+        lo, hi = np.where(f, mid, lo), np.where(f, hi, mid)
+    H["anv_pmsm_T"] = np.where(hi_ok, H["anv_T"], lo)
+    H["cota_anvelopa"] = float(np.min(H["anv_pmsm_T"] / H["anv_T"]))
+    # viteza de bază pe fiecare nivel de cuplu: |v_dq| = V_m cu i_d = 0 (c = 0), bisecție pe Ω; NaN în afara anvelopei
+    lo, hi = np.full_like(Tq, 1.0), np.full_like(Tq, M["W_max"])
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        ok_v = punct_pmsm(M, P, mid, Tq)["id"] == 0
+        lo, hi = np.where(ok_v, mid, lo), np.where(ok_v, hi, mid)
+    with np.errstate(divide="ignore"):
+        in_anv = Tq <= np.minimum(M["M_max"], M["P_max"] / lo) * (1 + 1e-9)
+    H["n_baza"] = np.where(in_anv & (lo < M["W_max"] * (1 - 1e-6)), lo * RPM, np.nan)
+    ef = L["eta"].flatten(order="F")
+    kmax = int(np.nanargmax(ef))
+    H["eta_max"] = float(ef[kmax])
+    H["n_eta_max"] = float(NN.flatten(order="F")[kmax])
+    H["T_eta_max"] = float(TT.flatten(order="F")[kmax])
+    H["cota_95"] = float(np.sum(L["eta"] >= 0.95) / np.sum(~np.isnan(L["eta"])))
+    H["n_baza_T0"] = float(lo[0] * RPM)
+    H["n_baza_Tmax"] = float(lo[-1] * RPM)
+    H["I_max_harta"] = float(np.nanmax(H["I"]))
+    H["id_min"] = float(np.nanmin(H["id"]))
+    H["U_max_harta"] = float(np.nanmax(H["U"]))
+    return H
+
+
+def puncte_pmsm(S, M, P, puncte):
+    out = []
+    for p in puncte:
+        W = p["n"] / RPM
+        L = scalar(punct_pmsm(M, P, W, p["T"]))
+        out.append(dict(nume=p["nume"], n=p["n"], T=p["T"], id=L["id"], iq=L["iq"], I=L["I"], U=L["U"],
+                        psi_s=L["psi_s"], P1=L["P1"], P_Cu=L["P_Cu"], P_Fe=L["P_Fe"], P_fv=L["P_fv"], P2=L["P2"],
+                        eta=L["eta"], eta_mcc=p["eta"]))
+    return out
+
+
 # ---------------------------------------------------------------- caracteristici_mecanice.m
 def caracteristici_mecanice(M, U_rel, phi_rel, n_puncte=50):
     T = np.linspace(0, M["M_max"], n_puncte)
@@ -540,6 +652,9 @@ def calculeaza_tot(cu_simulari=True):
     R = dict(S=S, M=M, T=T, puncte=puncte_caracteristice(S, M, T), harta=harta_randament(M, 120))
     K = caracteristici_mecanice(M, [1, 0.75, 0.5, 0.25], [0.8, 0.6, M["W_b"] / M["W_max"]])
     R["K"] = K
+    R["P_pmsm"] = identificare_pmsm(M, S["ip"])
+    R["harta_pmsm"] = harta_randament_pmsm(M, R["P_pmsm"], 120)
+    R["puncte_pmsm"] = puncte_pmsm(S, M, R["P_pmsm"], R["puncte"])
     if cu_simulari:
         Z = simulari(S, M, T)
         R["Z"] = Z

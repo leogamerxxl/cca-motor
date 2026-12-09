@@ -37,9 +37,12 @@ p.hold = 2; p.stop = 2*p.ramp + p.hold + s.ip.simulare.C_t_oprire;
 v50 = s.R3.V1*3.6;
 p.profil = [0 0; p.ramp v50; p.ramp+p.hold v50; 2*p.ramp+p.hold 0; p.stop 0];
 % Parametrii electrici ai PMSM (curenții dq sunt valori de vârf pe fază).
-% YASA nu publică pp, Ld, Lq și fluxul pentru YM720: acestea sunt ipoteze, verificate mai jos față de
-% catalog (cuplul maxim la viteza de colț și n_max trebuie realizabile cu Udc = 800 V și curentul maxim).
-p.pp = 10; p.Ld = 65e-6; p.Lq = 65e-6; p.psi = 0.070;
+% YASA nu publică pp, Ld, Lq și fluxul pentru YM720: acestea sunt ipoteze, scrise o singură dată în
+% etapa3-tema-motor/date/ipoteze_masina.json (cheia pmsm), de unde le citește și harta de randament PMSM a etapei 3.
+% Ele sunt verificate mai jos față de catalog (cuplul maxim la viteza de colț și n_max trebuie realizabile cu
+% Udc = 800 V și curentul maxim).
+q = s.ip.pmsm;
+p.pp = q.pp; p.Ld = q.Ld_H; p.Lq = q.Lq_H; p.psi = q.psi_Wb;
 p.Kt = 1.5*p.pp*p.psi;
 % Rs din datele etapei 3: la punctul nominal (M_n, P_n) pierderile totale sunt P_n(1/eta_n - 1), din care
 % cota_Cu în înfășurări = 1,5 Rs i_q,n^2  =>  Rs = cota_Cu * P_n (1/eta_n - 1) / (1,5 (M_n/Kt)^2).
@@ -57,7 +60,7 @@ p.verificare = struct('Imax_A',Imax,'w_colt_rad_s',w_colt,'U_colt_V',v_colt,'Uma
 assert(v_colt <= Vmax, 'PMSM: cuplul maxim nu este realizabil la viteza de colț (%.0f V > %.0f V).', v_colt, Vmax);
 assert(we_max*max(psi_min,0) <= Vmax, 'PMSM: n_max nu este atins nici cu slăbire de câmp maximă.');
 p.Imax = Imax;     % curentul de fază maxim (vârf) = M_max/K_t: protecția PMSM (cercul de curent din FOC)
-p.kV = 0.95;       % rezerva de tensiune a slăbirii de câmp: |v_dq| ≤ 0,95·U_dc/√3
+p.kV = q.kV;       % rezerva de tensiune a slăbirii de câmp: |v_dq| ≤ 0,95·U_dc/√3
 % Panta drumului [%] (0 = drum orizontal) și cuplul ei la arborele motoarelor pe unitatea de sin(α).
 p.panta = 0;
 p.Tpanta = s.V.M*P.S.C2.g*p.r/(p.gear*P.T.eta_rd);

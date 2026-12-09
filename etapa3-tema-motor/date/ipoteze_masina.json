@@ -39,6 +39,13 @@
     "A_t_treapta": 0.15
   },
   "tau_a_s": 0.008,
+  "pmsm": {
+    "pp": 10,
+    "Ld_H": 6.5e-05,
+    "Lq_H": 6.5e-05,
+    "psi_Wb": 0.07,
+    "kV": 0.95
+  },
   "surse": {
     "eta_n": "YASA Installation Guide 2021, sec. 6.1 (randament de vârf >96 %) – https://stealthev.com/wp-content/uploads/2024/11/Yasa-Motors-Installation-Guide.pdf ; ORNL/TM-2010/253 (Prius 2010: motor 96 % vârf) – https://info.ornl.gov/sites/publications/files/Pub26762.pdf",
     "cota_pierderi": "Mahmoudi, Soong, Pellegrino, Armando, Loss Function Modeling of Efficiency Maps of Electrical Machines, IEEE TIA 2017, Tab. I (Cu 43 %, fier 30 %, mecanice 24 %) – https://iris.polito.it/bitstream/11583/2673689/1/preprint.pdf ; Hong et al., Energies 2024, 17, 30, Tab. 2 (YASA, Cu 43 %) – https://mdpi-res.com/d_attachment/energies/energies-17-00030/article_deploy/energies-17-00030.pdf ; Roshandel et al., Energies 2021, 14, 7805, Tab. 4",
@@ -50,6 +57,7 @@
     "eta_invertor": "Wolfspeed XM3 inverter user guide PRD-06975 Rev.5, p.30: 300 kW cu ~2,6 kW pierderi (~99,1 %) – https://assets.wolfspeed.com/uploads/2021/06/CPWR-AN30.pdf ; redus la 98,5 % pentru sarcini parțiale",
     "eta_dcdc": "Ni et al., A 100-kW SiC Switched Tank Converter, IEEE TPEL 35(6) 2020 (97,4 % la 100 kW, 98,5 % la 50 kW) – https://par.nsf.gov/servlets/purl/10186979 ; Wolfspeed CRD-60DD12N (99,5 % vârf)",
     "k_rd": "ales (P4: reductorul se alege liber): n_motor(v_max) = 9 578 rot/min, cu ~4 % rezervă față de n_max = 10 000 rot/min (creșterea razei roții și alunecarea la viteză mare)",
-    "h_L, repartitie_statica_fata": "aceleași ipoteze ca în etapa 2 (date/motoare_catalog.json, ipoteze_punti)"
+    "h_L, repartitie_statica_fata": "aceleași ipoteze ca în etapa 2 (date/motoare_catalog.json, ipoteze_punti)",
+    "pmsm": "IPOTEZE, nu date de catalog: YASA nu publică pentru YM720 numărul de perechi de poli, inductanțele și fluxul magneților. Ld = Lq: rotor cu magneți de suprafață (fără cuplu de reluctanță), ca la mașinile YASA cu flux axial. psi = 0,070 Wb și pp = 10 dau K_t = 1,5·pp·psi = 1,05 Nm/A, deci M_max = 700 Nm la I_max = 667 A (vârf pe fază). Ld = 65 µH: curentul caracteristic psi/Ld = 1 077 A > I_max, iar verificările din simulink/parametri_tractiune.m arată că M_max este realizabil la viteza de colț (P_max/M_max = 500 rad/s) și n_max = 10 000 rot/min este atins cu slăbire de câmp, cu U_dc = 800 V. kV = 0,95: rezerva de tensiune a comenzii vectoriale (|v_dq| ≤ 0,95·U_dc/√3). Aceleași valori le folosesc modelul Simscape (simulink/parametri_tractiune.m le citește de aici) și harta de randament PMSM."
   }
 }

@@ -37,7 +37,7 @@ totul fără figuri. **Rulare Python:** `python3 etapa3-tema-motor/python/calcul
 **Verificare:** aceleași formule și același integrator Runge-Kutta 4 cu pas fix sunt implementate independent în
 Matlab (rulat în GNU Octave 8.4) și în Python:
 <!-- AUTO:comparatie -->
-Implementarea Python (python/model_p4.py) refăcută independent de MATLAB/Octave: 321 mărimi comparate, 0 diferențe peste toleranța relativă 10⁻⁶.
+Implementarea Python (python/model_p4.py) refăcută independent de MATLAB/Octave: 397 mărimi comparate, 0 diferențe peste toleranța relativă 10⁻⁶.
 <!-- /AUTO:comparatie -->
 
 ## 1. Tema de proiect (P4, slide 3)
@@ -190,11 +190,129 @@ La sarcină mică (rulare cu 50 sau 100 km/h, 11,1–17,9 Nm pe motor) pierderil
 
 ## 6. Harta de randament (C3, exercițiul 1)
 
+Există două hărți. Harta **6.1** este cea cerută în C3: ea folosește modelul MCC echivalent din § 4. Harta **6.2**
+este a mașinii reale, un PMSM descris în axele d-q. Ea are aceiași parametri ca modelul Simscape din
+[`../simulink`](../simulink/README.md) și este harta folosită de modelul de vehicul (consum, autonomie).
+
+### 6.1 Modelul MCC echivalent (cerința din C3)
+
 <!-- AUTO:harta -->
 Randamentul maxim al modelului este **η_max = 96,00 %** la n = 4 917 rot/min, T_ax = 347 Nm; zona cu η ≥ 95 % ocupă 23,8 % din domeniul de funcționare (grilă 120 × 120). Maximul se află în punctul nominal deoarece acolo s-a impus η_n = 96 % (valoarea de vârf a randamentului YASA), cu pierderile în cupru egale cu celelalte – poziția și valoarea maximului sunt deci o consecință a ipotezelor, nu un rezultat independent.
 <!-- /AUTO:harta -->
 
 ![Harta de randament](figuri/c3_harta_randament.png)
+
+### 6.2 Harta PMSM: cum a fost construită și din ce parametri
+
+**De ce nu ajunge harta 6.1.** Echivalentul MCC are un singur curent, I, care produce cuplul. Peste viteza de bază
+el slăbește fluxul „gratuit”, prin factorul Φ/Φ_n. YM720 este însă o mașină sincronă cu magneți permanenți (PMSM),
+iar fluxul magneților nu se poate micșora. Invertorul îl compensează cu un curent suplimentar pe axa d (i_d < 0),
+care nu produce cuplu dar încălzește înfășurările. Tot din cauza fluxului constant, modelul MCC păstrează
+pierderile în fier la valoarea de la flux nominal chiar și când fluxul scade. Harta PMSM corectează ambele efecte.
+
+**Modelul (pentru un motor; mărimile d-q sunt valori de vârf pe fază, transformarea Park invariantă în amplitudine,
+la fel ca blocul PMSM din Simscape):**
+
+- tensiunile: v_d = R_s·i_d − ω_e·L_q·i_q,  v_q = R_s·i_q + ω_e·(L_d·i_d + ψ),  cu ω_e = p·Ω;
+- cuplul: T_em = 1,5·p·[ψ·i_q + (L_d − L_q)·i_d·i_q] = 1,5·p·ψ·i_q = K_t·i_q, pentru că L_d = L_q;
+- limita invertorului: |v_dq| = √(v_d² + v_q²) ≤ V_m = k_V·U_dc/√3 (cu modulația cu injecție min-max);
+- limita de curent: |i| = √(i_d² + i_q²) ≤ I_max;
+- pierderile:
+  - în cupru: P_Cu = 1,5·R_s·(i_d² + i_q²);
+  - în fier: P_Fe = (K_H·Ω + K_F·Ω²)·(ψ_s/ψ_s,n)², cu ψ_s = √((ψ + L_d·i_d)² + (L_q·i_q)²) fluxul statoric;
+  - mecanice: P_fv = T_m0·Ω + F_m·Ω²;
+- puterile: P2 = T_ax·Ω,  P1 = 1,5·(v_d·i_d + v_q·i_q) + P_Fe = P2 + P_Cu + P_Fe + P_fv,  η = P2/P1.
+
+**Parametrii și proveniența lor.** Valorile marcate „ipoteză” sunt scrise în
+[`date/ipoteze_masina.json`](date/ipoteze_masina.json) (cheia `pmsm`). Același fișier îl citește
+`simulink/parametri_tractiune.m`, deci harta și simularea Simscape folosesc exact aceleași numere:
+
+<!-- AUTO:pmsm_parametri -->
+| Mărime | Valoare | Proveniență | Cum se obține |
+|---|---|---|---|
+| P_n, M_n | 180 kW, 350 Nm | catalog YM720 | `date/motor_ales.json` |
+| P_max, M_max, n_max | 350 kW, 700 Nm, 10 000 rot/min | catalog YM720 | anvelopa T_ax ≤ min(M_max, P_max/Ω) |
+| U_dc | 800 V | proiect (etapa 4) | magistrala DC a invertoarelor |
+| p (perechi de poli) | 10 | **ipoteză** | YASA nu publică; ω_e = p·Ω |
+| L_d = L_q | 65 µH | **ipoteză** | magneți de suprafață, fără cuplu de reluctanță |
+| ψ (fluxul magneților) | 0,070 Wb | **ipoteză** | aleasă pentru M_max = 700 Nm la ≈ 667 A și n_max atins cu U_dc |
+| k_V (rezerva de tensiune) | 0,95 | **ipoteză** | aceeași ca în comanda vectorială din Simulink |
+| η_n, cotele de pierderi la n_n | 96 %; Cu 50 / Fe 35 / mec. 15 % | **ipoteze din literatură** (§ 4) | aceleași ca la modelul MCC |
+| K_t | 1,050 Nm/A | calculat | K_t = 1,5·p·ψ |
+| V_m | 438,8 V | calculat | V_m = k_V·U_dc/√3 (vârf pe fază, modulație cu injecție min-max) |
+| R_s | 22,50 mΩ | calculat | 1,5·R_s·(M_n/K_t)² = cota_Cu·ΣP_n, ΣP_n = P_n(1/η_n − 1) = 7,50 kW |
+| K_H, K_F | 2,7727 Nm; 4,5334·10⁻³ Nm·s/rad | calculat (§ 4) | P_Fe(n_n) = cota_Fe·ΣP_n, P_Fe(n_max) = 3,0·P_Fe(n_n), la flux nominal |
+| T_m0, F_m | 0,6699 Nm; 2,9508·10⁻³ Nm·s/rad | calculat (§ 4) | P_fv(n_n) = cota_mec·ΣP_n, P_fv(n_max) = 3,5·P_fv(n_n) |
+| ψ_s,n | 73,32 mWb | calculat | fluxul statoric în punctul nominal (i_d = 0), referința pierderilor în fier |
+| I_max | 668,7 A (vârf) | calculat | (M_max + T_m0 + F_m·Ω_colț)/K_t; comanda din Simulink limitează la M_max/K_t = 666,7 A |
+<!-- /AUTO:pmsm_parametri -->
+
+**Algoritmul, pentru fiecare punct al grilei** (120 de turații × 120 de cupluri, aceeași grilă ca harta 6.1;
+fișierele [`matlab/punct_pmsm.m`](matlab/punct_pmsm.m) și [`matlab/harta_randament_pmsm.m`](matlab/harta_randament_pmsm.m),
+refăcute independent în `python/model_p4.py`):
+
+1. Ω = n·2π/60 și ω_e = p·Ω.
+2. Pierderile mecanice se adaugă la cuplu: T_em = T_ax + P_fv/Ω. Din cuplu rezultă i_q = T_em/K_t.
+3. Se verifică tensiunea cu i_d = 0. Dacă |v_dq| ≤ V_m, punctul este sub viteza de bază și i_d = 0. Cu L_d = L_q
+   aceasta este și strategia de curent minim pe unitatea de cuplu (MTPA).
+4. Altfel, i_d se află din |v_dq| = V_m, adică ecuația de gradul 2 a·i_d² + b·i_d + c = 0, cu:
+   - a = R_s² + (ω_e·L_d)²;
+   - b = 2·[−R_s·ω_e·L_q·i_q + ω_e·L_d·(R_s·i_q + ω_e·ψ)];
+   - c = (ω_e·L_q·i_q)² + (R_s·i_q + ω_e·ψ)² − V_m².
+
+   Se ia rădăcina negativă cea mai apropiată de zero, adică cel mai mic curent de slăbire. Dacă ecuația nu are
+   rădăcini reale, punctul nu se poate atinge cu U_dc.
+5. Se verifică |i| ≤ I_max și T_ax ≤ min(M_max, P_max/Ω), anvelopa din catalog. Punctele care nu respectă
+   aceste limite rămân albe pe hartă.
+6. Se calculează ψ_s, P_Cu, P_Fe, P_fv, apoi P1 și η.
+7. Viteza de bază (linia portocalie) și anvelopa realizabilă se află prin bisecție.
+
+Prima verificare este punctul nominal. Cu i_d = 0 el redă η_n = 96 % (95,98 %), pentru că acolo au fost calibrate
+R_s, K_H, K_F, T_m0 și F_m; diferența de 0,02 puncte vine din cuplul pierderilor mecanice inclus în i_q. A doua
+verificare este paritatea: MATLAB/Octave și Python dau aceleași valori, cu 0 diferențe în comparația de mai sus.
+
+<!-- AUTO:pmsm_harta -->
+Randamentul maxim al hărții PMSM este **η_max = 96,22 %** la n = 6 083 rot/min, T_ax = 371 Nm; zona cu η ≥ 95 % ocupă 34,9 % din domeniu (modelul MCC: 23,8 %). Viteza de bază scade de la 5 985 rot/min în gol la 4 936 rot/min la M_max (căderea de tensiune ω_e·L_q·i_q crește cu cuplul). Toată anvelopa din catalog este realizabilă cu U_dc = 800 V și |i| ≤ 669 A (curentul maxim pe hartă: 668,7 A; i_d minim: −537 A).
+
+Diferența față de modelul MCC vine din slăbirea de câmp. (1) La putere mare și turație mare PMSM-ul are randament mai bun (punctul 3: 94,7 % față de 92,8 %) deoarece fluxul statoric scade la ψ_s ≈ 56 % din cel nominal, deci pierderile în fier scad la 2,43 kW (MCC: 7,88 kW, flux considerat constant). (2) La turație mare și cuplu mic PMSM-ul are randament mai slab: curentul i_d necesar doar pentru a ține tensiunea sub limită produce pierderi în cupru fără cuplu. La n_max și 1 Nm, i_d = −433 A dă P_Cu = 6,32 kW, iar la v_max (punctul 4) 6,18 kW din 12,39 kW de pierderi sunt în cupru, cu i_d = −417 A. Modelul MCC echivalent nu are curent de axă d și nu vede această pierdere. (3) Sub viteza de bază i_d = 0 și cele două modele coincid aproape exact (punctul nominal: 95,98 % față de 96,00 %; diferența vine din cuplul pierderilor mecanice, inclus în i_q).
+<!-- /AUTO:pmsm_harta -->
+
+![Harta de randament PMSM](figuri/c3_harta_randament_pmsm.png)
+
+Pașii de calcul, ca hărți intermediare:
+1. i_d (zero până la viteza de bază);
+2. |i|;
+3. |v_dq|, care atinge plafonul V_m = 438,8 V în zona de slăbire;
+4. P_Cu;
+5. P_Fe, care scade după viteza de bază odată cu fluxul;
+6. diferența de randament față de modelul MCC.
+
+![Construcția hărții PMSM](figuri/c3_harta_pmsm_constructie.png)
+
+<!-- AUTO:pmsm_puncte -->
+| # | Punct de funcționare | n [rot/min] | T_ax [Nm] | i_d [A] | i_q [A] | \|i\| [A] | \|v\| [V] | P_Cu [kW] | P_Fe [kW] | P_fv [kW] | η PMSM [%] | η MCC [%] |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | nominal (n_n, M_n) | 4 911 | 350,0 | 0,0 | 335,4 | 335,4 | 384,3 | 3,797 | 2,625 | 1,125 | 95,98 | 96,00 |
+| 2 | cuplu maxim (P_max/M_max) | 4 775 | 700,0 | 0,0 | 668,7 | 668,7 | 424,8 | 15,092 | 3,183 | 1,073 | 94,76 | 95,04 |
+| 3 | putere maximă la n_max | 10 000 | 334,2 | −539,7 | 321,9 | 628,4 | 438,8 | 13,328 | 2,428 | 3,938 | 94,67 | 92,85 |
+| 4 | v_max (P_n necesar / N) | 9 577 | 99,5 | −416,7 | 98,2 | 428,1 | 438,8 | 6,185 | 2,571 | 3,640 | 88,95 | 89,01 |
+| 5 | 100 km/h, viteză constantă | 3 032 | 17,9 | 0,0 | 18,6 | 18,6 | 222,7 | 0,012 | 1,219 | 0,510 | 76,58 | 75,34 |
+| 6 | 50 km/h, viteză constantă (P3) | 1 516 | 11,1 | 0,0 | 11,7 | 11,7 | 111,4 | 0,005 | 0,505 | 0,181 | 71,88 | 70,40 |
+<!-- /AUTO:pmsm_puncte -->
+
+![Pierderile PMSM față de MCC](figuri/c3_pierderi_pmsm.png)
+
+**Cât de exactă este harta.**
+- Forma ei urmează din ecuațiile d-q, care sunt standard pentru PMSM.
+- Valorile absolute depind de patru ipoteze:
+  - p, L_d, L_q și ψ: YASA nu le publică;
+  - împărțirea pierderilor la punctul nominal;
+  - legea pierderilor în fier ∝ ψ_s², care neglijează diferența dintre histerezis (∝ B^1,6…2) și curenți turbionari (∝ B²);
+  - R_s la temperatură constantă.
+- Nu sunt modelate: saturația, armonicile PWM, pierderile în magneți și pierderile invertorului (acestea sunt
+  incluse separat, ca randament constant, în modelul de vehicul).
+- Rezultatul cel mai sensibil este randamentul la viteză mare și cuplu mic. El depinde direct de ψ/L_d, adică de
+  cât i_d trebuie pentru slăbire. O mașină cu ψ mai mic sau L_d mai mare ar pierde mai puțin acolo.
 
 ## 7. Caracteristicile mecanice n = f(T_ax)
 
@@ -292,8 +410,9 @@ convertoarele și sistemul complet se construiesc automat cu scripturile din [`.
   mărimile trifazate, ondulația de cuplu și pierderile suplimentare din slăbirea de câmp (i_d ≠ 0).
 - Coeficienții pierderilor sunt identificați din două puncte (nominal și n_max) cu ipoteze din literatură, nu din
   măsurători pe YM720 (fișa completă YASA este disponibilă doar la cerere).
-- Pierderile în fier se consideră independente de flux (forma K_H·Ω + K_F·Ω² din curs); cu slăbirea câmpului ele ar fi
-  mai mici la viteze mari, deci randamentele calculate peste n_b sunt acoperitoare.
+- În modelul MCC pierderile în fier se consideră independente de flux (forma K_H·Ω + K_F·Ω² din curs), iar
+  slăbirea câmpului nu costă curent suplimentar. Harta PMSM din § 6.2 corectează ambele efecte: peste n_b
+  randamentul real este mai bun la putere mare și mai slab la cuplu mic.
 - Simulările împart cuplul egal între motoare (fiecare antrenează 1/3 din vehicul); inerția vehiculului raportată la ax
   nu include randamentul reductorului, iar inerția roților este neglijată (≈ 2 %).
 - Convertoarele au randamente constante în modelul de ansamblu (pierderile la sarcină mică și la turație zero nu sunt
