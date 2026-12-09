@@ -19,3 +19,7 @@ simulink/modele/*
 simulink/exemple_curs/modele/
 simulink/exemple_curs/rezultate/
 node_modules/
+
+# Blender: fișierele .blend și cadrele intermediare se regenerează din scripturi
+media/blender/build/
+media/**/frames/
