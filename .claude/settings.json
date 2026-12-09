@@ -1,3 +1,13 @@
 {
-  "enabledMcpjsonServers": ["perplexity"]
+  "enabledMcpjsonServers": ["perplexity"],
+  "permissions": {
+    "allow": [
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(git fetch:*)",
+      "Bash(git merge:*)",
+      "Bash(git checkout origin/claude/install-perplexity-mcp-j2dpx0 -- simulink/:*)"
+    ]
+  }
 }

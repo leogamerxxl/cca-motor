@@ -110,10 +110,14 @@ YASA nu publică parametrii electrici, deci în `parametri_tractiune.m`:
   din care 50 % în înfășurări, la i_q,n = M_n / K_t;
 - **10 perechi de poli, L_d = L_q = 65 µH și ψ = 0,070 Wb sunt ipoteze** (J = 0,20 kg·m² este estimarea din etapa 3),
   verificate automat față de catalog: cu 700 Nm la viteza de colț P_max / M_max = 500 rad/s tensiunea necesară este ≈ 424 V ≤ 462 V
-  (= 800 V/√3), iar cu slăbire de câmp maximă se poate ajunge la ≈ 16 500 rot/min > 10 000 rot/min.
+  (= 800 V/√3), iar în gol (i_q = 0), cu slăbire de câmp maximă (i_d = −I_max), mașina ar putea ajunge la ≈ 16 500 rot/min
+  > 10 000 rot/min – verificare de fezabilitate a ipotezelor, nu a comenzii.
   Dacă se schimbă ipotezele și una din condiții nu mai este îndeplinită, construirea modelului se oprește cu un mesaj.
 
-Ciclul P3 rămâne sub viteza de colț, deci nu are nevoie de slăbire de câmp. Rezultatele energetice nu includ
+**Limita modelului:** comanda vectorială folosește permanent i_d* = 0 și nu face slăbire de câmp, deci tensiunea
+invertorului limitează turația la cel mult (800 V/√3)/(p·ψ) ≈ 660 rad/s ≈ 6 300 rot/min în gol (≈ 208 km/h). Modelul
+acoperă ciclul P3 (50 km/h ≈ 1 516 rot/min, mult sub viteza de colț), dar nu v_max; accelerarea până la v_max cu
+slăbire de câmp este simulată în etapa 3 (simularea B, modelul echivalent). Rezultatele energetice nu includ
 pierderile de comutație, pierderile în fier și efectele termice; în varianta medie nici pierderile de conducție din
 invertoare, deci energia absorbită pe ciclu este ușor subestimată.
 
@@ -123,76 +127,19 @@ Fișe de producător: [YASA YM720](https://yasa.com/yasa-series-motors/) · [Mol
 
 În `cca_incarcator_P50B.slx`, sursa continuă de 880 V reprezintă ieșirea redresorului PFC de 22 kW din etapa 4. Un comutator, o diodă de liberă circulație și o bobină de circa 605 µH alimentează același model de pachet. PI-ul exterior limitează tensiunea la 798 V și curentul cerut la 26,75 A. PI-ul interior reglează curentul, modulatorul comandă chopperul, iar logica de terminare oprește încărcarea la 1,55 A în zona CV. Fereastra implicită de 0,12 s arată comutația la pornire. Capacitatea reală de 155 Ah se păstrează; pentru observarea fazei CV se poate porni de la un SOC apropiat de 1.
 
-## Exemple de curs C3 și P5–P6 (nu sunt modelul proiectului)
+## Rezultatele măsurate (scrise de GitHub Actions)
 
-Constructorii istorici de mai jos reproduc exemplele de curs (mașina de curent continuu din `MCC_CCA.slx`, chopperele) și
-se lansează explicit cu `ruleaza_exemple_curs`. **Acționarea proiectului este cea cu PMSM de mai sus**; modelele `masina`
-și `ansamblu` de mai jos folosesc o mașină de curent continuu echivalentă (`ansamblu` și o punte H) și sunt păstrate doar ca exemple de curs.
+| Fișier în `rezultate/` | Scris de | Conținut |
+|---|---|---|
+| `parametri_tractiune.json` | `verifica_tractiune('capturi')` | structura `p` exactă a modelelor (datele etapelor + ipotezele PMSM + câștigurile) |
+| `schema_*.png` | `verifica_tractiune('capturi')` | imaginile schemelor: nivelul superior, unitatea „Fata”, comanda vectorială, reglarea vitezei, reglarea DC-DC, încărcătorul |
+| `incarcator.json` | `verifica_tractiune('incarcator')` | curentul CC și tensiunea CV măsurate, oprirea |
+| `pmsm_pornire.json`, `pmsm_pornire_pwm.png` | `verifica_tractiune('pornire')` | i_q, i_d, cuplul măsurat, U_dc la pornirea cu PWM |
+| `pmsm_ciclu.json`, `pmsm_ciclu.png` | `verifica_tractiune('ciclu')` | viteza, tensiunile, curentul pe celulă, energia și cuplul pe ciclul P3 |
 
-### Cerințe
+Prezentarea de susținere ([`../prezentare`](../prezentare)) și [`PREZENTARE_PROIECT.md`](../PREZENTARE_PROIECT.md) citesc aceste
+fișiere, deci valorile din slide-uri sunt cele măsurate în MATLAB R2023b.
 
-- MATLAB **R2023b** cu **Simulink** și **Simscape Electrical** – biblioteca
-  **Specialized Power Systems** (`sps_lib`, cu `powergui`), aceeași cu care sunt făcute exemplele de curs
-  (`MCC_CCA.slx`, `Buck_Model 1.slx`, `Boost_Model 1.slx`). Modelul C3 (`c3_A`, `c3_D`) are nevoie doar de Simulink.
-  Scripturile sunt scrise pentru R2023b; în versiunile mai noi ar trebui să funcționeze, dar nu au fost încercate.
-- Folderul întregului depozit (scripturile citesc datele din `etapa2-calcule`, `etapa3-tema-motor`, `etapa4-convertoare`).
+## Exemple de curs (separate)
 
-## Rulare
-
-În MATLAB, în folderul `simulink/`:
-
-```matlab
-ruleaza_exemple_curs                         % toate modelele
-MODELE = {'c3_A', 'masina'}; ruleaza_exemple_curs   % doar unele
-```
-
-Fiecare model se rulează separat (o eroare la un model nu le oprește pe celelalte). La final se afișează un rezumat,
-iar în [`rezultate/`](rezultate) apar: `jurnal_exemple_curs.txt` (tot ce s-a afișat), `rezultate_exemple_curs.json` și câte o
-figură PNG pentru fiecare model.
-
-| Cheie | Model (`modele/*.slx`) | Ce conține | Comparat cu | Durata estimată |
-|---|---|---|---|---|
-| `c3_A` | `cca_c3_mcc_A` | C3, ex. 2: ecuațiile MCC cu blocuri Simulink (Sum, Gain, Integrator, Product, Sign, MinMax), cuplul la ax, slăbirea câmpului; pornire în gol la U_p + treaptă de sarcină | `rk4.m` (același algoritm, ode4) | secunde |
-| `c3_D` | `cca_c3_mcc_D` | același model, rampă de tensiune cu sarcina vehiculului | `rk4.m` | secunde |
-| `masina` | `cca_sps_masina_ym720` | blocul **DC Machine** (magneți permanenți) cu parametrii YM720 echivalenți: R_a, L_a, k, J, B_m = F_v, T_f = T_f0 (ca în `MCC_CCA.slx`) | `rk4.m` și valorile teoretice | secunde |
-| `dcdc` | `cca_sps_dcdc_bidirectional` | baterie + DC-DC bidirecțional cu 4 faze (MOSFET, bobine, condensator), PI tensiune → PI curent → PWM intercalat; sarcina trece în pante de 2 ms de la 0 la tracțiune și apoi la recuperare | `sim_dcdc_comutatie.m` | ~1 min |
-| `incarcator` | `cca_sps_incarcator_cccv` | coborâtor cu MOSFET + diodă, curent reglat prin histerezis (Relay), PI de tensiune (CC-CV), baterie R + C (timp scalat), oprire la I_tăiere | `sim_incarcare_comutatie.m` | câteva minute |
-| `ansamblu` | `cca_sps_ansamblu` | sistemul complet: baterie → DC-DC 4 faze → punte H → DC Machine + sarcina vehiculului; ciclul P3 cu regulator de viteză (cu anti-windup) și de curent, limita de putere a sistemului, frânare recuperativă limitată la T_rec, restul cu frâna mecanică | `simulare_ansamblu.m` (model mediu) | 5–30 min (estimare) |
-
-Ciclul simulat pe ansamblu are palierul de 50 km/h scurtat la 2 s (în etapa 3 palierul are 5 s; pentru comparație
-modelul Matlab este rulat din nou cu același palier de 2 s). `model_sps_ansamblu(P, t_palier, Ts)` permite alte
-valori; durata de calcul crește proporțional cu palierul.
-
-## Cum sunt construite
-
-- `biblioteci.m` – căile blocurilor (pentru fiecare bloc sunt date variantele `sps_lib/...` și `sps...Lib/...`,
-  verificate în modelele de curs și în documentația R2023b);
-- `bloc.m`, `leaga.m` – adăugarea unui bloc cu parametrii și legarea porturilor (inclusiv bornele fizice LConn/RConn);
-- `adauga_dcdc.m` – bateria și DC-DC-ul, folosite de modelele `dcdc` și `ansamblu`;
-- `powergui` în modul **Discrete** pentru circuitele cu comutație, cu pasul simulărilor Matlab cu comutație
-  (0,25 µs pentru DC-DC, 0,1 µs pentru încărcător); pentru ansamblu 2 µs (nu există o simulare Matlab cu comutație a
-  ansamblului; referința este modelul mediu); rezolvitor cu pas fix `ode4`. La 2 µs perioada DC-DC-ului (50 µs) are
-  doar 25 de pași, deci factorul de umplere are o rezoluție de 4 % și ondulațiile din ansamblu sunt mai mari decât în
-  modelul `dcdc`; pentru o rezoluție mai bună: `model_sps_ansamblu(parametri_simulink(), 2, 1e-6)` (durată dublă);
-- modelul `masina` pornește cu stările electrice nule (`powergui`: `x0status = zero`), ca referința `rk4.m`; altfel
-  SPS ar porni circuitul în regim staționar, cu i_A(0) = U_p/R_a;
-- măsurile folosite de regulatoare (inclusiv curentul din bucla cu histerezis a încărcătorului) trec printr-o
-  întârziere de un pas (`Unit Delay`), ca în simulările Matlab și ca să nu apară bucle algebrice;
-- polaritatea surselor de curent comandate (sarcina DC-DC și „celelalte două motoare”) este verificată după simulare;
-  dacă este inversă, modelul se reconstruiește automat cu bornele schimbate.
-
-### Verificarea exemplelor istorice
-
-Scripturile **nu au putut fi rulate în Simulink** în mediul în care au fost scrise (nu există MATLAB/Simulink).
-Au fost verificate astfel:
-
-1. calculele de referință (etapele 3 și 4) – în GNU Octave și independent în Python, cu rezultate identice;
-2. **structura modelelor** – în GNU Octave, cu un simulator al funcțiilor `add_block` / `set_param` / `add_line` /
-   `sim` ([`verificare_octave/`](verificare_octave)): căile blocurilor, valorile permise ale parametrilor importanți,
-   ordinea parametrilor la DC Machine (`PresetModel = 'No'` înainte de restul), existența porturilor, intrări și borne
-   nelegate și lista nodurilor electrice ale fiecărui circuit;
-3. numele de blocuri, parametri și opțiuni – față de modelele de curs (XML din `.slx`) și documentația R2023b.
-
-Dacă la rularea în MATLAB apare o eroare, mesajul indică blocul și parametrul (de exemplu
-`Blocul "Masina": FieldType = "Permanent magnet" nu a putut fi setat: ...`), iar tot jurnalul este în
-`rezultate/jurnal_exemple_curs.txt`.
+Constructorii istorici care reproduc exemplele de curs cu mașina de curent continuu (C3 ex. 2, chopperele P5–P6, Specialized Power Systems) sunt în [`exemple_curs/`](exemple_curs/README.md) și se rulează cu `ruleaza_exemple_curs` din acel folder. **Nu sunt modelul proiectului**: acționarea proiectului este cea cu PMSM de mai sus.

@@ -44,7 +44,7 @@ end
 if ~(exist('REFERINTE_CALCULATE', 'var') && REFERINTE_CALCULATE)
     fprintf('\nParametrii și simulările de referință (din scripturile etapelor 2-4)...\n');
     try
-        P = parametri_simulink();
+        P = parametri_exemple();
         Z = simulari(P.S, P.M, P.T);                                     % referința MATLAB pentru C3
         Rd = sim_dcdc_comutatie(P.D, P.S.cv.simulare.dcdc);              % referința MATLAB pentru DC-DC
         Ri = sim_incarcare_comutatie(P.C, P.S.cv.simulare.incarcare);    % referința MATLAB pentru încărcător
@@ -92,6 +92,6 @@ end
 f = fopen(fullfile(aici, 'rezultate', 'rezultate_exemple_curs.json'), 'w');
 fprintf(f, '%s', jsonencode(rezultate));
 fclose(f);
-fprintf('\nModelele sunt în simulink/modele, figurile și rezultatele în simulink/rezultate.\n');
-fprintf('Dacă apare o eroare, trimiteți fișierul simulink/rezultate/jurnal_exemple_curs.txt.\n');
+fprintf('\nModelele sunt în simulink/exemple_curs/modele, figurile și rezultatele în simulink/exemple_curs/rezultate.\n');
+fprintf('Dacă apare o eroare, trimiteți fișierul simulink/exemple_curs/rezultate/jurnal_exemple_curs.txt.\n');
 diary off;

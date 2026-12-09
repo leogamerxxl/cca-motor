@@ -8,7 +8,7 @@ function rez = model_c3_mcc(scenariu, P, Z)
 %   Rezolvitor cu pas fix ode4 (Runge-Kutta 4), același algoritm ca rk4.m; rezultatul se compară cu
 %   simularea MATLAB (simulari.m).  P = PARAMETRI_SIMULINK(), Z = SIMULARI(...) – opționale.
 if nargin < 1, scenariu = 'D'; end
-if nargin < 2 || isempty(P), P = parametri_simulink(); end
+if nargin < 2 || isempty(P), P = parametri_exemple(); end
 if nargin < 3 || isempty(Z), Z = simulari(P.S, P.M, P.T); end
 M = P.M;  sp = P.S.ip.simulare;  L = biblioteci();
 switch upper(scenariu)

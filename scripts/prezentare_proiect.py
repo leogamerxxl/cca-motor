@@ -20,6 +20,8 @@ import model_p5p6 as m5  # noqa: E402
 
 def ro(x, d=2):
     """Număr în format românesc, cu semnul minus tipografic (ca în tabelele etapelor 3 și 4)."""
+    if round(x, d) == 0:
+        x = 0.0  # fără „−0,00” pentru valori negative foarte mici
     return e2.ro(x, d).replace("-", "−")
 
 
@@ -292,14 +294,84 @@ def main():
     w("| `cca_tractiune_YM720_mediu` | aceeași schemă și comandă, cu convertoarele native cu valori medii (pas 10 µs): ciclul P3 scurtat 0–50–0 km/h (palier 2 s) cu frânare recuperativă | 6,6 s |")
     w("| `cca_incarcator_P50B` | încărcătorul CC-CV: implicit pornirea în CC; CV și oprirea la curentul de tăiere pornind de la SOC ridicat | 0,12 s |")
     w("")
-    w("Rezistența de fază R_s = 22,5 mΩ este calculată din randamentul nominal și cota pierderilor în înfășurări (etapa 3); "
-      "numărul de perechi de poli, inductivitățile și fluxul magneților nu sunt publicate de YASA și sunt ipoteze verificate "
-      "automat față de catalog (700 Nm la viteza de colț de 500 rad/s cer ≈ 424 V ≤ 462 V (= 800 V/√3), iar 10 000 rot/min se pot "
-      "atinge cu slăbire de câmp).")
+    sr = RAD / "simulink" / "rezultate"
+    def opt(nume):
+        f = sr / nume
+        return json.loads(f.read_text(encoding="utf-8")) if f.exists() else None
+    Pt, Cy, Po, In = opt("parametri_tractiune.json"), opt("pmsm_ciclu.json"), opt("pmsm_pornire.json"), opt("incarcator.json")
+    def sv(o, k, d=1):
+        return ro(o[k], d) if o and isinstance(o.get(k), (int, float)) else "—"
+    w("### 8.1 Schema și comanda")
     w("")
+    w("Putere (Simscape): baterie → DC-DC 4 faze → circuit intermediar 800 V → 3 × `Converter (Three-Phase)` → 3 × `PMSM` → "
+      "`Ideal Torque Sensor` → inerția vehiculului și cuplul rezistent (rulare + aerodinamic, din P2). Comandă (Simulink): "
+      "`Drive Cycle Source` (profilul P3, reglabil din `p.profil`) → PI de viteză → limitarea cuplului (aderență, putere, T_rec; "
+      "restul frânării = frâna mecanică) → i_q* = T*/K_t → comanda vectorială (i_d* = 0) → SVM → cele 6 porți ale fiecărui invertor. "
+      "DC-DC-ul are bucla proprie: PI de tensiune pe 800 V → PI de curent pe fiecare fază, faze defazate cu T/4.")
+    w("")
+    if Pt:
+        wi, ww = Pt["wi"], Pt["ww"]
+        J = Pt["Jveh"] / Pt["N"] + Pt["Jrot"]
+        w("| Buclă | K_p | K_i | Regula |")
+        w("|---|---|---|---|")
+        w(f"| Curent i_d, i_q | {ro(Pt['Ld']*wi, 3)} V/A | {ro(Pt['Rs']*wi, 1)} V/(A·s) | K_p = L·ω_i, K_i = R_s·ω_i, ω_i = 2π·{ro(wi/2/math.pi, 0)} rad/s (compensare pol-zero) |")
+        w(f"| Viteză | {ro(2*ww*J, 1)} N·m·s | {ro(ww*ww*J, 0)} N·m | K_p = 2·ω_n·J, K_i = ω_n²·J, ω_n = {ro(ww, 0)} rad/s, J = J_veh/N + J_rotor = {ro(J, 2)} kg·m² |")
+        w("")
+        Vf = Pt["verificare"]
+        w("### 8.2 Parametrii PMSM")
+        w("")
+        w(f"R_s = {ro(Pt['Rs']*1e3, 1)} mΩ este calculată din randamentul nominal și cota pierderilor în înfășurări (etapa 3). "
+          f"Numărul de perechi de poli ({Pt['pp']}), L_d = L_q = {ro(Pt['Ld']*1e6, 0)} µH și ψ = {ro(Pt['psi'], 3)} Wb nu sunt "
+          f"publicate de YASA și sunt ipoteze verificate automat față de catalog: 700 N·m la viteza de colț de "
+          f"{ro(Vf['w_colt_rad_s'], 0)} rad/s cer {ro(Vf['U_colt_V'], 1)} V ≤ {ro(Vf['Umax_faza_V'], 0)} V (= 800 V/√3), iar cu "
+          f"slăbire de câmp maximă, în gol, mașina ar ajunge la {ro(Vf['n_max_atins_rpm'], 0)} rot/min ≥ 10 000 (fezabilitatea ipotezelor). "
+          f"K_t = 1,5·p·ψ = {ro(Pt['Kt'], 3)} N·m/A.")
+        wmax = Pt['bus'] / math.sqrt(3) / (Pt['pp'] * Pt['psi'])
+        w("")
+        w(f"**Limita modelului Simscape:** comanda folosește permanent i_d* = 0, fără slăbire de câmp, deci turația este limitată "
+          f"la cel mult {ro(wmax*30/math.pi, 0)} rot/min în gol (≈ {ro(wmax*Pt['r']/Pt['gear']*3.6, 0)} km/h). Ciclul P3 "
+          f"(50 km/h) este mult sub această limită; v_max cu slăbire de câmp este simulată în etapa 3 (simularea B).")
+        w("")
+        w("### 8.3 Corelarea calcul → bloc")
+        w("")
+        w("| Calcul (etapa) | Valoare | Bloc / parametru în model |")
+        w("|---|---|---|")
+        w(f"| Bateria, curba P50B (P3, P5) | {Pt['Ns']}s{Pt['Np']}p, {ro(Pt['Ah'], 0)} Ah, {ro(Pt['Rpack']*1e3, 1)} mΩ | `Battery (Table-Based)` |")
+        w(f"| DC-DC: L, C, f_s, R_on (P5) | {ro(Pt['Ldc']*1e6, 1)} µH, {ro(Pt['Cdc']*1e3, 2)} mF, {ro(Pt['fdc']/1e3, 0)} kHz, {ro(Pt['Ron']*1e3, 2)} mΩ | 4 × bobină + semipunte / `Average-Value DC-DC Converter`, `Condensator DC` |")
+        w(f"| Invertor (P5) | {ro(Pt['finv']/1e3, 0)} kHz | `PWM Generator (Three-phase, Two-level)`, `Converter (Three-Phase)` |")
+        w(f"| Motorul YM720 (P4, C3) | {ro(Pt['Trated'], 0)}/{ro(Pt['Tpeak'], 0)} N·m, R_s {ro(Pt['Rs']*1e3, 1)} mΩ | `PMSM` × 3 |")
+        w(f"| Limita de aderență / motor (P4) | {ro(Pt['Tdrive'], 1)} N·m | `Limitare cuplu electric` |")
+        w(f"| Limita de putere / motor (P4) | {ro(Pt['Pdrive']/1e3, 1)} kW | `Putere maxima` → P/ω |")
+        w(f"| Cuplul de recuperare T_rec (P4) | {ro(Pt['Tregen'], 1)} N·m | `Cuplu maxim recuperare`, `Frana mecanica` |")
+        w(f"| Masa, raza, reductorul (P2, P4) | J_veh = {ro(Pt['Jveh'], 2)} kg·m², 1:{ro(Pt['gear'], 0)} | `Inertie vehicul`, conversia v ↔ ω |")
+        w(f"| Rezistențele la înaintare (P2) | rulare {ro(Pt['roll'], 1)} N·m, aer {ro(Pt['drag']*1e4, 2)}·10⁻⁴·ω·\\|ω\\| N·m | `Cuplu rezistent total` |")
+        w(f"| Ciclul P3 (P3) | rampă {ro(Pt['ramp'], 3)} s până la 50 km/h | `Drive Cycle Source` (`Profil de viteza`) |")
+        w(f"| Încărcătorul (P6) | {ro(Pt['chargeCC'], 2)} A, {ro(Pt['chargeCV'], 0)} V, {ro(Pt['chargeCut'], 2)} A | PI U/I, `PWM Generator`, logica de oprire |")
+        w("")
+    w("### 8.4 Rezultatele măsurate în MATLAB R2023b (GitHub Actions)")
+    w("")
+    w("| Mărime | Calcul | Simulare Simscape |")
+    w("|---|---|---|")
+    w(f"| Viteza maximă / finală pe ciclul P3 | 50 / 0 km/h | {sv(Cy, 'vmax_kmh', 2)} / {sv(Cy, 'vfinal_kmh', 2)} km/h |")
+    if Cy:
+        w(f"| Tensiunea circuitului intermediar | 800 V | {ro(Cy['Udc_range_V'][0], 1)} … {ro(Cy['Udc_range_V'][1], 1)} V |")
+        w(f"| Curentul pe celulă | ≤ 60 A | {ro(Cy['Icel_range_A'][0], 1)} … {ro(Cy['Icel_range_A'][1], 1)} A |")
+    w(f"| Energie netă primită de baterie la frânare | recuperare {ro(T['cota_rec']*100, 1)} % din forță | {sv(Cy, 'charge_during_braking_Wh', 1)} Wh |")
+    w(f"| i_q / i_d la pornirea cu PWM | i_q* / 0 | {sv(Po, 'iq_A')} A (ref. {sv(Po, 'iq_ref_A')} A) / {sv(Po, 'id_A')} A |")
+    w(f"| Cuplul măsurat (motorul din față) | cuplul comandat | {sv(Po, 'T_masurat_Nm')} N·m (comandat {sv(Po, 'T_electric_Nm')} N·m) |")
+    w(f"| Încărcare CC | {ro(Ci['I_CC'], 2)} A | {sv(In, 'I_CC_A', 2)} A |")
+    if In and In.get("CV"):
+        cv0 = In["CV"][0] if isinstance(In["CV"], list) else In["CV"]
+        w(f"| Încărcare CV | {ro(Ci['U_CV'], 0)} V | {ro(cv0['U_V'], 1)} V |")
+    w("")
+    for img, txt in (("pmsm_pornire_pwm.png", "Pornirea cu PWM"), ("pmsm_ciclu.png", "Ciclul P3 cu frânare recuperativă")):
+        if (sr / img).exists():
+            w(f"![{txt}](simulink/rezultate/{img})")
+            w("")
     w("În [simulink](simulink), `ruleaza_simulink` rulează modelele de proiect; exemplele de curs cu mașina de curent continuu "
-      "se reproduc separat cu `ruleaza_exemple_curs`. Ipotezele, convenția de semn și verificările sunt descrise în "
-      "[ghidul de simulare](simulink/README.md).")
+      "sunt separate, în [simulink/exemple_curs](simulink/exemple_curs/README.md). Ipotezele, convenția de semn și verificările "
+      "sunt descrise în [ghidul de simulare](simulink/README.md). Prezentarea de susținere: "
+      "[prezentare/CCA_Prezentare_Proiect.pptx](prezentare/CCA_Prezentare_Proiect.pptx).")
     w("")
 
     # ------------------------------------------------------------------ concluzii

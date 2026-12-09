@@ -5,7 +5,7 @@ function rez = model_sps_masina(P, Z)
 %   Scenariul A din simulari.m: pornire în gol la tensiunea U_p (curent de pornire <= I_max), apoi treaptă
 %   de cuplu de sarcină M_n.  Cuplul la ax se calculează ca în curs: T_ax = Te - Tf0*sign(w) - Fv*w.
 %   Regimul staționar final se compară cu valorile teoretice și cu rk4.m (simulari.m).
-if nargin < 1 || isempty(P), P = parametri_simulink(); end
+if nargin < 1 || isempty(P), P = parametri_exemple(); end
 if nargin < 2 || isempty(Z), Z = simulari(P.S, P.M, P.T); end
 M = P.M;  sp = P.S.ip.simulare;  L = biblioteci();
 mdl = model_nou('cca_sps_masina_ym720');

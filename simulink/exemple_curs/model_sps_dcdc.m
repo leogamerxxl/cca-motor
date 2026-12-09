@@ -7,7 +7,7 @@ function rez = model_sps_dcdc(P, Rm, inversat)
 %   Rezultatele se compară cu simularea MATLAB cu comutație (sim_dcdc_comutatie.m) – Rm, opțional.
 %   inversat – folosit intern: dacă sursa de curent a fost legată cu polaritatea inversă, modelul se
 %   reconstruiește automat cu bornele schimbate.
-if nargin < 1 || isempty(P), P = parametri_simulink(); end
+if nargin < 1 || isempty(P), P = parametri_exemple(); end
 if nargin < 2 || isempty(Rm), Rm = sim_dcdc_comutatie(P.D, P.S.cv.simulare.dcdc); end
 if nargin < 3, inversat = false; end
 L = biblioteci();  D = P.D;  sc = P.S.cv.simulare.dcdc;  N = D.N_faze;  Ts = sc.dt;

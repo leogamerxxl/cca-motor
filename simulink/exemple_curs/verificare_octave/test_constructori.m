@@ -11,7 +11,7 @@ warning('off', 'Octave:shadowed-function');
 if exist('FISIER_REFERINTE', 'var') && exist(FISIER_REFERINTE, 'file')
     load(FISIER_REFERINTE);  REFERINTE_CALCULATE = true;
 else
-    P = parametri_simulink();  Z = simulari(P.S, P.M, P.T);
+    P = parametri_exemple();  Z = simulari(P.S, P.M, P.T);
     Rd = sim_dcdc_comutatie(P.D, P.S.cv.simulare.dcdc);  Ri = sim_incarcare_comutatie(P.C, P.S.cv.simulare.incarcare);
     if exist('FISIER_REFERINTE', 'var'), save('-v7', FISIER_REFERINTE, 'P', 'Z', 'Rd', 'Ri'); end
     REFERINTE_CALCULATE = true;

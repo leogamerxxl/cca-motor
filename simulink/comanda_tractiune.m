@@ -51,13 +51,15 @@ switch kind
         gain('Rezistenta la rulare','-p.roll','tanh rulare');
         product('omega |omega|',{'omega','Abs viteza'});
         gain('Rezistenta aerodinamica','-p.drag','omega |omega|');
-        blk('Cuplu rezistent total','simulink/Math Operations/Sum','Inputs','+++');
+        % Panta drumului p.panta [%]: M·g·sin(atan(p/100))·r/(i·η_rd), raportată la arborele motoarelor.
+        constant('Cuplu panta','-p.Tpanta*sin(atan(p.panta/100))');
+        blk('Cuplu rezistent total','simulink/Math Operations/Sum','Inputs','++++');
         wire('Frana mecanica','Cuplu rezistent total/1'); wire('Rezistenta la rulare','Cuplu rezistent total/2');
-        wire('Rezistenta aerodinamica','Cuplu rezistent total/3');
+        wire('Rezistenta aerodinamica','Cuplu rezistent total/3'); wire('Cuplu panta','Cuplu rezistent total/4');
         outputs({'iq_ref','Sarcina_Nm','T_cerut','T_electric','T_frana'}, ...
             {'Cuplu -> i_q','Cuplu rezistent total','PI viteza','Limitare cuplu electric','Frana mecanica'});
     case 'foc'
-        % Comanda vectorială (FOC) cu i_d* = 0, numai din blocuri native:
+        % Comanda vectorială (FOC), cu i_d* = 0 sub viteza de bază și slăbire de câmp peste ea, din blocuri native:
         % Park (Simscape Electrical) -> PI pe d și q -> decuplare -> Park invers -> generator PWM trifazat
         % cu modulație vectorială (SVM). Același lanț comandă și varianta cu valori medii (ieșirea ModWave).
         inputs({'Iabc','Theta','Omega','Iq_ref','Udc','Ceas'});
@@ -66,8 +68,34 @@ switch kind
         blk('Park abc->dq0',[tr 'Park Transform'],'AxisAlignment','D-axis');
         wire('Iabc','Park abc->dq0/1'); wire('Unghi electric','Park abc->dq0/2');
         blk('Separare dq0','simulink/Signal Routing/Demux','Outputs','3'); wire('Park abc->dq0','Separare dq0/1');
-        constant('Id_ref','0');
-        sumerr('Eroare d','Id_ref','Separare dq0/1'); sumerr('Eroare q','Iq_ref','Separare dq0/2');
+        % Slăbirea câmpului (feed-forward din limita de tensiune) și protecția la supracurent:
+        %   ψ_disp = k_V·(U_dc/√3)/|ω_e|,  i_d* = min(0, (√(ψ_disp² − (L_q i_q*)²) − ψ)/L_d) ∈ [−I_max, 0]
+        %   |i_q| ≤ √(I_max² − i_d*²)  (cercul de curent: curentul de fază nu depășește I_max = M_max/K_t)
+        % Sub viteza de bază ψ_disp > ψ, deci i_d* = 0 (comanda clasică cu i_d = 0).
+        blk('Abs we','simulink/Math Operations/Abs'); wire('Viteza electrica','Abs we/1');
+        constant('we minim','p.pp'); minmax('we limitat','max',{'Abs we','we minim'});
+        constant('Tensiune limita','p.kV*p.bus/sqrt(3)');
+        blk('psi disponibil','simulink/Math Operations/Divide','Inputs','*/');
+        wire('Tensiune limita','psi disponibil/1'); wire('we limitat','psi disponibil/2');
+        blk('psi disp^2','simulink/Math Operations/Math Function','Operator','square'); wire('psi disponibil','psi disp^2/1');
+        gain('Lq*iq*','p.Lq','Iq_ref');
+        blk('(Lq iq*)^2','simulink/Math Operations/Math Function','Operator','square'); wire('Lq*iq*','(Lq iq*)^2/1');
+        sumerr('psi_d^2','psi disp^2','(Lq iq*)^2');
+        constant('Zero FW','0'); minmax('psi_d^2 >= 0','max',{'psi_d^2','Zero FW'});
+        blk('psi_d','simulink/Math Operations/Sqrt'); wire('psi_d^2 >= 0','psi_d/1');
+        constant('psi magneti','p.psi'); sumerr('psi_d - psi','psi_d','psi magneti');
+        gain('i_d slabire camp','1/p.Ld','psi_d - psi');
+        minmax('i_d <= 0','min',{'i_d slabire camp','Zero FW'});
+        blk('Id_ref','simulink/Discontinuities/Saturation','UpperLimit','0','LowerLimit','-p.Imax');
+        wire('i_d <= 0','Id_ref/1');
+        blk('Id_ref^2','simulink/Math Operations/Math Function','Operator','square'); wire('Id_ref','Id_ref^2/1');
+        constant('Imax^2','p.Imax^2'); sumerr('Iq_max^2','Imax^2','Id_ref^2');
+        minmax('Iq_max^2 >= 0','max',{'Iq_max^2','Zero FW'});
+        blk('Iq_max','simulink/Math Operations/Sqrt'); wire('Iq_max^2 >= 0','Iq_max/1');
+        gain('-Iq_max','-1','Iq_max');
+        minmax('Iq_ref <= Iq_max','min',{'Iq_ref','Iq_max'});
+        minmax('Iq_cmd','max',{'Iq_ref <= Iq_max','-Iq_max'});
+        sumerr('Eroare d','Id_ref','Separare dq0/1'); sumerr('Eroare q','Iq_cmd','Separare dq0/2');
         for axis = {'d','q'}
             a = axis{1}; pi_block(['PI ' a],['Eroare ' a],['p.L' a '*p.wi'],'p.Rs*p.wi', ...
                 '-p.bus/sqrt(3)','p.bus/sqrt(3)','p.Ti');

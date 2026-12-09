@@ -24,6 +24,12 @@ jobs:
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('construire')
+      - name: Build the vehicle-level model (Drive Cycle Source, Datasheet Battery)
+        id: vbuild
+        if: ${{ !cancelled() }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_vehicul('construire')
       - name: Save editable models
         if: always()
         uses: actions/upload-artifact@v4
@@ -32,21 +38,46 @@ jobs:
           path: simulink/modele/*.slx
           if-no-files-found: error
       - name: Commit the compiled models to the branch
-        if: ${{ steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.vbuild.outcome == 'success') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f simulink/modele/cca_tractiune_YM720.slx simulink/modele/cca_tractiune_YM720_mediu.slx simulink/modele/cca_incarcator_P50B.slx
+          for f in cca_tractiune_YM720.slx cca_tractiune_YM720_mediu.slx cca_incarcator_P50B.slx cca_vehicul_YM720.slx; do
+            if [ -f "simulink/modele/$f" ]; then git add -f "simulink/modele/$f"; fi
+          done
           if ! git diff --cached --quiet; then
             git commit -m "Compiled Simscape models (MATLAB R2023b) built from ${GITHUB_SHA::7}"
             git pull --rebase origin "${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+      - name: Export the Simulink diagrams for the presentation
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_tractiune('capturi')
+      - name: Vehicle model - FTP75 / WLTP drive cycles, consumption
+        if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_vehicul('cicluri')
+      - name: Vehicle model - full-throttle performance on 0-30 % slopes
+        if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_vehicul('performanta')
+      - name: Vehicle model - range on the complete P3 cycle (557 km)
+        if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_vehicul('autonomie')
       - name: Verify the charger in CC, CV and cutoff
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('incarcator')
       - name: Switching model - startup with PWM in all three inverters
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('pornire')
@@ -55,12 +86,18 @@ jobs:
         uses: matlab-actions/run-command@v2
         with:
           command: cd simulink; verifica_tractiune('ciclu')
-      - name: Commit the measured results to the branch
+      - name: Average-value model - field weakening, full throttle to 220 km/h
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_tractiune('slabire')
+      - name: Commit the measured results to the branch
+        if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.vbuild.outcome == 'success') }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f simulink/rezultate/pmsm_ciclu.json simulink/rezultate/pmsm_ciclu.png simulink/rezultate/pmsm_pornire_pwm.png 2>/dev/null || true
+          shopt -s nullglob
+          for f in simulink/rezultate/*.json simulink/rezultate/*.png; do git add -f "$f"; done
           if ! git diff --cached --quiet; then
             git commit -m "Simulation results (MATLAB R2023b) from ${GITHUB_SHA::7}"
             git pull --rebase origin "${GITHUB_REF_NAME}"
@@ -71,4 +108,4 @@ jobs:
         if: always()
         with:
           name: rezultate-P3
-          path: simulink/rezultate/*pmsm*
+          path: simulink/rezultate/*.*

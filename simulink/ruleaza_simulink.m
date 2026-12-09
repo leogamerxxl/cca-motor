@@ -1,5 +1,5 @@
 %% Simularea proiectului CCA: trei PMSM YM720 și bateria Molicel P50B.
-% Din folderul simulink: ruleaza_simulink. Pentru exemplele C3 / SPS: ruleaza_exemple_curs.
+% Din folderul simulink: ruleaza_simulink. Pentru exemplele C3 / SPS: ruleaza_exemple_curs din simulink/exemple_curs.
 aici=fileparts(mfilename('fullpath')); addpath(aici);
 if contains(which('add_block'),'verificare_octave')
     rmpath(fullfile(aici,'verificare_octave'));

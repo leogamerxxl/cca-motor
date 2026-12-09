@@ -13,7 +13,7 @@ function rez = model_sps_ansamblu(P, t_palier, Ts, inversat)
 %   sarcină) -> I_ref = (T_el + Tf0*sign(w) + Fv*w)/k -> PI de curent -> tensiunea -> PWM.
 %   Rezultatele se compară cu modelul MATLAB (simulare_ansamblu.m) rulat cu același palier.
 %   Durata de calcul crește cu t_palier (implicit 2 s) și scade cu Ts (implicit 2 µs).
-if nargin < 1 || isempty(P), P = parametri_simulink(); end
+if nargin < 1 || isempty(P), P = parametri_exemple(); end
 if nargin < 2 || isempty(t_palier), t_palier = 2; end
 if nargin < 3 || isempty(Ts), Ts = 2e-6; end
 if nargin < 4, inversat = false; end

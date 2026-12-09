@@ -6,7 +6,7 @@ function rez = model_sps_incarcator(P, Rm)
 %   Ca simularea să fie scurtă, capacitatea bateriei este redusă de k_timp ori (timp scalat), iar
 %   tensiunea inițială este aleasă astfel încât faza CC să dureze t_CC_s (aceleași valori ca în
 %   sim_incarcare_comutatie.m).  Simularea se oprește la sfârșitul încărcării (I mediu < I_taiere).
-if nargin < 1 || isempty(P), P = parametri_simulink(); end
+if nargin < 1 || isempty(P), P = parametri_exemple(); end
 if nargin < 2 || isempty(Rm), Rm = sim_incarcare_comutatie(P.C, P.S.cv.simulare.incarcare); end
 L = biblioteci();  C = P.C;  sc = P.S.cv.simulare.incarcare;
 Ts = sc.dt;                                        % același pas ca în sim_incarcare_comutatie.m

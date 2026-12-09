@@ -41,7 +41,7 @@ Etajul PFC al încărcătorului nu este simulat: este reprezentat printr-o surs�
 
 **Rulare Matlab:** din folderul `matlab/`: `main_p5p6` (datele etapelor 2 și 3 se recalculează automat).
 **Rulare Python:** `python3 etapa4-convertoare/python/calcule_p5p6.py`. Modelele Simulink cu componente de putere
-(Specialized Power Systems) sunt în [`../simulink`](../simulink).
+(Specialized Power Systems) sunt în [`../simulink/exemple_curs`](../simulink/exemple_curs/README.md); modelul proiectului (PMSM, Simscape Electrical) este în [`../simulink`](../simulink/README.md).
 
 **Verificare:**
 <!-- AUTO:comparatie -->

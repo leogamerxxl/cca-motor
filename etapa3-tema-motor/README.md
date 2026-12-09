@@ -9,7 +9,7 @@ Calculele cerute în suportul **CCA – Proiect P4** (tema de proiect și schema
 - **P4, slide 4** – schema bloc a sistemului de propulsie și simularea pe ansamblu;
 - **C3, exercițiul 1** – programul Matlab de calcul al pierderilor și **hărțile de randament**;
 - **C3, exercițiul 2** – modelul mașinii cu calculul cuplului la ax (aici în Matlab cu RK4, iar în Simulink în
-  folderul [`../simulink`](../simulink)).
+  folderul [`../simulink/exemple_curs`](../simulink/exemple_curs/README.md); modelul proiectului, cu PMSM, este în [`../simulink`](../simulink/README.md)).
 
 Mașina aleasă în etapa 2 este **3 × YASA YM720** (mașină sincronă cu magneți permanenți, flux axial; 1 motor pe
 puntea față, 2 pe puntea spate). Comandată vectorial (i_d = 0 sub viteza de bază), o astfel de mașină se comportă ca
@@ -242,7 +242,7 @@ Toate simulările folosesc același integrator Runge-Kutta 4 cu pas fix (`rk4.m`
 ![Simularea D](figuri/sim_D_rampa.png)
 
 <!-- AUTO:simulari_text -->
-Simularea B confirmă dimensionarea: cu cuplul limitat de aderență (ca în P2) vehiculul accelerează 0–100 km/h în 3,71 s (P2: 3,66 s; diferența vine din inerția rotoarelor, J_rotor = 0,20 kg·m² pe motor, care în P2 a fost neglijată). Peste ≈ 100 km/h cuplul este limitat de puterea sistemului, 519 kW la axul celor 3 motoare (P_max din P2, pentru care sunt dimensionate bateria și DC-DC-ul), nu de cei 1 050 kW de vârf ai motoarelor; cu slăbirea câmpului vehiculul atinge v_max în 27,2 s. În scenariul D fluxul urmează legea ideală Φ = Φ_n·Ω_b/Ω (t.e.m. constantă), de aceea curentul tinde spre I_max. Scenariile A și D sunt refăcute și cu blocuri Simulink (modelele `c3_A`, `c3_D` din [`../simulink`](../simulink)); modelele nu au fost încă rulate în MATLAB.
+Simularea B confirmă dimensionarea: cu cuplul limitat de aderență (ca în P2) vehiculul accelerează 0–100 km/h în 3,71 s (P2: 3,66 s; diferența vine din inerția rotoarelor, J_rotor = 0,20 kg·m² pe motor, care în P2 a fost neglijată). Peste ≈ 100 km/h cuplul este limitat de puterea sistemului, 519 kW la axul celor 3 motoare (P_max din P2, pentru care sunt dimensionate bateria și DC-DC-ul), nu de cei 1 050 kW de vârf ai motoarelor; cu slăbirea câmpului vehiculul atinge v_max în 27,2 s. În scenariul D fluxul urmează legea ideală Φ = Φ_n·Ω_b/Ω (t.e.m. constantă), de aceea curentul tinde spre I_max. Scenariile A și D sunt refăcute și cu blocuri Simulink (modelele `c3_A`, `c3_D` din [`../simulink/exemple_curs`](../simulink/exemple_curs/README.md)); modelele nu au fost încă rulate în MATLAB.
 <!-- /AUTO:simulari_text -->
 
 ## 10. Simularea pe ansamblu (P4, slide 4)
@@ -250,7 +250,7 @@ Simularea B confirmă dimensionarea: cu cuplul limitat de aderență (ca în P2)
 Baterie → DC-DC → 3 invertoare → 3 motoare → reductoare → roți, pe ciclul P3 scurtat, cu reglare în cascadă
 (viteză → cuplu → curent) și frânare recuperativă. Convertoarele sunt reprezentate aici prin randamente constante (modele
 medii). Cu comutație, DC-DC-ul și încărcătorul sunt simulate în [`../etapa4-convertoare`](../etapa4-convertoare);
-chopperul (invertorul echivalent) și ansamblul cu comutație există ca modele Simulink ([`../simulink`](../simulink)),
+chopperul (invertorul echivalent) și ansamblul cu comutație există ca modele Simulink ([`../simulink/exemple_curs`](../simulink/exemple_curs/README.md)),
 încă nerulate în MATLAB.
 
 <!-- AUTO:ansamblu -->
@@ -284,7 +284,7 @@ Concluzie: cu η = 0,8 din P3 bateria este confirmată; simularea arată că rez
 ## 11. Modelele Simulink
 
 Modelul din C3 (ecuațiile MCC cu blocuri Simulink), mașina ca bloc **DC Machine** din Specialized Power Systems,
-convertoarele și sistemul complet se construiesc automat cu scripturile din [`../simulink`](../simulink) (MATLAB R2023b).
+convertoarele și sistemul complet se construiesc automat cu scripturile din [`../simulink/exemple_curs`](../simulink/exemple_curs/README.md) (MATLAB R2023b); acționarea proiectului cu PMSM și comandă vectorială este în [`../simulink`](../simulink/README.md).
 
 ## 12. Limitările modelului
 

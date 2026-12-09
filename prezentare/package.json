@@ -1,0 +1,14 @@
+{
+  "name": "cca-prezentare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generatorul prezentarii de sustinere a proiectului CCA",
+  "main": "genereaza_prezentare.js",
+  "scripts": {
+    "build": "node genereaza_prezentare.js"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "pptxgenjs": "^3.12.0"
+  }
+}

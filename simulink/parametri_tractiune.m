@@ -56,6 +56,11 @@ p.verificare = struct('Imax_A',Imax,'w_colt_rad_s',w_colt,'U_colt_V',v_colt,'Uma
     'n_max_atins_rpm',30/pi*Vmax/(p.pp*max(psi_min,eps)),'Rs_Ohm',p.Rs);
 assert(v_colt <= Vmax, 'PMSM: cuplul maxim nu este realizabil la viteza de colț (%.0f V > %.0f V).', v_colt, Vmax);
 assert(we_max*max(psi_min,0) <= Vmax, 'PMSM: n_max nu este atins nici cu slăbire de câmp maximă.');
+p.Imax = Imax;     % curentul de fază maxim (vârf) = M_max/K_t: protecția PMSM (cercul de curent din FOC)
+p.kV = 0.95;       % rezerva de tensiune a slăbirii de câmp: |v_dq| ≤ 0,95·U_dc/√3
+% Panta drumului [%] (0 = drum orizontal) și cuplul ei la arborele motoarelor pe unitatea de sin(α).
+p.panta = 0;
+p.Tpanta = s.V.M*P.S.C2.g*p.r/(p.gear*P.T.eta_rd);
 p.Ts = 1e-6; p.Ti = 1/p.finv; p.Tdc = 1/p.fdc;
 p.TsMediu = 1e-5;   % pasul variantei cu valori medii (fără comutație): de 10 ori mai mic decât perioada PWM
 p.stopPWM = 0.1;    % fereastra simulată de varianta cu comutație (pornirea, cu PWM și curenții de fază)

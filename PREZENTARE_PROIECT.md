@@ -170,9 +170,54 @@ Acționarea este modelată direct cu blocurile native Simscape Electrical, nu cu
 | `cca_tractiune_YM720_mediu` | aceeași schemă și comandă, cu convertoarele native cu valori medii (pas 10 µs): ciclul P3 scurtat 0–50–0 km/h (palier 2 s) cu frânare recuperativă | 6,6 s |
 | `cca_incarcator_P50B` | încărcătorul CC-CV: implicit pornirea în CC; CV și oprirea la curentul de tăiere pornind de la SOC ridicat | 0,12 s |
 
-Rezistența de fază R_s = 22,5 mΩ este calculată din randamentul nominal și cota pierderilor în înfășurări (etapa 3); numărul de perechi de poli, inductivitățile și fluxul magneților nu sunt publicate de YASA și sunt ipoteze verificate automat față de catalog (700 Nm la viteza de colț de 500 rad/s cer ≈ 424 V ≤ 462 V (= 800 V/√3), iar 10 000 rot/min se pot atinge cu slăbire de câmp).
+### 8.1 Schema și comanda
 
-În [simulink](simulink), `ruleaza_simulink` rulează modelele de proiect; exemplele de curs cu mașina de curent continuu se reproduc separat cu `ruleaza_exemple_curs`. Ipotezele, convenția de semn și verificările sunt descrise în [ghidul de simulare](simulink/README.md).
+Putere (Simscape): baterie → DC-DC 4 faze → circuit intermediar 800 V → 3 × `Converter (Three-Phase)` → 3 × `PMSM` → `Ideal Torque Sensor` → inerția vehiculului și cuplul rezistent (rulare + aerodinamic, din P2). Comandă (Simulink): `Drive Cycle Source` (profilul P3, reglabil din `p.profil`) → PI de viteză → limitarea cuplului (aderență, putere, T_rec; restul frânării = frâna mecanică) → i_q* = T*/K_t → comanda vectorială (i_d* = 0) → SVM → cele 6 porți ale fiecărui invertor. DC-DC-ul are bucla proprie: PI de tensiune pe 800 V → PI de curent pe fiecare fază, faze defazate cu T/4.
+
+| Buclă | K_p | K_i | Regula |
+|---|---|---|---|
+| Curent i_d, i_q | 0,204 V/A | 70,7 V/(A·s) | K_p = L·ω_i, K_i = R_s·ω_i, ω_i = 2π·500 rad/s (compensare pol-zero) |
+| Viteză | 124,2 N·m·s | 621 N·m | K_p = 2·ω_n·J, K_i = ω_n²·J, ω_n = 10 rad/s, J = J_veh/N + J_rotor = 6,21 kg·m² |
+
+### 8.2 Parametrii PMSM
+
+R_s = 22,5 mΩ este calculată din randamentul nominal și cota pierderilor în înfășurări (etapa 3). Numărul de perechi de poli (10), L_d = L_q = 65 µH și ψ = 0,070 Wb nu sunt publicate de YASA și sunt ipoteze verificate automat față de catalog: 700 N·m la viteza de colț de 500 rad/s cer 424,5 V ≤ 462 V (= 800 V/√3), iar cu slăbire de câmp maximă, în gol, mașina ar ajunge la 16 540 rot/min ≥ 10 000 (fezabilitatea ipotezelor). K_t = 1,5·p·ψ = 1,050 N·m/A.
+
+**Limita modelului Simscape:** comanda folosește permanent i_d* = 0, fără slăbire de câmp, deci turația este limitată la cel mult 6 301 rot/min în gol (≈ 208 km/h). Ciclul P3 (50 km/h) este mult sub această limită; v_max cu slăbire de câmp este simulată în etapa 3 (simularea B).
+
+### 8.3 Corelarea calcul → bloc
+
+| Calcul (etapa) | Valoare | Bloc / parametru în model |
+|---|---|---|
+| Bateria, curba P50B (P3, P5) | 190s31p, 155 Ah, 78,5 mΩ | `Battery (Table-Based)` |
+| DC-DC: L, C, f_s, R_on (P5) | 107,1 µH, 1,78 mF, 20 kHz, 2,34 mΩ | 4 × bobină + semipunte / `Average-Value DC-DC Converter`, `Condensator DC` |
+| Invertor (P5) | 10 kHz | `PWM Generator (Three-phase, Two-level)`, `Converter (Three-Phase)` |
+| Motorul YM720 (P4, C3) | 350/700 N·m, R_s 22,5 mΩ | `PMSM` × 3 |
+| Limita de aderență / motor (P4) | 544,7 N·m | `Limitare cuplu electric` |
+| Limita de putere / motor (P4) | 172,9 kW | `Putere maxima` → P/ω |
+| Cuplul de recuperare T_rec (P4) | 426,8 N·m | `Cuplu maxim recuperare`, `Frana mecanica` |
+| Masa, raza, reductorul (P2, P4) | J_veh = 18,04 kg·m², 1:4 | `Inertie vehicul`, conversia v ↔ ω |
+| Rezistențele la înaintare (P2) | rulare 26,6 N·m, aer 2,70·10⁻⁴·ω·\|ω\| N·m | `Cuplu rezistent total` |
+| Ciclul P3 (P3) | rampă 1,807 s până la 50 km/h | `Drive Cycle Source` (`Profil de viteza`) |
+| Încărcătorul (P6) | 26,75 A, 798 V, 1,55 A | PI U/I, `PWM Generator`, logica de oprire |
+
+### 8.4 Rezultatele măsurate în MATLAB R2023b (GitHub Actions)
+
+| Mărime | Calcul | Simulare Simscape |
+|---|---|---|
+| Viteza maximă / finală pe ciclul P3 | 50 / 0 km/h | 50,33 / 0,00 km/h |
+| Tensiunea circuitului intermediar | 800 V | 796,8 … 830,2 V |
+| Curentul pe celulă | ≤ 60 A | −8,3 … 13,7 A |
+| Energie netă primită de baterie la frânare | recuperare 83,4 % din forță | 42,4 Wh |
+| i_q / i_d la pornirea cu PWM | i_q* / 0 | — A (ref. — A) / — A |
+| Cuplul măsurat (motorul din față) | cuplul comandat | — N·m (comandat — N·m) |
+| Încărcare CC | 26,75 A | — A |
+
+![Pornirea cu PWM](simulink/rezultate/pmsm_pornire_pwm.png)
+
+![Ciclul P3 cu frânare recuperativă](simulink/rezultate/pmsm_ciclu.png)
+
+În [simulink](simulink), `ruleaza_simulink` rulează modelele de proiect; exemplele de curs cu mașina de curent continuu sunt separate, în [simulink/exemple_curs](simulink/exemple_curs/README.md). Ipotezele, convenția de semn și verificările sunt descrise în [ghidul de simulare](simulink/README.md). Prezentarea de susținere: [prezentare/CCA_Prezentare_Proiect.pptx](prezentare/CCA_Prezentare_Proiect.pptx).
 
 ## 9. Concluzii
 

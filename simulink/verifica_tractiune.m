@@ -17,6 +17,8 @@ switch etapa
     case 'incarcator',test_incarcator();
     case 'pornire',test_pornire();
     case 'ciclu',test_vehicul();
+    case 'capturi',capturi_scheme();
+    case 'slabire',test_slabire();
     otherwise,error('Etapă necunoscută: %s',etapa);
 end
 end
@@ -26,6 +28,8 @@ function test_incarcator
 out=sim(mdl); idx=out.ichg.Time>0.08; I=mean(out.ichg.Data(idx));
 fprintf('CC: %.3f A (referință %.3f A), U=%.2f V\n',I,p.chargeCC,mean(out.uchg.Data(idx)));
 assert(abs(I-p.chargeCC)<0.12*p.chargeCC && out.soc.Data(end)>out.soc.Data(1));
+r=struct('I_CC_A',I,'I_CC_ref_A',p.chargeCC,'U_CC_V',mean(out.uchg.Data(idx)),'U_CV_ref_V',p.chargeCV, ...
+    'I_taiere_ref_A',p.chargeCut,'CV',struct('SOC0',{},'U_V',{},'I_A',{},'terminat',{}));
 % Două porniri independente la SOC ridicat păstrează capacitatea și timpul fizice.
 for current=[p.chargeCC/2, 0.4*p.chargeCut]
     p.soc0=interp1(p.ocv,p.soc,p.chargeCV-current*p.Rpack);
@@ -34,12 +38,14 @@ for current=[p.chargeCC/2, 0.4*p.chargeCut]
     cv=sim(entry); stable=cv.ichg.Time>0.09;
     v=mean(cv.uchg.Data(stable)); i=mean(cv.ichg.Data(stable));
     fprintf('CV: SOC0 %.6f, Ubat %.3f V, Ibat %.3f A, final=%g\n',p.soc0,v,i,cv.terminat.Data(end));
+    r.CV(end+1)=struct('SOC0',p.soc0,'U_V',v,'I_A',i,'terminat',double(cv.terminat.Data(end)));
     if current>p.chargeCut
         assert(abs(v-p.chargeCV)<0.6 && i>p.chargeCut && i<p.chargeCC && cv.terminat.Data(end)==0,'Regim CV.');
     else
         assert(cv.terminat.Data(end)==1 && abs(i)<0.2,'Terminare CC-CV.');
     end
 end
+scrie_json(r,'incarcator.json');
 end
 
 function test_pornire
@@ -59,6 +65,17 @@ assert(max(abs(sum(abc,2)))<0.1,'Curenți de fază.');
 figura_pornire(out,fullfile(fileparts(mfilename('fullpath')),'rezultate'));
 T=out.T1.Data; fprintf('Cuplu măsurat fata: %.1f N*m (cerut electric %.1f N*m)\n',mean(T(late)),mean(out.T_electric.Data(late)));
 assert(mean(T(late))>0 && abs(mean(T(late))-mean(out.T_electric.Data(late)))<0.15*abs(mean(out.T_electric.Data(late))),'Cuplul măsurat.');
+scrie_json(struct('durata_s',t(end),'omega_final_rad_s',w(end),'Ibat_medie_A',mean(ib), ...
+    'Udc_min_V',min(vc),'Udc_max_V',max(vc),'iq_A',mean(iq(late)),'iq_ref_A',mean(iqr(late)),'id_A',mean(id(late)), ...
+    'T_masurat_Nm',mean(T(late)),'T_electric_Nm',mean(out.T_electric.Data(late)), ...
+    'f_PWM_invertor_Hz',p.finv,'f_PWM_dcdc_Hz',p.fdc,'Ts_s',p.Ts),'pmsm_pornire.json');
+end
+
+function scrie_json(r,nume)
+% Rezultatele măsurate, citite de prezentare (prezentare/genereaza_prezentare.js).
+folder=fullfile(fileparts(mfilename('fullpath')),'rezultate');
+if ~exist(folder,'dir'),mkdir(folder);end
+f=fopen(fullfile(folder,nume),'w'); fprintf(f,'%s',jsonencode(r,'PrettyPrint',true)); fclose(f);
 end
 
 function figura_pornire(out,folder)
@@ -90,6 +107,60 @@ for k=1:p.N
     if size(abc,1)==3, abc=abc.'; end
     assert(size(abc,2)==3 && all(isfinite(abc),'all') && max(abs(sum(abc,2)))<0.1,'Curenți de fază.');
 end
+end
+
+function test_slabire
+% Varianta cu valori medii, accelerare la maxim până la 220 km/h: peste viteza de bază (≈ 190 km/h la
+% puterea limită) comanda trebuie să slăbească câmpul (i_d < 0), fără să depășească I_max și tensiunea.
+[mdl,p]=redeschide('cca_tractiune_YM720_mediu');
+p.profil=[0 0; 12 220; 16 220];                          % referință mai rapidă decât poate vehiculul: limite active
+ws=get_param(mdl,'ModelWorkspace'); assignin(ws,'p',p);
+out=sim(mdl);
+t=out.omega.Time; v=out.omega.Data*p.r/p.gear*3.6;
+id=out.id1.Data; iq=out.iq1.Data; vc=out.udc.Data; is=hypot(id,iq);
+r=struct('v_max_kmh',max(v),'t_0_100_s',prag(t,v,100),'t_0_200_s',prag(t,v,200),'id_min_A',min(id), ...
+    'i_max_A',max(is),'Imax_A',p.Imax,'Udc_min_V',min(vc),'Udc_max_V',max(vc));
+fprintf('Slăbire de câmp: v max %.1f km/h, 0-100 %.2f s, 0-200 %.2f s, i_d min %.0f A, |i| max %.0f A (I_max %.0f A), Udc %.0f…%.0f V\n', ...
+    r.v_max_kmh,r.t_0_100_s,r.t_0_200_s,r.id_min_A,r.i_max_A,r.Imax_A,r.Udc_min_V,r.Udc_max_V);
+assert(r.v_max_kmh>205,'Viteza nu trece de viteza de bază (%.1f km/h).',r.v_max_kmh);
+assert(r.id_min_A<-30,'Slăbirea câmpului nu este activă (i_d min %.1f A).',r.id_min_A);
+assert(r.i_max_A<1.05*p.Imax,'Curentul depășește I_max (%.0f A).',r.i_max_A);
+assert(r.Udc_min_V>0.88*p.bus && r.Udc_max_V<1.12*p.bus,'Tensiune DC.');
+scrie_json(r,'pmsm_slabire_camp.json');
+folder=fullfile(fileparts(mfilename('fullpath')),'rezultate');
+f=figure('Visible','off','Color','white','Position',[50 50 990 800]); tiledlayout(f,3,1,'TileSpacing','compact');
+nexttile; plot(t,v); ylabel('v [km/h]'); grid on; title('Accelerare la maxim cu slăbire de câmp (motorul din față)');
+nexttile; plot(t,iq,t,id,t,is,'--'); ylabel('curent [A]'); legend('i_q','i_d','|i|'); grid on;
+nexttile; plot(t,vc); ylabel('U_{dc} [V]'); xlabel('t [s]'); grid on;
+exportgraphics(f,fullfile(folder,'pmsm_slabire_camp.png'),'Resolution',150); close(f);
+end
+
+function t=prag(t,v,x)
+k=find(v>=x,1); if isempty(k), t=NaN; else, t=t(k); end
+end
+
+function capturi_scheme
+% Imaginile schemelor Simulink pentru prezentare (exact modelele din modele/, fără modificări).
+folder=fullfile(fileparts(mfilename('fullpath')),'rezultate'); if ~exist(folder,'dir'),mkdir(folder);end
+scrie_json(parametri_tractiune(),'parametri_tractiune.json');   % parametrii exacți ai modelelor, pentru prezentare
+scheme={'cca_tractiune_YM720','schema_tractiune'
+    'cca_tractiune_YM720/Fata','schema_unitate_pmsm'
+    'cca_tractiune_YM720/Fata/Comanda vectoriala','schema_foc'
+    'cca_tractiune_YM720/Reglare viteza si franare','schema_reglare_viteza'
+    'cca_tractiune_YM720/Reglare DC-DC','schema_reglare_dcdc'
+    'cca_incarcator_P50B','schema_incarcator'};
+lipsa={};
+for k=1:size(scheme,1)
+    sys=scheme{k,1}; mdl=strtok(sys,'/');
+    try
+        if ~bdIsLoaded(mdl),load_system(fullfile(fileparts(mfilename('fullpath')),'modele',[mdl '.slx']));end
+        print(['-s' sys],'-dpng','-r200',fullfile(folder,[scheme{k,2} '.png']));
+        fprintf('Schema %s -> %s.png\n',sys,scheme{k,2});
+    catch err
+        lipsa{end+1}=sprintf('%s: %s',sys,err.message); %#ok<AGROW>
+    end
+end
+assert(isempty(lipsa),'Capturi: %s',strjoin(lipsa,' / '));
 end
 
 function [mdl,p]=redeschide(mdl)
