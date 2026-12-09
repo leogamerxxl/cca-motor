@@ -31,7 +31,7 @@ for it = 1:60
 end
 in_anv = Tq <= min(M.M_max, M.P_max ./ lo) * (1 + 1e-9);
 H.n_baza = lo * 60 / (2*pi);  H.n_baza(~(in_anv & lo < M.W_max * (1 - 1e-6))) = NaN;
-H.n_baza_T0 = lo(1) * 60 / (2*pi);  H.n_baza_Tmax = lo(end) * 60 / (2*pi);
+H.n_baza_T0 = lo(1) * 60 / (2*pi);  H.n_baza_Tmax = min(H.n_baza(~isnan(H.n_baza)));   % cea mai mică, în anvelopă
 [H.eta_max, kmax] = max(L.eta(:));
 H.n_eta_max = NN(kmax);  H.T_eta_max = TT(kmax);
 H.cota_95 = sum(L.eta(:) >= 0.95) / sum(~isnan(L.eta(:)));

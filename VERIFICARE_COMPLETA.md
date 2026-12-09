@@ -117,7 +117,7 @@ folosită înainte erau 205,1 Wh/km pe FTP75 și o rezervă de 15,2 % / 32,2 % p
 |---|---|---|
 | Accelerația, 0–100 km/h | **mare** în cadrul ipotezei µ = 0,8 | e limitată de aderență: un µ de 1,2 (anvelope sport) ar da ≈ 2,5 s. Rezultatul depinde de µ, nu de motor. |
 | Viteza maximă | **mare** | e limitată de turația maximă din catalog și de raportul 1:4; puterea are rezervă (334 kW necesari la 330 km/h, 514 kW disponibili). |
-| Cuplul, curenții, tensiunile din modelul PMSM | **medie** | forma și mărimea sunt corecte (același K_t, aceleași limite), dar p, L_d, L_q, ψ nu sunt publicate de YASA: sunt ipoteze, verificate să permită 700 N·m la 500 rad/s cu 800 V și 350 kW la 10 000 rot/min (|i| ≈ 574 A < 667 A). |
+| Cuplul, curenții, tensiunile din modelul PMSM | **medie** | forma și mărimea sunt corecte (același K_t, aceleași limite), dar p, L_d, L_q, ψ nu sunt publicate de YASA: sunt ipoteze, verificate să permită 700 N·m la 500 rad/s cu 800 V și 350 kW la 10 000 rot/min (|i| ≈ 628 A < 669 A, harta PMSM d-q). |
 | Consumul (Wh/km) | **medie (±10–15 %)** | randamentul invertoarelor (98,5 %) și consumul auxiliar (600 W) sunt ipoteze; harta de pierderi a motorului este harta PMSM d-q (cote de pierderi presupuse, η_n = 96 %, p, L_d, L_q, ψ presupuse); temperatura bateriei nu este modelată. |
 | Autonomia pe P3 complet | **medie** | aceleași motive; rezultatul calitativ (rezerva < 30 % cu 3 motoare) este robust: și modelul MATLAB din etapa 3 dă 17,9 %. |
 | Încărcătorul | **mare** pentru CC/CV; timpul total vine din modelul mediu | celula are o singură rezistență (12,8 mΩ), fără dependență de temperatură. |
@@ -146,9 +146,14 @@ modelul de vehicul (forța de aderență este a vehiculului întreg).
    câmpului nu costă nimic, iar pierderile în fier rămân cele de la flux nominal. → adăugată harta PMSM d-q
    (`etapa3-tema-motor`, § 6.2), cu explicația construcției și proveniența fiecărui parametru; ea înlocuiește harta
    MCC în modelul de vehicul.
-   - Sub viteza de bază (4 936–5 985 rot/min) cele două hărți coincid.
+   - Cele două hărți coincid numai în punctul nominal, unde au fost calibrate (95,98 % față de 96,00 %).
+   - Sub viteza de bază (5 011–5 985 rot/min) pierderile în fier ale PMSM urmează fluxul statoric. La sarcină mică el
+     este cu ≈ 9 % mai mic decât la calibrare, deci PMSM-ul are cu 1,2–1,5 puncte mai mult la 50 și 100 km/h.
+     **Acest efect, nu slăbirea de câmp, a scăzut consumul vehiculului cu ≈ 2 %.**
    - La 350 kW și 10 000 rot/min PMSM-ul are 94,7 % față de 92,8 %, pentru că fluxul și pierderile în fier scad.
-   - La v_max curentul de slăbire i_d ≈ −417 A dă 6,2 kW pierderi în cupru, pe care modelul MCC nu le vedea.
+   - La v_max curentul de slăbire i_d ≈ −417 A dă 6,2 kW pierderi în cupru, dar randamentul este același (89,0 %):
+     modelul MCC avea în schimb 7,3 kW în fier. Pierderile se mută din tole în înfășurare. PMSM-ul este mai slab doar
+     la cuplu mic lângă n_max (cel mult ≈ 2 puncte).
    - Parametrii p, L_d, L_q, ψ sunt acum scriși o singură dată, în `etapa3-tema-motor/date/ipoteze_masina.json`
      (`pmsm`), și sunt citiți și de modelul Simscape.
 
@@ -174,7 +179,7 @@ Ipotezele cursului rămân cele din curs (cerute de suport), dar sunt comentate:
 ## 7. Constatări de proiectare (nu sunt erori de model)
 
 1. **Rezerva bateriei.** Cu toate cele 3 motoare cuplate la 50 km/h, pierderile de mers în gol ale motoarelor
-   (fier + frecare, ≈ 0,7 kW fiecare) sunt comparabile cu puterea la roți (5,2 kW): consumul real este 166 Wh/km, nu
+   (fier + frecare, ≈ 0,7 kW fiecare) sunt comparabile cu puterea la roți (5,2 kW): consumul real este 163,3 Wh/km, nu
    cel cu η = 0,8. Rămân 17,1 %, sub cei 30 % ceruți. Soluția AMG — decuplarea motoarelor nefolosite — este simulată
    (un singur motor activ la viteză constantă): consumul scade la 135,6 Wh/km (−17 %) și rămân 32,8 %.
 2. **Pierderile în baterie la putere maximă.** La 571 kW din baterie: 835 A la 684 V → I²R = 55 kW (≈ 10 %), cădere de

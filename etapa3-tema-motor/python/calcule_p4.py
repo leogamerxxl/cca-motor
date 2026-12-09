@@ -555,25 +555,47 @@ def tabele(R, nr_comp=None):
                     f"{ro(p['P_fv']/1e3, 3)} | {ro(100*p['eta'], 2)} | {ro(100*p['eta_mcc'], 2)} |")
     tb["pmsm_puncte"] = "\n".join(rows)
     p3, p4 = Pp[2], Pp[3]
-    L0 = mp.scalar(mp.punct_pmsm(M, Pm, M["W_max"], 1.0))
+    # comparația cu harta MCC pe aceeași grilă: sub viteza de bază (i_d = 0) și în zona de slăbire (i_d < 0)
+    with np.errstate(invalid="ignore"):
+        dEta = 100 * (Hp["eta"] - H["eta"])
+    sub_b = (Hp["id"] == 0) & np.isfinite(dEta)
+    slab = (Hp["id"] < 0) & np.isfinite(dEta)
+    d_sub_min, d_sub_max = float(np.min(dEta[sub_b])), float(np.max(dEta[sub_b]))
+    cota_mai_slab = float(np.mean(dEta[slab] < 0))
+    d_slab_min = float(np.min(dEta[slab]))
+    col = dEta[:, -1]
+    neg = np.where(np.isfinite(col) & (col < 0))[0]
+    T_echiv = float(Hp["T"][neg[-1] + 1]) if len(neg) else 0.0     # la n_max: peste acest cuplu PMSM-ul este mai bun
+    L3 = mp.scalar(mp.punct_pmsm(M, Pm, M["W_max"], p3["T"]))
     tb["pmsm_harta"] = (
         f"Randamentul maxim al hărții PMSM este **η_max = {ro(100*Hp['eta_max'], 2)} %** la n = {ro(Hp['n_eta_max'], 0)} rot/min, "
         f"T_ax = {ro(Hp['T_eta_max'], 0)} Nm; zona cu η ≥ 95 % ocupă {ro(100*Hp['cota_95'], 1)} % din domeniu "
-        f"(modelul MCC: {ro(100*H['cota_95'], 1)} %). Viteza de bază scade de la {ro(Hp['n_baza_T0'], 0)} rot/min în gol la "
-        f"{ro(Hp['n_baza_Tmax'], 0)} rot/min la M_max (căderea de tensiune ω_e·L_q·i_q crește cu cuplul). Toată anvelopa din catalog "
-        f"este realizabilă cu U_dc = {ro(Pm['U_dc'], 0)} V și |i| ≤ {ro(Pm['I_max'], 0)} A (curentul maxim pe hartă: "
+        f"(modelul MCC: {ro(100*H['cota_95'], 1)} %). În anvelopa din catalog viteza de bază scade de la {ro(Hp['n_baza_T0'], 0)} rot/min "
+        f"în gol la {ro(Hp['n_baza_Tmax'], 0)} rot/min la cuplu mare (căderea de tensiune ω_e·L_q·i_q crește cu cuplul); la M_max "
+        f"limita de tensiune nu este atinsă înainte de viteza de colț, deci nu există slăbire de câmp la cuplul maxim. Toată anvelopa "
+        f"din catalog este realizabilă cu U_dc = {ro(Pm['U_dc'], 0)} V și |i| ≤ {ro(Pm['I_max'], 0)} A (curentul maxim pe hartă: "
         f"{ro(Hp['I_max_harta'], 1)} A; i_d minim: {ro(Hp['id_min'], 0)} A).\n\n"
-        f"Diferența față de modelul MCC vine din slăbirea de câmp. (1) La putere mare și turație mare PMSM-ul are randament mai bun "
-        f"(punctul 3: {ro(100*p3['eta'], 1)} % față de {ro(100*p3['eta_mcc'], 1)} %) deoarece fluxul statoric scade la "
-        f"ψ_s ≈ {ro(100*mp.scalar(mp.punct_pmsm(M, Pm, M['W_max'], p3['T']))['psi_s']/Pm['psi_s_n'], 0)} % din cel nominal, deci "
-        f"pierderile în fier scad la {ro(p3['P_Fe']/1e3, 2)} kW (MCC: {ro(R['puncte'][2]['P_Fe']/1e3, 2)} kW, flux considerat constant). "
-        f"(2) La turație mare și cuplu mic PMSM-ul are randament mai slab: curentul i_d necesar doar pentru a ține tensiunea sub "
-        f"limită produce pierderi în cupru fără cuplu. La n_max și 1 Nm, i_d = {ro(L0['id'], 0)} A dă P_Cu = "
-        f"{ro(L0['P_Cu']/1e3, 2)} kW, iar la v_max (punctul 4) {ro(p4['P_Cu']/1e3, 2)} kW din {ro(p4['P_Cu']/1e3+p4['P_Fe']/1e3+p4['P_fv']/1e3, 2)} kW "
-        f"de pierderi sunt în cupru, cu i_d = {ro(p4['id'], 0)} A. Modelul MCC echivalent nu are curent de axă d și nu vede "
-        f"această pierdere. (3) Sub viteza de bază i_d = 0 și cele două modele coincid aproape exact (punctul nominal: "
-        f"{ro(100*Pp[0]['eta'], 2)} % față de {ro(100*Pp[0]['eta_mcc'], 2)} %; diferența vine din cuplul pierderilor mecanice, "
-        f"inclus în i_q).")
+        f"**De unde vin diferențele față de harta MCC.** Cele două hărți coincid numai în punctul nominal "
+        f"({ro(100*Pp[0]['eta'], 2)} % față de {ro(100*Pp[0]['eta_mcc'], 2)} %), unde au fost calibrate. Două efecte le despart:\n\n"
+        f"1. *Pierderile în fier urmează fluxul statoric* ψ_s, nu fluxul nominal. Referința ψ_s,n = {ro(Pm['psi_s_n']*1e3, 1)} mWb "
+        f"include reacția indusului la sarcina nominală (L_q·i_q,n). La sarcină mică ψ_s ≈ ψ = {ro(Pm['psi']*1e3, 0)} mWb, deci "
+        f"P_Fe este cu ≈ {ro(100*(1-(Pm['psi']/Pm['psi_s_n'])**2), 0)} % mai mic (100 km/h: {ro(Pp[4]['P_Fe']/1e3, 2)} kW față de "
+        f"{ro(R['puncte'][4]['P_Fe']/1e3, 2)} kW) și PMSM-ul are cu 1,2–1,5 puncte mai mult la 50 și 100 km/h "
+        f"({ro(100*Pp[5]['eta'], 1)} față de {ro(100*Pp[5]['eta_mcc'], 1)} %, {ro(100*Pp[4]['eta'], 1)} față de "
+        f"{ro(100*Pp[4]['eta_mcc'], 1)} %). La M_max fluxul statoric crește ({ro(Pp[1]['P_Fe']/1e3, 2)} kW față de "
+        f"{ro(R['puncte'][1]['P_Fe']/1e3, 2)} kW) și PMSM-ul are cu {ro(100*(Pp[1]['eta_mcc']-Pp[1]['eta']), 1)} puncte mai puțin. "
+        f"Pe toată zona de sub viteza de bază diferența este între {ro(d_sub_min, 1)} și +{ro(d_sub_max, 1)} puncte. **Acest efect, nu "
+        f"slăbirea de câmp, schimbă consumul vehiculului** (ciclurile urbane și 50 km/h sunt sub viteza de bază).\n"
+        f"2. *Slăbirea de câmp* (peste viteza de bază). La putere mare fluxul statoric scade (la n_max și P_max ψ_s ≈ "
+        f"{ro(100*L3['psi_s']/Pm['psi_s_n'], 0)} % din cel nominal), deci pierderile în fier scad la {ro(p3['P_Fe']/1e3, 2)} kW "
+        f"(MCC: {ro(R['puncte'][2]['P_Fe']/1e3, 2)} kW) și PMSM-ul are {ro(100*p3['eta'], 1)} % față de {ro(100*p3['eta_mcc'], 1)} %. "
+        f"Curentul i_d < 0 produce însă pierderi în cupru fără cuplu: la v_max (punctul 4) {ro(p4['P_Cu']/1e3, 2)} kW din "
+        f"{ro((p4['P_Cu']+p4['P_Fe']+p4['P_fv'])/1e3, 2)} kW sunt în cupru (i_d = {ro(p4['id'], 0)} A), dar randamentul rămâne practic "
+        f"același ({ro(100*p4['eta'], 2)} % față de {ro(100*p4['eta_mcc'], 2)} %), pentru că modelul MCC are în schimb pierderi în fier "
+        f"la flux nominal ({ro(R['puncte'][3]['P_Fe']/1e3, 2)} kW). Pierderile doar se mută din fier în cupru (deci din tolă în "
+        f"înfășurare, ceea ce contează pentru încălzire). PMSM-ul este mai slab numai într-o fâșie îngustă la cuplu mic și turație "
+        f"mare: {ro(100*cota_mai_slab, 0)} % din zona de slăbire, cu cel mult {ro(-d_slab_min, 1)} puncte; la n_max el devine mai bun "
+        f"de la ≈ {ro(T_echiv, 0)} Nm în sus.")
     p3, p4, p5, p6 = P[2], P[3], P[4], P[5]
     pal = {x["N_activ"]: x for x in C["palier"]}
     tb["puncte_text"] = (
@@ -609,8 +631,10 @@ def tabele(R, nr_comp=None):
         f"({ro(M['R_a']*M['I_max']**2/1e3, 1)} kW) încălzesc în primul rând înfășurarea, care are doar o parte din masa motorului, deci "
         "temperatura ei crește de mai multe ori mai mult decât media; de aceea vârful de 30 s este limitat de răcirea cu ulei și de "
         f"temperatura inițială. La v_max modelul dă {ro(Hc['vmax']['SP']/1e3, 1)} kW pierderi pe motor, mai mult decât la punctul nominal "
-        f"({ro(M['SP_n']/1e3, 1)} kW), din cauza pierderilor în fier la turație mare (o estimare acoperitoare – cu slăbirea câmpului ele "
-        "sunt mai mici); rularea îndelungată cu v_max este deci limitată termic, nu de putere.",
+        f"({ro(M['SP_n']/1e3, 1)} kW). Harta PMSM (§ 6.2) dă practic același total la v_max "
+        f"({ro((R['puncte_pmsm'][3]['P_Cu']+R['puncte_pmsm'][3]['P_Fe']+R['puncte_pmsm'][3]['P_fv'])/1e3, 1)} kW), dar jumătate din el "
+        f"este în cupru ({ro(R['puncte_pmsm'][3]['P_Cu']/1e3, 1)} kW, din curentul de slăbire i_d), adică în înfășurare, nu în tole; "
+        "rularea îndelungată cu v_max este deci limitată termic, nu de putere.",
     ])
     A, Bz, D = Z["A"], Z["B"], Z["D"]
     tb["simulari"] = "\n".join([

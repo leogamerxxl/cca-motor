@@ -143,7 +143,7 @@ Ecuațiile din curs, pentru un motor:
 | Împărțirea pierderilor la n_n | Cu 50 % / Fe 35 % / mecanice 15 % | în domeniul din literatură, 40–55 / 30–50 / 10–25 %: Mahmoudi et al., IEEE TIA 2017, Tab. I (43/30/24 %); Hong et al., Energies 2024 (YASA, Cu 43 %, fier și curenți turbionari 48 %) |
 | P_Fe(n_max)/P_Fe(n_n) | 3,0 | tabla NO20 (Tata Hi-Lite NO20-1300H): 2,8–3,0 la inducție constantă (cu slăbire de câmp raportul real este mai mic) |
 | P_fv(n_max)/P_fv(n_n) | 3,5 | rulmenți ∝ n^1,6 (modelul SKF) → 3,1; ventilație ∝ Ω³ (NASA TN D-4849); domeniu 3,1–4,7 |
-| τ_a = L_a/R_a | 8 ms | YASA Y750R: L = 245 µH, R = 25 mΩ → 9,8 ms la 20 °C, ≈ 8 ms cu înfășurarea caldă; τ se păstrează la trecerea PMSM → MCC |
+| τ_a = L_a/R_a | 8 ms | YASA Y750R: L = 245 µH, R = 25 mΩ → 9,8 ms la 20 °C, ≈ 8 ms cu înfășurarea caldă. Valoarea servește numai echivalentului MCC (L_a = τ_a·R_a); modelul d-q al YM720 din § 6.2 are L_d/R_s = 65 µH / 22,5 mΩ ≈ 2,9 ms (vezi acolo de ce L_d este mai mic decât la Y750R) |
 | J_rotor | 0,2 kg·m² | estimare (YASA nu publică inerția): scalare după EMRAX 228/268 (≈ 0,24, limită superioară) |
 | c (căldura specifică medie) | 500 J/(kg·K) | NIST: Cu 385, Fe ≈ 449, Al ≈ 897; NdFeB 460 (Arnold); repartiția maselor YASA (Taran et al., 2022) + carcasă de aluminiu → 515–580; ales acoperitor 500 |
 
@@ -272,9 +272,12 @@ R_s, K_H, K_F, T_m0 și F_m; diferența de 0,02 puncte vine din cuplul pierderil
 verificare este paritatea: MATLAB/Octave și Python dau aceleași valori, cu 0 diferențe în comparația de mai sus.
 
 <!-- AUTO:pmsm_harta -->
-Randamentul maxim al hărții PMSM este **η_max = 96,22 %** la n = 6 083 rot/min, T_ax = 371 Nm; zona cu η ≥ 95 % ocupă 34,9 % din domeniu (modelul MCC: 23,8 %). Viteza de bază scade de la 5 985 rot/min în gol la 4 936 rot/min la M_max (căderea de tensiune ω_e·L_q·i_q crește cu cuplul). Toată anvelopa din catalog este realizabilă cu U_dc = 800 V și |i| ≤ 669 A (curentul maxim pe hartă: 668,7 A; i_d minim: −537 A).
+Randamentul maxim al hărții PMSM este **η_max = 96,22 %** la n = 6 083 rot/min, T_ax = 371 Nm; zona cu η ≥ 95 % ocupă 34,9 % din domeniu (modelul MCC: 23,8 %). În anvelopa din catalog viteza de bază scade de la 5 985 rot/min în gol la 5 011 rot/min la cuplu mare (căderea de tensiune ω_e·L_q·i_q crește cu cuplul); la M_max limita de tensiune nu este atinsă înainte de viteza de colț, deci nu există slăbire de câmp la cuplul maxim. Toată anvelopa din catalog este realizabilă cu U_dc = 800 V și |i| ≤ 669 A (curentul maxim pe hartă: 668,7 A; i_d minim: −537 A).
 
-Diferența față de modelul MCC vine din slăbirea de câmp. (1) La putere mare și turație mare PMSM-ul are randament mai bun (punctul 3: 94,7 % față de 92,8 %) deoarece fluxul statoric scade la ψ_s ≈ 56 % din cel nominal, deci pierderile în fier scad la 2,43 kW (MCC: 7,88 kW, flux considerat constant). (2) La turație mare și cuplu mic PMSM-ul are randament mai slab: curentul i_d necesar doar pentru a ține tensiunea sub limită produce pierderi în cupru fără cuplu. La n_max și 1 Nm, i_d = −433 A dă P_Cu = 6,32 kW, iar la v_max (punctul 4) 6,18 kW din 12,39 kW de pierderi sunt în cupru, cu i_d = −417 A. Modelul MCC echivalent nu are curent de axă d și nu vede această pierdere. (3) Sub viteza de bază i_d = 0 și cele două modele coincid aproape exact (punctul nominal: 95,98 % față de 96,00 %; diferența vine din cuplul pierderilor mecanice, inclus în i_q).
+**De unde vin diferențele față de harta MCC.** Cele două hărți coincid numai în punctul nominal (95,98 % față de 96,00 %), unde au fost calibrate. Două efecte le despart:
+
+1. *Pierderile în fier urmează fluxul statoric* ψ_s, nu fluxul nominal. Referința ψ_s,n = 73,3 mWb include reacția indusului la sarcina nominală (L_q·i_q,n). La sarcină mică ψ_s ≈ ψ = 70 mWb, deci P_Fe este cu ≈ 9 % mai mic (100 km/h: 1,22 kW față de 1,34 kW) și PMSM-ul are cu 1,2–1,5 puncte mai mult la 50 și 100 km/h (71,9 față de 70,4 %, 76,6 față de 75,3 %). La M_max fluxul statoric crește (3,18 kW față de 2,52 kW) și PMSM-ul are cu 0,3 puncte mai puțin. Pe toată zona de sub viteza de bază diferența este între −0,8 și +2,6 puncte. **Acest efect, nu slăbirea de câmp, schimbă consumul vehiculului** (ciclurile urbane și 50 km/h sunt sub viteza de bază).
+2. *Slăbirea de câmp* (peste viteza de bază). La putere mare fluxul statoric scade (la n_max și P_max ψ_s ≈ 56 % din cel nominal), deci pierderile în fier scad la 2,43 kW (MCC: 7,88 kW) și PMSM-ul are 94,7 % față de 92,8 %. Curentul i_d < 0 produce însă pierderi în cupru fără cuplu: la v_max (punctul 4) 6,18 kW din 12,39 kW sunt în cupru (i_d = −417 A), dar randamentul rămâne practic același (88,95 % față de 89,01 %), pentru că modelul MCC are în schimb pierderi în fier la flux nominal (7,34 kW). Pierderile doar se mută din fier în cupru (deci din tolă în înfășurare, ceea ce contează pentru încălzire). PMSM-ul este mai slab numai într-o fâșie îngustă la cuplu mic și turație mare: 7 % din zona de slăbire, cu cel mult 2,0 puncte; la n_max el devine mai bun de la ≈ 118 Nm în sus.
 <!-- /AUTO:pmsm_harta -->
 
 ![Harta de randament PMSM](figuri/c3_harta_randament_pmsm.png)
@@ -312,7 +315,14 @@ Pașii de calcul, ca hărți intermediare:
 - Nu sunt modelate: saturația, armonicile PWM, pierderile în magneți și pierderile invertorului (acestea sunt
   incluse separat, ca randament constant, în modelul de vehicul).
 - Rezultatul cel mai sensibil este randamentul la viteză mare și cuplu mic. El depinde direct de ψ/L_d, adică de
-  cât i_d trebuie pentru slăbire. O mașină cu ψ mai mic sau L_d mai mare ar pierde mai puțin acolo.
+  cât i_d trebuie pentru slăbire. Cu un L_d mai mare ar fi nevoie de mai puțin i_d pentru aceeași reducere a fluxului.
+- De ce L_d = 65 µH și nu 245 µH, cât are Y750R: cu ψ = 0,07 Wb și p = 10, 245 µH ar cere la viteza de colț
+  (500 rad/s) o cădere ω_e·L_q·I_max ≈ 5 000·245·10⁻⁶·667 ≈ 820 V, mult peste V_m = 439 V. Cuplul maxim din
+  catalog nu ar mai fi realizabil cu 800 V. YM720 este o mașină mai mică, cu altă înfășurare, deci inductanța
+  Y750R nu se poate prelua direct; 65 µH este valoarea care face catalogul realizabil cu fluxul ales.
+- Comanda vectorială din Simulink folosește o formă simplificată a aceleiași legi: ψ_disp = k_V·U_dc/(√3·ω_e), fără
+  căderea pe R_s. Ea cere un i_d puțin mai mic decât harta (la n_max și P_max: −518 A față de −540 A), iar tensiunea
+  reală ajunge la ≈ 451 V în loc de 439 V. Diferența intră în rezerva de 5 % a lui k_V (U_dc/√3 = 462 V).
 
 ## 7. Caracteristicile mecanice n = f(T_ax)
 
@@ -335,7 +345,7 @@ Un motor: m = 33 kg, c = 500 J/(kg·K) → m·c = 16 500 J/K; calcul adiabatic (
 | Rulare cu v_max (9 577 rot/min, 99,5 Nm) | 12,32 kW (η = 89,0 %) | 1 min | 739 kJ | 44,8 K/min |
 | Ciclul P3, palier 50 km/h (1 516 rot/min, 11,1 Nm) | 742 W (η = 70,4 %) | 11,14 h | 29,8 MJ | – (regim permanent: răcirea evacuează 742 W) |
 
-Media pe motor nu arată încălzirea locală: la vârful de 30 s pierderile în cupru (14,7 kW) încălzesc în primul rând înfășurarea, care are doar o parte din masa motorului, deci temperatura ei crește de mai multe ori mai mult decât media; de aceea vârful de 30 s este limitat de răcirea cu ulei și de temperatura inițială. La v_max modelul dă 12,3 kW pierderi pe motor, mai mult decât la punctul nominal (7,5 kW), din cauza pierderilor în fier la turație mare (o estimare acoperitoare – cu slăbirea câmpului ele sunt mai mici); rularea îndelungată cu v_max este deci limitată termic, nu de putere.
+Media pe motor nu arată încălzirea locală: la vârful de 30 s pierderile în cupru (14,7 kW) încălzesc în primul rând înfășurarea, care are doar o parte din masa motorului, deci temperatura ei crește de mai multe ori mai mult decât media; de aceea vârful de 30 s este limitat de răcirea cu ulei și de temperatura inițială. La v_max modelul dă 12,3 kW pierderi pe motor, mai mult decât la punctul nominal (7,5 kW). Harta PMSM (§ 6.2) dă practic același total la v_max (12,4 kW), dar jumătate din el este în cupru (6,2 kW, din curentul de slăbire i_d), adică în înfășurare, nu în tole; rularea îndelungată cu v_max este deci limitată termic, nu de putere.
 <!-- /AUTO:incalzire -->
 
 Limitele de temperatură date de YASA (Installation Guide 2021, sec. 8.4–8.5): reducerea cuplului începe la 140 °C în
@@ -418,7 +428,8 @@ convertoarele și sistemul complet se construiesc automat cu scripturile din [`.
 - Convertoarele au randamente constante în modelul de ansamblu (pierderile la sarcină mică și la turație zero nu sunt
   modelate), deci randamentul la 50 km/h este o limită superioară.
 - Curenții echivalentului MCC (de exemplu I_max ≈ 464 A) nu sunt curenții de fază ai invertorului trifazat real
-  (≈ 700 A vârf la 350 kW); ondulația curentului calculată cu L_a = τ_a·R_a este și ea mai mică decât în mașina reală.
-- La v_max t.e.m. corespunzătoare fluxului nominal ar fi ≈ 2·U_dc: la o oprire a invertorului la viteză mare este nevoie
+  (harta PMSM: 669 A vârf la M_max, 628 A la P_max și n_max); ondulația curentului calculată cu L_a = τ_a·R_a este și ea mai mică decât în mașina reală.
+- La n_max t.e.m. a magneților este ω_e·ψ = 733 V vârf pe fază, adică ≈ 1 270 V între faze ≈ 1,6·U_dc (modelul PMSM;
+  echivalentul MCC dă ≈ 2·U_dc): la o oprire a invertorului la viteză mare este nevoie
   de o protecție (de exemplu scurtcircuit activ al înfășurărilor), ca tensiunea indusă să nu depășească tensiunea
   tranzistoarelor.

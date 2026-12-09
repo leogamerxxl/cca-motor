@@ -75,7 +75,7 @@ const RIDES = {
   bms: [0, 0, 95],
   senzori: [0, 0, 75],
   bare: [0, 0, 60],
-  latP: [0, 50, 0],
+  latP: [0, 70, 0],
   latM: [0, -50, 0],
   capP: [60, 0, 0],
   capM: [-40, 0, 0],
@@ -484,8 +484,8 @@ function nutItem(x, y) {
     const lz = [24, 62];
     const fy = YF + 0.8;
     const frame = k.pathOf([[194, fy, lz[0] + 4], [346, fy, lz[0] + 4], [346, fy, lz[1] - 4], [194, fy, lz[1] - 4]].map(at), true);
-    const rules = [0, 1, 2].map((i) => k.segment([204, fy, lz[0] + 18 - i * 5.5], [300 - i * 30, fy, lz[0] + 18 - i * 5.5], P)).join("");
-    const text = k.faceTextSvg(k.sideMatrix([204, fy], lz[1] - 9, P, "left"), "10S31P · 36 V", { size: 8, tone: "mid" });
+    const rules = [0, 1, 2].map((i) => k.segment([204, fy, lz[0] + 17 - i * 5.5], [300 - i * 30, fy, lz[0] + 17 - i * 5.5], P)).join("");
+    const text = k.faceTextSvg(k.sideMatrix([204, fy], lz[1] - 14, P, "left"), "10S31P · 36 V", { size: 8, tone: "mid" });
     const screws = [[192.6, lz[0] + 1.8], [347.4, lz[0] + 1.8], [192.6, lz[1] - 1.8], [347.4, lz[1] - 1.8]].map(([x, z]) => at([x, fy, z]));
     slabItem("laterale", LBL, lz[0], lz[1] - lz[0], { ride: "latP", tone: "lo", steps: 2, bevel: 0, name: "laterale.label", bias: 0.2, extra: Ln(frame, { tone: "faint" }) + Ln(rules, { tone: "lo", free: true }) + text + Dots(screws, { size: 0.42 }) });
   }

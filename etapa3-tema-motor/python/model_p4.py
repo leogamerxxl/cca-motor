@@ -590,7 +590,7 @@ def harta_randament_pmsm(M, P, n_puncte=120):
     H["T_eta_max"] = float(TT.flatten(order="F")[kmax])
     H["cota_95"] = float(np.sum(L["eta"] >= 0.95) / np.sum(~np.isnan(L["eta"])))
     H["n_baza_T0"] = float(lo[0] * RPM)
-    H["n_baza_Tmax"] = float(lo[-1] * RPM)
+    H["n_baza_Tmax"] = float(np.nanmin(H["n_baza"]))   # cea mai mică viteză de bază în anvelopa din catalog
     H["I_max_harta"] = float(np.nanmax(H["I"]))
     H["id_min"] = float(np.nanmin(H["id"]))
     H["U_max_harta"] = float(np.nanmax(H["U"]))

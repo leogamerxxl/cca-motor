@@ -5,7 +5,7 @@ function [mdl,pv] = model_vehicul(pv)
 %   - Drive Cycle Source (Powertrain Blockset): ciclul de viteză (FTP75, WLTP sau ciclul P3 propriu);
 %   - regulatorul de viteză PI cu ieșirea între -1 (frânare / generator) și 1 (motor), ca în C4;
 %   - limitele motoarelor (cuplul la aderență, puterea sistemului, n_max) = protecția motoarelor;
-%   - pierderile fiecărui YM720 dintr-un tabel 2-D calculat cu modelul de pierderi din C3 (etapa 3);
+%   - pierderile fiecărui YM720 dintr-un tabel 2-D calculat cu harta PMSM d-q (etapa 3, § 6.2);
 %   - randamentul invertoarelor și al DC-DC-ului, consumul sistemelor auxiliare (12 V);
 %   - Datasheet Battery (Powertrain Blockset) cu curba celulei Molicel P50B, 190s31p;
 %   - vehiculul: masa (cu inerția rotoarelor), rulare, aerodinamică, panta drumului, aderență.
@@ -106,20 +106,20 @@ G('Acceleratie','1/pv.Mech','Forta neta/1');
 W('Acceleratie/1','Viteza vehicul/1');
 B('Distanta','simulink/Continuous/Integrator'); W('Viteza vehicul/1','Distanta/1');
 
-%% Motoarele: cuplul pe motor, pierderile (tabel C3), puterea electrică
+%% Motoarele: cuplul pe motor, pierderile (tabel din harta PMSM), puterea electrică
 G('Cuplu din tractiune','pv.r/(pv.gear*pv.eta_rd*pv.N)','Forta motoare/1');
 G('Cuplu din recuperare','pv.r*pv.eta_rd/(pv.gear*pv.N)','Frana electrica/1');
 B('Cuplu pe motor','simulink/Math Operations/Sum','Inputs','++');
 W('Cuplu din tractiune/1','Cuplu pe motor/1'); W('Cuplu din recuperare/1','Cuplu pe motor/2');
 B('|Cuplu|','simulink/Math Operations/Abs'); W('Cuplu pe motor/1','|Cuplu|/1');
 G('Turatie motor [rpm]','30/pi','Viteza motor [rad_s]/1');
-B('Pierderi motor (C3)','simulink/Lookup Tables/2-D Lookup Table','BreakpointsForDimension1','pv.loss_T', ...
+B('Pierderi motor (harta PMSM)','simulink/Lookup Tables/2-D Lookup Table','BreakpointsForDimension1','pv.loss_T', ...
     'BreakpointsForDimension2','pv.loss_n','Table','pv.loss_W','ExtrapMethod','Clip');
-W('|Cuplu|/1','Pierderi motor (C3)/1'); W('Turatie motor [rpm]/1','Pierderi motor (C3)/2');
+W('|Cuplu|/1','Pierderi motor (harta PMSM)/1'); W('Turatie motor [rpm]/1','Pierderi motor (harta PMSM)/2');
 B('Putere mecanica','simulink/Math Operations/Product','Inputs','2');
 W('Cuplu pe motor/1','Putere mecanica/1'); W('Viteza motor [rad_s]/1','Putere mecanica/2');
 B('Putere electrica motor','simulink/Math Operations/Sum','Inputs','++');
-W('Putere mecanica/1','Putere electrica motor/1'); W('Pierderi motor (C3)/1','Putere electrica motor/2');
+W('Putere mecanica/1','Putere electrica motor/1'); W('Pierderi motor (harta PMSM)/1','Putere electrica motor/2');
 G('Putere invertoare (c.c.)','pv.N','Putere electrica motor/1');
 % Invertoare + DC-DC: la tracțiune bateria dă P/η, la recuperare primește P·η
 G('P div eta','1/pv.eta_conv','Putere invertoare (c.c.)/1'); G('P x eta','pv.eta_conv','Putere invertoare (c.c.)/1');
@@ -158,7 +158,7 @@ B('Energie baterie [J]','simulink/Continuous/Integrator'); W('Putere baterie/1',
 %% Semnale salvate și osciloscoape
 jurnal('Alegere ciclu/1','v_ref'); jurnal('Viteza vehicul/1','v'); jurnal('Comanda/1','comanda');
 jurnal('Distanta/1','distanta'); jurnal('Cuplu pe motor/1','T_motor'); jurnal('Turatie motor [rpm]/1','n_motor');
-jurnal('Pierderi motor (C3)/1','P_pierderi_motor'); jurnal('Putere baterie/1','P_bat'); jurnal('Curent baterie/1','I_bat');
+jurnal('Pierderi motor (harta PMSM)/1','P_pierderi_motor'); jurnal('Putere baterie/1','P_bat'); jurnal('Curent baterie/1','I_bat');
 jurnal(sprintf('Baterie P50B 190s31p/%d',nout),'U_bat'); jurnal('SOC (numarare sarcina)/1','soc');
 jurnal('Energie baterie [J]/1','E_bat'); jurnal('Frana mecanica/1','F_frana_mecanica');
 jurnal('Frana electrica/1','F_frana_electrica'); jurnal('Forta motoare/1','F_motoare'); jurnal('Acceleratie/1','a');

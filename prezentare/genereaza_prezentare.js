@@ -604,15 +604,15 @@ if (E3.harta_pmsm) { // Harta PMSM: parametri și algoritm
 }
 if (E3.harta_pmsm) { // Harta PMSM: rezultat
   const HP = E3.harta_pmsm, PP = E3.puncte_pmsm;
-  const s = slide(); title(s, `Harta PMSM: η_max = ${f(HP.eta_max * 100, 1)} %, iar slăbirea de câmp costă curent`, 'C3');
+  const s = slide(); title(s, `Harta PMSM: η_max = ${f(HP.eta_max * 100, 1)} %; slăbirea de câmp mută pierderile în cupru`, 'C3');
   figure(s, 'etapa3-tema-motor/figuri/c3_harta_randament_pmsm.png', { x: MX, y: 1.3, w: 5.9, h: 5.0 }, 'Harta de randament PMSM a unui YM720 (model d-q)');
   figure(s, 'etapa3-tema-motor/figuri/c3_harta_pmsm_constructie.png', { x: 6.75, y: 1.3, w: 6.0, h: 3.3 }, 'Pașii: i_d, |i|, |v|, P_Cu, P_Fe, diferența față de MCC');
   bullets(s, [
-    ['Sub viteza de bază', `(${f(HP.n_baza_Tmax, 0)}–${f(HP.n_baza_T0, 0)} rot/min): i_d = 0, iar harta PMSM coincide cu cea MCC (nominal ${f(PP[0].eta * 100, 1)} %).`],
+    ['Sub viteza de bază', `(${f(HP.n_baza_Tmax, 0)}–${f(HP.n_baza_T0, 0)} rot/min), i_d = 0, dar P_Fe urmează fluxul statoric: la 50 și 100 km/h PMSM-ul are ${f(PP[5].eta * 100, 1)} și ${f(PP[4].eta * 100, 1)} % față de ${f(E3.puncte[5].eta * 100, 1)} și ${f(E3.puncte[4].eta * 100, 1)} % (MCC). Asta a scăzut consumul cu ≈ 2 %.`],
     ['Putere mare la n_max:', `${f(PP[2].eta * 100, 1)} % față de ${f(E3.puncte[2].eta * 100, 1)} % (MCC), pentru că fluxul scade și pierderile în fier scad odată cu el.`],
-    ['Cuplu mic la turație mare:', `i_d ≈ ${f(PP[3].id, 0)} A doar pentru tensiune, deci ${f(PP[3].P_Cu / 1000, 1)} kW pierderi în cupru la v_max; MCC nu vede această pierdere.`],
-  ], { x: 6.75, y: 4.75, w: 6.0, h: 2.1 }, 12);
-  note(s, 'Linia portocalie este viteza de bază: punctele de la dreapta ei au nevoie de curent negativ pe axa d ca tensiunea să rămână sub 0,95·U_dc/√3. Zona cu randament peste 95 % este mai mare decât în modelul MCC, dar randamentul la cuplu mic și viteză mare este mai slab. Diferențele vin din fizica PMSM: fluxul magneților nu se poate reduce, deci slăbirea se plătește cu curent. Aceasta este harta care intră în modelul de vehicul (consum FTP75 și autonomie).');
+    ['La v_max:', `i_d ≈ ${f(PP[3].id, 0)} A doar pentru tensiune, deci ${f(PP[3].P_Cu / 1000, 1)} kW în cupru; randamentul rămâne ${f(PP[3].eta * 100, 1)} % (MCC ${f(E3.puncte[3].eta * 100, 1)} %): pierderile trec din fier în înfășurare.`],
+  ], { x: 6.75, y: 4.7, w: 6.0, h: 2.2 }, 11);
+  note(s, 'Linia portocalie este viteza de bază: punctele de la dreapta ei au nevoie de curent negativ pe axa d ca tensiunea să rămână sub 0,95·U_dc/√3. Zona cu randament peste 95 % este mai mare decât în modelul MCC. Cele două hărți coincid numai în punctul nominal, unde au fost calibrate. Sub viteza de bază pierderile în fier urmează fluxul statoric, care la sarcină mică este cu aproximativ 9 % mai mic decât la calibrare; de aici vine câștigul la 50 și 100 km/h. Peste viteza de bază fluxul magneților nu se poate reduce, deci slăbirea se plătește cu curent: pierderile trec din fier în cupru, iar PMSM-ul este mai slab doar la cuplu mic lângă n_max (cel mult 2 puncte). Aceasta este harta care intră în modelul de vehicul (consum FTP75 și autonomie).');
 }
 { // Frânarea recuperativă
   const s = slide(); title(s, 'Frânarea recuperativă: cât preiau motoarele', 'P4', C.green);
@@ -845,7 +845,7 @@ divider(6, 'Simulare', 'Modelul echivalent (MATLAB) · modelul Simscape cu PMSM 
   box(s, xs[1], y1, bw, hB, 'PI viteză (șoferul)', C.green, 'ieșire −1 … 1, ca în C4');
   box(s, xs[2], y1, bw, hB, 'Limitele motoarelor', C.teal, `${f(P.Tdrive, 1)} N·m · ${f(P.Pdrive / 1000, 1)} kW · ${f(MOT.n_max_rpm)} rot/min`);
   box(s, xs[3], y1, bw, hB, 'Vehicul', C.ink, 'M_ech · rulare · aer · pantă · aderență');
-  box(s, xs[3], y2, bw, hB, 'Pierderi PMSM', C.teal, 'tabel 2-D C3: cuplu × turație');
+  box(s, xs[3], y2, bw, hB, 'Pierderi PMSM', C.teal, 'tabel 2-D din harta PMSM d-q: cuplu × turație');
   box(s, xs[2], y2, bw, hB, 'Invertor × DC-DC', C.amber, `98,5 % × ${f(D.eta_calc * 100, 1)} %`);
   box(s, xs[1], y2, bw, hB, 'Auxiliare 12 V', C.amber, '600 W prin DC-DC de 95 %');
   box(s, xs[0], y2, bw, hB, 'Datasheet Battery', C.amber, `P50B · Ns = ${P.Ns} · Np = ${P.Np}`);
@@ -859,7 +859,7 @@ divider(6, 'Simulare', 'Modelul echivalent (MATLAB) · modelul Simscape cu PMSM 
   stat(s, MX, 4.6, 3.9, 1.35, fsci(soc, 1), 'SOC bloc Datasheet Battery − SOC numărare de sarcină (ciclul P3 complet)', C.green);
   stat(s, MX + 4.1, 4.6, 3.9, 1.35, `${f(P.Ns)}s${f(P.Np)}p`, 'tabelul OCV(SOC) al celulei P50B, R = 12,8 mΩ (fișa v1.1)', C.amber);
   stat(s, MX + 8.2, 4.6, 3.9, 1.35, '10 ms', `pas fix: ciclul P3 complet (${has(VA) ? f(VA.distanta_km, 0) : '—'} km) în secunde`, C.teal);
-  s.addText('Aceleași date ca modelul cu PMSM (parametri_tractiune), plus harta de pierderi C3; fără comutație și curenți de fază, de aceea poate rula cicluri de ore.',
+  s.addText('Aceleași date ca modelul cu PMSM (parametri_tractiune), plus harta de pierderi PMSM d-q (etapa 3, § 6.2); fără comutație și curenți de fază, de aceea poate rula cicluri de ore.',
     { x: MX, y: 6.1, w: 12.1, h: 0.65, fontFace: FONT_B, fontSize: 13, italic: true, color: C.tealDark, margin: 0, valign: 'top', isTextBox: true });
   note(s, `Modelul la nivel de vehicul (simulink/model_vehicul.m) folosește blocurile cerute în cursul C4. Drive Cycle Source dă ciclul FTP75 (sau ciclul P3 din tabel, sau accelerare la maxim). Regulatorul PI de viteză are ieșirea între −1 (frânare) și 1 (tracțiune), ca în C4. Limitele motoarelor sunt protecția PMSM: cuplul la aderență ${f(P.Tdrive, 1)} N·m, puterea sistemului ${f(P.Pdrive / 1000, 1)} kW pe motor și turația maximă. Pierderile fiecărui motor vin dintr-un tabel 2-D calculat cu harta PMSM (model d-q cu slăbire de câmp, aceiași parametri ca blocul PMSM); urmează randamentul invertorului și al DC-DC-ului, auxiliarele de 600 W printr-un DC-DC de 12 V de 95 % și blocul Datasheet Battery din Powertrain Blockset cu curba P50B, Ns = ${P.Ns}, Np = ${P.Np}. SOC-ul blocului este verificat cu o numărare de sarcină independentă: diferența este de ordinul 10⁻¹⁴.`);
 }

@@ -1,5 +1,5 @@
 name: Vehicle-level model
-# Modelul la nivel de vehicul (Drive Cycle Source, Datasheet Battery, harta de pierderi C3): cicluri, performanțe pe
+# Modelul la nivel de vehicul (Drive Cycle Source, Datasheet Battery, harta de pierderi PMSM): cicluri, performanțe pe
 # pante, autonomie. Separat de simscape.yml, ca o modificare aici să nu repornească testele lungi cu PMSM.
 on:
   push:
