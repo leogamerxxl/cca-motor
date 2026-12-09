@@ -134,9 +134,9 @@ export const GEOM = {
   gearS: [85, 125], // lățimea danturii 40
   ringHousingR: 130,
   ring: { f0: 61.5, f1: 69.5, flangeR: 140, bore: 112, t0: 83, end: 131 },
-  carrier: [126, 131], // placa portsatelitului, cu gaura centrală de Ø88 prin care se vede soarele
-  carrierHole: 44,
-  cover: [131.5, 139.5], // capacul reductorului, cu alezajul de Ø84 pentru butucul de ieșire
+  carrier: [125.5, 130.5], // placa portsatelitului, cu gaura centrală canelată de Ø83,2 prin care se vede soarele
+  carrierHole: 41.6,
+  cover: [131, 139], // capacul reductorului, pe fața coroanei, cu alezajul de Ø84 pentru butucul de ieșire
   hub: [128, 141], // butucul de ieșire (Ø83), canelat în portsatelit
   outHubR: 41.5,
   // ieșire

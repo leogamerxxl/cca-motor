@@ -33,7 +33,7 @@ const PIECES = {
   capacS: { name: "Capacul spate + rulment + rezolver", move: [-250, 0, 0] },
   rotorS: { name: "Rotorul spate (20 de magneți)", move: [-150, 0, 0] },
   carcasa: { name: "Carcasa + statorul cu 18 segmente", move: [0, 0, 0] },
-  segment: { name: "Un segment statoric cu bobina lui", move: [70, 9, 0] },
+  segment: { name: "Un segment statoric cu bobina lui", move: [70, 5, 0] },
   rotorF: { name: "Rotorul față + arborele", move: [100, 0, 0] },
   capacF: { name: "Capacul față + rulmentul față", move: [175, 0, 0] },
   coroana: { name: "Coroana fixă (72 de dinți)", move: [245, 0, 0] },
@@ -446,11 +446,12 @@ for (let index = 0; index < M.MOTOR_MODEL.magnets; index++) {
   prismOn("rotorS", "rotorS.magnet", trap(deg, 7.3, GM.magnetIn, GM.magnetOut), -34, -28.5, { tone: index % 2 ? "mid" : "hi" });
 }
 // rotorul rezolverului: un inel cu lobi pe o bucșă a rotorului spate, în alezajul statorului rezolverului
-discOn("rotorS", "rotorS.resolver", -52.5, -42, 37, { rIn: 31, see: [A.disc(MF, -52.5, -42, 37)], tone: "mid" });
+// (mereu ascuns în spatele jugului, deci doar formă fizică)
+phys("rotorS", "rotorS.resolver", A.ring(MF, -52.5, -42, 31, 37));
 // arborele: o formă fizică; desenat în bucăți, fiecare într-un singur corp care o ascunde la repaus
 phys("rotorF", "rotorF.shaft-body", A.disc(MF, SHAFT_END, 65.5, GM.shaftR));
 {
-  const cuts = [SHAFT_END, -61.5, -53.5, -49.5, -47, -42, -34, 20, FACE, FACE + 0.5, ROTOR_F[0], ROTOR_F[1], HUB_F, GM.frontFace, 65.5];
+  const cuts = [SHAFT_END, -61.5, -53.5, -50, -49.5, -42, -34, 20, FACE, FACE + 0.5, ROTOR_F[0], ROTOR_F[1], HUB_F, GM.frontFace, 65.5];
   for (let index = 0; index + 1 < cuts.length; index++) {
     const [s0, s1] = [cuts[index], cuts[index + 1]];
     discOn("rotorF", "rotorF.shaft", s0, s1, GM.shaftR, { tone: "hi", shapes: [], see: [A.disc(MF, s0, s1, GM.shaftR)], inner: s0 < -24 && s1 > -24 ? Ln(G.arcOf(MF, -24, GM.shaftR, P), { tone: "faint" }) : "" });
@@ -493,9 +494,10 @@ discOn("capacS", "capacS.cover", GM.rearFace, GM.rearJoint, GM.shellR, {
 });
 discOn("capacS", "capacS.hub", -75, GM.rearFace, 52, { shapes: [A.ring(MF, -72, GM.rearFace, BR.D / 2, 52), A.disc(MF, -75, -72, 52)], see: [A.disc(MF, -75, GM.rearFace, 52)], tone: "mid", bevel: 0.5 });
 phys("capacS", "capacS.bearing", A.ring(MF, -72, -59, BR.d / 2 + 0.05, BR.D / 2));
+const RES1 = -50; // fața statorului rezolverului (3,5 mm sub fața flanșei din spate a carcasei)
 {
   // statorul rezolverului; prin alezajul lui (peretele alezajului, apoi fundul lui) se vede rulmentul spate
-  const near = G.circleOf(MF, -47, 38, P);
+  const near = G.circleOf(MF, RES1, 38, P);
   const far = G.circleOf(MF, GM.rearJoint, 38, P);
   const inside =
     `<path class="iso-shade" data-shade="1" d="${near}"/>` +
@@ -507,15 +509,15 @@ phys("capacS", "capacS.bearing", A.ring(MF, -72, -59, BR.d / 2 + 0.05, BR.D / 2)
         voidOf(MF, -59, BR.d / 2 + 0.05),
     ) +
     clipped(near, Ln(G.arcOf(MF, GM.rearJoint, 38, P, { inward: true }), { tone: "lo" }));
-  discOn("capacS", "capacS.resolver", GM.rearJoint, -47, 54, {
+  discOn("capacS", "capacS.resolver", GM.rearJoint, RES1, 54, {
     rIn: 38,
     hole: true,
-    see: [A.ring(MF, GM.rearJoint, -47, 38, 54)],
+    see: [A.ring(MF, GM.rearJoint, RES1, 38, 54)],
     tone: "mid",
     bevel: 0.3,
     before: inside,
     wrap: (body) => clipped(`M-4000 -4000H6000V6000H-4000Z${near}`, body, "evenodd"),
-    extra: Ln(near + G.circleOf(MF, -47, 44, P), { tone: "lo" }) + Ln(G.spokesOf(MF, -47, 38, 44, 16, P), { tone: "lo" }) + Dots(G.dotsOf(MF, -47, 49, 16, P, { all: true, phase: TAU / 32 }), { size: 1.1, tone: "lo" }),
+    extra: Ln(near + G.circleOf(MF, RES1, 44, P), { tone: "lo" }) + Ln(G.spokesOf(MF, RES1, 38, 44, 16, P), { tone: "lo" }) + Dots(G.dotsOf(MF, RES1, 49, 16, P, { all: true, phase: TAU / 32 }), { size: 1.1, tone: "lo" }),
   });
 }
 for (const deg of [30, 90, 150, 210, 270, 330]) prismOn("capacS", "capacS.web", rectPoly(deg, 54.2, 153, 4), GM.rearJoint, -50, { tone: "mid" });
@@ -621,14 +623,12 @@ for (const deg of SAT) {
 // ================================================================== IEȘIREA: capacul reductorului, butucul, flanșa, articulația homocinetică, planetara
 const [CV0, CV1] = GM.cover;
 const [HB0, HB1] = GM.hub;
-for (const [s0, s1] of [
-  [HB0, RG.end],
-  [RG.end, HB1],
-])
-  discOn("iesire", "iesire.hub", s0, s1, GM.outHubR, { tone: "mid", bevel: 0.3 });
+// butucul de ieșire: canelat în portsatelit, trece prin alezajul capacului; se vede doar fâșia dintre capac și flanșă
+phys("iesire", "iesire.hub-body", A.disc(MF, HB0, CV1, GM.outHubR));
+discOn("iesire", "iesire.hub", CV1, HB1, GM.outHubR, { tone: "mid", bevel: 0.3 });
 discOn("iesire", "iesire.cover", CV0, CV1, GM.ringHousingR, {
   rIn: 42,
-  see: [A.ring(MF, CV0, CV1, 42, GM.ringHousingR)],
+  see: [A.disc(MF, CV0, CV1, GM.ringHousingR)],
   shapes: [A.ring(MF, CV0, CV1, 42, GM.ringHousingR)],
   tone: "hi",
   bevel: 0.8,
@@ -948,5 +948,28 @@ writeFileSync(join(HERE, name), page);
 console.log("wrote", name, `${(page.length / 1024).toFixed(0)} KB`, `${items.length} items`, `${((Date.now() - T0) / 1000).toFixed(1)} s`);
 
 // Perechi care se întrepătrund pe ecran doar în zbor, verificate la 8× (numite una câte una).
-const ALLOW = [];
+// Arborele iese din alezajele carcasei și ale capacului spate, segmentul din buzunarul lui, rotorul spate prin
+// flanșa din spate, canelura prin butucul capacului față, sateliții și soarele prin fața deschisă a coroanei.
+const ALLOW = [
+  ["rotorF.shaft*", "carcasa.shell"],
+  ["rotorF.shaft*", "carcasa.flange"],
+  ["rotorF.shaft*", "carcasa.stator"],
+  ["rotorF.shaft*", "carcasa.rear-flange"],
+  ["rotorF.shaft*", "rotorS.yoke"],
+  ["rotorF.shaft*", "capacS.cover"],
+  ["rotorF.shaft*", "capacS.hub"],
+  ["rotorF.shaft*", "capacS.resolver"],
+  ["rotorF.spline", "capacF.boss"],
+  ["rotorF.spline", "capacF.cover"],
+  ["segment.coil*", "carcasa.shell"],
+  ["segment.coil*", "carcasa.flange"],
+  ["segment.coil*", "carcasa.stator"],
+  ["segment.core", "carcasa.flange"],
+  ["segment.core", "carcasa.stator"],
+  ["rotorS.magnet*", "carcasa.rear-flange"],
+  ["rotorS.yoke", "carcasa.rear-flange"],
+  ["planetar.planet*", "coroana.housing"],
+  ["planetar.sun", "coroana.housing"],
+  ["planetar.carrier", "coroana.housing"],
+];
 A.auditOrExit(R, P, { allow: ALLOW });

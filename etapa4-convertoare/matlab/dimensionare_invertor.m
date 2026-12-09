@@ -3,7 +3,8 @@ function I = dimensionare_invertor(S)
 %   Punte trifazată cu 3 semipunți (câte un modul pe fază, același modul ca la DC-DC), comandă vectorială,
 %   modulație sinusoidală cu injecție min-max (echivalentă cu SVPWM).
 %   Frecvența de comutație:  f_e,max = p*n_max/60,  f_pwm = 12*f_e,max rotunjit în sus la kHz
-%   (cel puțin 12 eșantioane ale comenzii pe perioada electrică; aceeași regulă ca simulink/parametri_tractiune.m).
+%   (cel puțin 12 eșantioane ale comenzii pe perioada electrică). Modelul Simscape folosește aceeași valoare:
+%   simulink/parametri_tractiune.m preia p.finv = I.f_pwm.
 %   Tensiunea de fază maximă în zona liniară (injecție min-max): V_lin = U_dc/sqrt(3).
 %   Ondulația curentului: ONDULATIE_INVERTOR, cu L = L_d = L_q.
 %   Pierderi pe invertor (3 brațe; în fiecare braț curentul trece prin unul dintre cele două tranzistoare):
@@ -33,7 +34,7 @@ I.V_sweep = Vs;  I.dI_sweep = dI;
 [I.dI_max, j] = max(dI);
 I.V_dI_max = Vs(j);
 I.m_dI_max = I.V_dI_max / (I.U_dc / 2);             % indicele de modulație m = V/(U_dc/2)
-I.dI_semipunte = I.U_dc / (8 * I.L * I.f_pwm);      % formula chopperului (o semipunte, m = 0,5), pentru comparație
+I.dI_semipunte = I.U_dc / (8 * I.L * I.f_pwm);      % formula semipunții (convertorul c.c.-c.c. cu o semipunte, m = 0,5), pentru comparație
 
 % punctele de funcționare
 W = [T.n_m_Va / rpm, 0, 0, 0, 0, 0, 0];

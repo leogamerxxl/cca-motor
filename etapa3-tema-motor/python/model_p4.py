@@ -394,8 +394,8 @@ def sarcina_vehicul(S, M, T):
              b2=0.5 * C2["rho"] * Vh["S"] * Vh["Cx"] * (r / k_rd) ** 2 * r / (N * k_rd))
     V["J"] = V["J_rotor"] + V["J_veh"] / eta
     V["J_rec"] = V["J_rotor"] + V["J_veh"] * eta
-    V["a0"] = V["b0"] / eta
-    V["a2"] = V["b2"] / eta
+    V["a0"] = Ff * r / (N * k_rd * eta)                                                  # = b0/eta_rd
+    V["a2"] = 0.5 * C2["rho"] * Vh["S"] * Vh["Cx"] * (r / k_rd) ** 2 * r / (N * k_rd * eta)  # = b2/eta_rd
     V["T_ad"] = S["R2"]["Fa"] * r / (N * k_rd * T["eta_rd"])
     V["W_vmax"] = Vh["vmax"] * k_rd / r
     return V

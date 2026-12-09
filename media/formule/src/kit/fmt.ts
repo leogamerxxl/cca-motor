@@ -7,8 +7,8 @@ const NBSP = ' '; // spațiu îngust neseparabil pentru mii
 /** Formatare românească: virgulă zecimală, spațiu îngust la mii („9 577”, „3,7”). */
 export const ro = (x: number | null | undefined, zecimale = 0): string => {
 	if (x == null || !Number.isFinite(x)) return '—';
-	const semn = x < 0 ? '−' : '';
 	const fixat = Math.abs(x).toFixed(zecimale);
+	const semn = x < 0 && Number(fixat) !== 0 ? '−' : ''; // fără „−0”
 	const [int, frac] = fixat.split('.');
 	const cuMii = int.length > 3 ? int.replace(/\B(?=(\d{3})+(?!\d))/g, NBSP) : int;
 	return semn + cuMii + (frac ? ',' + frac : '');

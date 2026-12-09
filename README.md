@@ -15,8 +15,8 @@ Mașina electrică este modelată **numai ca PMSM** (ecuațiile d-q și blocul `
 echivalentul de mașină de curent continuu din cursul C3, este păstrată doar ca istoric în [`arhiva/`](arhiva/README.md).
 
 Fiecare pas de mai jos răspunde la o întrebare și predă pasului următor un fișier de date. Nimic nu se copiază de
-mână: modelele Simulink citesc aceleași fișiere ca și calculele. Fiecare pagină de etapă are sus legăturile
-**← Pas anterior · Acasă · Pas următor →**.
+mână: modelele Simulink citesc aceleași fișiere ca și calculele. Paginile pașilor 1–8 și pagina raportului au sus
+legăturile **← Pas anterior · Acasă · Pas următor →**; `prezentare/` încă nu le are (se reface separat).
 
 ## Drumul prin proiect
 
@@ -67,8 +67,8 @@ PMSM dă pierderile, harta de randament, caracteristicile cuplu-turație, încă
 - 3 × YASA YM720 (1 față + 2 spate), reductor 1:4; puterea pe motor limitată la 172,9 kW, frânarea recuperativă preia 83,4 % (T_rec = 426,8 N·m)
 - modelul PMSM d-q: K_t = 1,05 N·m/A, R_s = 22,5 mΩ, I_max = 666,7 A vârf (471,4 A RMS)
 - randamentul: 95,98 % în punctul nominal, η_max = 96,22 % la 6 083 rot/min și 371 N·m
-- simularea B (accelerare cu slăbire de câmp): 0–100 km/h în 3,70 s, i_d până la −435 A
-- rezerva bateriei pe ciclul P3, calcul static: 19,6 % cu 3 motoare, 34,3 % cu un motor activ
+- simularea B (accelerare cu slăbire de câmp): 0–100 km/h în 3,74 s, i_d până la −435 A
+- energia rămasă în baterie la sfârșitul ciclului P3, calcul static (fără consumul auxiliar, η_DC-DC = 0,98): 19,6 % cu 3 motoare, 34,3 % cu un motor activ (cerința P3: 30 %)
 <!-- /AUTO:pas4 -->
 
 ### Pas 5 – Convertoarele și încărcarea (P5, P6) · [`etapa4-convertoare`](etapa4-convertoare/README.md)
@@ -95,7 +95,7 @@ construiesc și rulează în GitHub Actions, pe MATLAB R2023b.
 - ciclul P3 scurtat (Simscape, valori medii): U_dc = 799,5…803,7 V, curentul pe celulă −8,3…13,7 A — **PASS** la `e273b4b`, în verificare la commitul curent
 - slăbirea câmpului (Simscape, test pe rampă): 220,8 km/h, i_d până la −192 A, |i| ≤ 401 A — **PASS** la `e273b4b`, în verificare la commitul curent
 - modelul de vehicul: 0–100 km/h în 3,74 s, v_max = 327,8 km/h, FTP75 201,5 Wh/km — **PASS** la `e273b4b`, în verificare la commitul curent
-- rezerva bateriei pe ciclul P3 complet (modelul de vehicul): 17,1 % cu 3 motoare, 32,8 % cu un motor activ — **PASS** la `e273b4b`, în verificare la commitul curent
+- ciclul P3 complet (modelul de vehicul, cu 600 W auxiliare): energia rămasă în baterie 13,9 % cu 3 motoare și 28,5 % cu un motor activ (SOC rămas 17,1 % / 32,8 %; cerința P3: energie ≥ 30 %) — **PASS** la `e273b4b`, în verificare la commitul curent
 <!-- /AUTO:pas6 -->
 
 Testul de slăbire a câmpului folosește o rampă de viteză impusă. Timpii lui de accelerare nu sunt performanța
@@ -108,9 +108,10 @@ vehiculului; aceea vine din modelul la nivel de vehicul. Starea fiecărui test e
 rezultatele, ce s-a corectat și unde se găsește fiecare cerință a profesorului.
 
 <!-- AUTO:pas7 -->
-- MATLAB/Octave și Python dau aceleași valori (toleranță relativă 10⁻⁶): etapa 2: 254 mărimi, 0 diferențe; etapa 3: 427 mărimi, 0 diferențe; etapa 4: 401 mărimi, 0 diferențe
-- testele Simulink din GitHub Actions: 10 din 10 pași trecuți la ultima rulare; parametrii s-au schimbat de atunci, deci rezultatele sunt „în verificare” până la rularea următoare
-- singura cerință neîndeplinită cu toate motoarele cuplate: rezerva de 30 % a bateriei (17,1 %); cu decuplarea motoarelor nefolosite ea este 32,8 %
+- MATLAB/Octave și Python dau aceleași valori (toleranță relativă 10⁻⁶): etapa 2: 254 mărimi, 0 diferențe; etapa 3: 433 mărimi, 0 diferențe; etapa 4: 401 mărimi, 0 diferențe
+- testele Simulink din GitHub Actions: 10 din 10 pași trecuți la ultima rulare; fișierele citite de modele s-au schimbat de atunci, deci rezultatele sunt „în verificare” până la rularea următoare
+- cerința de proiectare neîndeplinită: rezerva de 30 % a energiei bateriei pe ciclul P3 complet. Modelul de vehicul lasă 13,9 % cu 3 motoare cuplate și 28,5 % cu un singur motor activ
+- alte verificări cu rezultat NU, asumate prin proiect: frânarea recuperativă preia 83,4 % (restul este frâna mecanică); modulul SiC la M_max (717,9 A) este peste rezerva de 20 % (≤ 612 A); protecțiile bateriei de 500 A sunt prea mici pentru curentul de vârf (docs/VERIFICARE_COMPLETA.md § 7)
 <!-- /AUTO:pas7 -->
 
 ### Pas 8 – Figurile interactive · [`design`](design/README.md)
@@ -123,13 +124,15 @@ proiectului:
 - pachetul: 190s31p, 5 890 celule P50B, 106,0 kWh, 684 V ridicați la 800 V
 - grupul de propulsie: 3 × 172,9 kW pe motor
 - unitatea spate: YM720 cu reductor 1:4, 2 772 N·m la roată pe motor (700 N·m × 4 × 0,99)
+- câteva valori din figuri sunt mai vechi decât calculele actuale; lista lor este în `design/README.md`
 <!-- /AUTO:pas8 -->
 
 ### Pas 9 – Raportul și prezentarea (P10–P12) · [`raport`](raport/README.md), [`prezentare`](prezentare/README.md)
 
 **Întrebarea:** ce se predă? Raportul tehnic [`raport/CCA_Raport_Tehnic.docx`](raport/CCA_Raport_Tehnic.docx)
 are structura P10–P11 (capitolele 1–8). Se generează cu `node genereaza_raport.js` din aceleași fișiere de rezultate.
-Prezentarea de susținere (P12) este în [`prezentare/`](prezentare/README.md).
+Prezentarea de susținere (P12) este în [`prezentare/`](prezentare/README.md). Prezentarea de acolo este încă varianta
+veche, cu echivalentul MCC; generatorul ei nu rulează cu rezultatele actuale și se reface separat.
 
 ## Rezultatele principale
 
@@ -142,10 +145,10 @@ Python. Rezultatele Simulink sunt măsurate de GitHub Actions; starea lor vine d
 | Vehiculul mediu (masă / putere declarată) | 2 355,8 kg / 870,9 kW | media celor 10 vehicule de serie (P1, P2) | MATLAB = Python: 254 mărimi, 0 diferențe | `etapa2-calcule/rezultate/rezultate_python.json` |
 | Puterea maximă / nominală la ax | 518,8 / 299,2 kW | calculul P2 (forțe rezistente, aderență µ_a = 0,8) | MATLAB = Python: 254 mărimi, 0 diferențe | `etapa2-calcule/rezultate/rezultate_python.json` |
 | Energia necesară în baterie → bateria aleasă | 104,4 kWh → 190s31p, 106,0 kWh | calculul P3 (ciclul de 557 km la 50 km/h, η = 0,8) | MATLAB = Python: 254 mărimi, 0 diferențe | `etapa2-calcule/rezultate/rezultate_python.json` |
-| Motoarele și reductorul | 3 × YM720, 1:4; 172,9 kW/motor | tema P4 (catalog YASA + cerințele P2) | MATLAB = Python: 427 mărimi, 0 diferențe | `etapa3-tema-motor/rezultate/rezultate_python.json` |
-| Randamentul motorului (nominal / maxim) | 95,98 % / 96,22 % | modelul PMSM d-q (etapa 3, harta 120 × 120) | MATLAB = Python: 427 mărimi, 0 diferențe | `etapa3-tema-motor/rezultate/rezultate_python.json` |
-| Curentul maxim de fază | 666,7 A vârf | modelul PMSM: I_max = M_max/K_t | MATLAB = Python: 427 mărimi, 0 diferențe | `etapa3-tema-motor/rezultate/rezultate_python.json` |
-| 0–100 km/h (calcul) | 3,66 s (P2); 3,70 s (simularea B) | P2 fără inerția rotoarelor; simularea B cu modelul PMSM (RK4) | MATLAB = Python: 254 mărimi, 0 diferențe; MATLAB = Python: 427 mărimi, 0 diferențe | `etapa2-calcule/rezultate/rezultate_python.json`, `etapa3-tema-motor/rezultate/rezultate_python.json` |
+| Motoarele și reductorul | 3 × YM720, 1:4; 172,9 kW/motor | tema P4 (catalog YASA + cerințele P2) | MATLAB = Python: 433 mărimi, 0 diferențe | `etapa3-tema-motor/rezultate/rezultate_python.json` |
+| Randamentul motorului (nominal / maxim) | 95,98 % / 96,22 % | modelul PMSM d-q (etapa 3, harta 120 × 120) | MATLAB = Python: 433 mărimi, 0 diferențe | `etapa3-tema-motor/rezultate/rezultate_python.json` |
+| Curentul maxim de fază | 666,7 A vârf | modelul PMSM: I_max = M_max/K_t | MATLAB = Python: 433 mărimi, 0 diferențe | `etapa3-tema-motor/rezultate/rezultate_python.json` |
+| 0–100 km/h (calcul) | 3,66 s (P2); 3,74 s (simularea B) | P2 fără inerția rotoarelor; simularea B cu modelul PMSM (RK4) | MATLAB = Python: 254 mărimi, 0 diferențe; MATLAB = Python: 433 mărimi, 0 diferențe | `etapa2-calcule/rezultate/rezultate_python.json`, `etapa3-tema-motor/rezultate/rezultate_python.json` |
 | DC-DC: bobina / condensatorul | 106,8 µH/fază / 1,78 mF | calculul P5 (4 faze, 20 kHz, punctul P_max la 100 km/h) | MATLAB = Python: 401 mărimi, 0 diferențe | `etapa4-convertoare/rezultate/rezultate_python.json` |
 | Invertorul: f_PWM / randament la dimensionare | 20 kHz / 98,71 % | calculul P5 (modelul d-q al motorului) | MATLAB = Python: 401 mărimi, 0 diferențe | `etapa4-convertoare/rezultate/rezultate_python.json` |
 | Încărcarea 10 → 100 % la 22 kW | 5,31 h | calculul P6 (CC-CV) | MATLAB = Python: 401 mărimi, 0 diferențe | `etapa4-convertoare/rezultate/rezultate_python.json` |
@@ -154,7 +157,7 @@ Python. Rezultatele Simulink sunt măsurate de GitHub Actions; starea lor vine d
 | Slăbirea câmpului (test pe rampă până la 220 km/h) | 220,8 km/h; i_d ≥ −192 A; \|i\| ≤ 401 A | Simscape, PMSM cu valori medii | **PASS** la `e273b4b`, în verificare la commitul curent | `simulink/rezultate/pmsm_slabire_camp.json` |
 | 0–100 km/h / v_max / a_max (drum orizontal) | 3,74 s / 327,8 km/h / 7,60 m/s² | modelul la nivel de vehicul (`cca_vehicul_YM720`) | **PASS** la `e273b4b`, în verificare la commitul curent | `simulink/rezultate/vehicul_performanta.json` |
 | Consumul pe FTP75 | 201,5 Wh/km | modelul la nivel de vehicul | **PASS** la `e273b4b`, în verificare la commitul curent | `simulink/rezultate/vehicul_cicluri.json` |
-| Rezerva bateriei pe ciclul P3 complet (3 motoare / un motor activ) | 17,1 % / 32,8 % (cerință 30 %) | modelul la nivel de vehicul; calculul static al etapei 3 dă 19,6 % / 34,3 % | **PASS** la `e273b4b`, în verificare la commitul curent | `simulink/rezultate/vehicul_autonomie.json` |
+| Energia rămasă în baterie pe ciclul P3 complet (3 motoare / un motor activ) | 13,9 % / 28,5 % (cerință 30 %); SOC rămas 17,1 % / 32,8 % | modelul la nivel de vehicul (η_DC-DC = 99,54 % din etapa 4, 600 W auxiliare); calculul static al etapei 3 (η_DC-DC = 0,98, fără auxiliare) dă 19,6 % / 34,3 % | **PASS** la `e273b4b`, în verificare la commitul curent | `simulink/rezultate/vehicul_autonomie.json` |
 <!-- /AUTO:principale -->
 
 ## Glosar
@@ -172,10 +175,10 @@ Curenții și tensiunile de fază sunt valori de vârf (amplitudini), ca în blo
 | V_m | tensiunea de fază maximă folosită de comandă (vârf) | 438,8 V | V_m = k_V·U_dc/√3, k_V = 0,95 |
 | I_max | curentul de fază maxim (vârf) | 666,7 A (471,4 A RMS) | M_max/K_t; harta, cu frecările la viteza de colț: 668,7 A |
 | I_n | curentul de fază la punctul nominal (vârf) | 335,4 A (237,2 A RMS) | (M_n + cuplul pierderilor mecanice)/K_t |
-| n_b | viteza de bază: de aici începe slăbirea câmpului la I_max | 4 936 rot/min la U_dc = 800 V | modelul d-q (etapa 3, § 7) |
+| n_b | viteza de bază: de aici începe slăbirea câmpului la I_max | 4 936 rot/min la U_dc = 800 V | modelul d-q (etapa 3, § 7); la I_max cuplul depășește anvelopa din catalog, iar pe anvelopă slăbirea începe la 5 004 rot/min |
 | n_c | viteza de colț: P_max/M_max | 4 775 rot/min | catalog YM720 |
 | n_max | turația maximă | 10 000 rot/min | catalog YM720 |
-| f_PWM | frecvența de comutație a invertoarelor și a DC-DC-ului | 20 kHz / 20 kHz | etapa 4 (12 eșantioane pe perioada electrică) |
+| f_PWM | frecvența de comutație a invertoarelor și a DC-DC-ului | 20 kHz / 20 kHz | invertor: 12·f_e,max (etapa 4, § 2); DC-DC: alegere de proiectare (etapa 4, § 1, `convertoare.json`) |
 | U_dc | tensiunea circuitului intermediar | 800 V | DC-DC-ul o menține constantă |
 | U_bat | tensiunea bateriei (min – nominal – max) | 475 – 684 – 798 V | 190 celule în serie |
 | T_rec | cuplul maxim de frânare recuperativă pe motor | 426,8 N·m | aderența pe punți (P4) |
@@ -232,7 +235,7 @@ mână acolo se pierde la regenerare.
 | tabelul de rezultate Simulink | `python3 simulink/stare_ci.py readme` |
 | tabelele acestei pagini și ale verificării | `python3 tools/rezumat_rezultate.py` |
 | raportul (Node.js) | `cd raport; npm install; node genereaza_raport.js` |
-| prezentarea (Node.js) | `cd prezentare; npm install; node genereaza_prezentare.js` |
+| prezentarea (Node.js) | `cd prezentare; npm install; node genereaza_prezentare.js` — varianta veche, cu echivalentul MCC; generatorul nu rulează cu rezultatele actuale și se reface separat |
 
 Ordinea contează: etapele 2 → 3 → 4, apoi `tools/rezumat_rezultate.py` și raportul. Programele MATLAB rulează și în
 GNU Octave 8. Modelele Simulink au nevoie de MATLAB R2023b; parametrii lor se pot verifica în Octave cu

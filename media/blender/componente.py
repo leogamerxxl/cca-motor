@@ -369,8 +369,11 @@ def build_materials(glow=True):
     M["plastic_negru"] = grain(principled("Plastic_negru", (0.014, 0.014, 0.016), 0.0, 0.36), 2400, 0.03)
     M["colivie"] = grain(principled("Colivie_PEEK", (0.62, 0.62, 0.60), 0.0, 0.40, spec=0.4), 2000, 0.04)
     M["fildes"] = grain(principled("Izolatie_fildes", (0.80, 0.72, 0.52), 0.0, 0.45), 1500, 0.04)
-    M["portocaliu"] = grain(principled("HV_portocaliu", (0.80, 0.085, 0.004), 0.0, 0.42, coat=0.15, spec=0.4), 2500, 0.02)
-    M["cablu_hv"] = grain(principled("Cablu_HV", (0.95, 0.14, 0.01), 0.0, 0.48), 800, 0.05, stretch=(1, 1, 30))
+    # portocaliul HV: sub AgX, un portocaliu „pur” (0.8, 0.08, 0) iese roșu-somon; (0.85, 0.2, 0.02) iese portocaliu
+    M["portocaliu"] = grain(principled("HV_portocaliu", (0.85, 0.20, 0.02), 0.0, 0.40, coat=0.25, coat_rough=0.2,
+                                       spec=0.45), 2500, 0.02)
+    M["cablu_hv"] = grain(principled("Cablu_HV", (0.85, 0.22, 0.02), 0.0, 0.46, coat=0.2, coat_rough=0.3), 800,
+                          0.05, stretch=(1, 1, 30))
     M["cauciuc"] = grain(principled("Cauciuc", (0.022, 0.022, 0.024), 0.0, 0.62), 3000, 0.06)
     M["anvelopa"] = tread(principled("Anvelopa", (0.025, 0.025, 0.027), 0.0, 0.58), 96, 0.7)
     M["carbon"] = carbon("Fibra_carbon")
@@ -389,7 +392,7 @@ def build_materials(glow=True):
     M["garnitura"] = principled("Garnitura_neagra", (0.02, 0.02, 0.022), 0.0, 0.5)
     M["fir_al"] = principled("Fir_Al_bond", (0.88, 0.88, 0.9), 1.0, 0.22)
     M["suport"] = grain(principled("Suport_celule_PC", (0.03, 0.032, 0.036), 0.0, 0.40), 2000, 0.03)
-    M["capac_pachet"] = grain(principled("Capac_pachet_vopsit", (0.05, 0.053, 0.058), 0.2, 0.36, coat=0.3,
+    M["capac_pachet"] = grain(principled("Capac_pachet_vopsit", (0.16, 0.165, 0.175), 0.7, 0.34, coat=0.3,
                                          coat_rough=0.12), 3000, 0.04)
     # celule luminoase (opțiunea „glow”): emisie cyan pe capetele celulelor
     glow_str = 6.0 if glow else 0.0
@@ -397,6 +400,25 @@ def build_materials(glow=True):
     M["manta_glow"] = principled("Manta_celula_glow", (0.015, 0.09, 0.22), 0.0, 0.3, coat=1.0, coat_rough=0.06,
                                  emis=(0.05, 0.35, 1.0), emis_str=1.2 if glow else 0.0)
     M["sticla_fumurie"] = principled("PC_fumuriu", (0.2, 0.22, 0.25), 0.0, 0.08, transmission=1.0, ior=1.45)
+    # suportul superior al celulelor, translucid și luminat din interior (doar în varianta „glow”)
+    M["suport_glow"] = principled("Suport_celule_glow", (0.02, 0.06, 0.10), 0.0, 0.35, emis=(0.10, 0.55, 1.0),
+                                  emis_str=1.6 if glow else 0.0)
+    M["capac_celula"] = grain(principled("Capac_plus_nichel", (0.78, 0.76, 0.72), 1.0, 0.18), 3000, 0.03)
+    M["hartie_izolatoare"] = grain(principled("Inel_hartie_izolatoare", (0.86, 0.80, 0.62), 0.0, 0.55), 4000, 0.06)
+    M["polimer_gri"] = grain(principled("Polimer_PA66_GF", (0.10, 0.105, 0.11), 0.0, 0.45), 2600, 0.04,
+                             rough_var=0.05)
+    M["mica"] = grain(principled("Placa_mica", (0.30, 0.26, 0.20), 0.2, 0.35, coat=0.3), 900, 0.05)
+    M["jante"] = grain(principled("Janta_argintie", (0.62, 0.63, 0.65), 1.0, 0.22, coat=1.0, coat_rough=0.04), 2500,
+                       0.02)
+    M["janta_neagra"] = principled("Janta_grafit", (0.035, 0.036, 0.04), 1.0, 0.30, coat=1.0, coat_rough=0.03)
+    M["disc_frana"] = lathe_marks(principled("Disc_frana_fonta", (0.42, 0.42, 0.43), 1.0, 0.30, aniso=0.5),
+                                  0.35, 0.1)
+    M["vopsea_sasiu"] = grain(principled("Sasiu_vopsit_satinat", (0.10, 0.105, 0.115), 0.6, 0.38, coat=0.4,
+                                         coat_rough=0.15), 3000, 0.03)
+    M["arc"] = principled("Arc_vopsit", (0.75, 0.04, 0.02), 0.2, 0.3, coat=1.0, coat_rough=0.05)
+    M["ferita"] = grain(principled("Ferita", (0.06, 0.06, 0.062), 0.2, 0.55), 3000, 0.05)
+    M["cablu_negru"] = grain(principled("Cablu_negru", (0.02, 0.02, 0.022), 0.0, 0.5), 600, 0.04, stretch=(1, 1, 30))
+    M["cablu_alb"] = principled("Cablu_alb", (0.7, 0.7, 0.68), 0.0, 0.45)
     return M
 
 
@@ -1430,16 +1452,22 @@ def inverter_meshes(M):
             v, _ = rlathe(bm, [(0, 124.0), (15.0, 124.0), (15.0, 146.0), (12.0, 150.0), (0, 150.0)], [0, 1.0, 2.0, 1.0, 0], 32, 0)
             xf(bm, v, T(y, 0, 0)); allv += v
         xf(bm, allv, T(0, 0, 247.0) @ R)
-        # cablurile HV ies din conector și coboară spre spate
-        for y in (-24.0, 24.0):
-            pts = bezier3((-150.0, y, 247.0), (-200.0, y, 247.0), (-240.0, y * 1.4, 200.0), (-250.0, y * 1.6, 120.0), 14)
-            tube(bm, pts, 9.0, 16, 1)
         return finish(bm, "Conector_HV_DC", [M["portocaliu"], M["cablu_hv"]], angle=40, bevel=0.8, bseg=2)
     I["hv"] = cached("conector_hv_dc", mk_hv)
+
+    def mk_hv_cables():
+        """Capetele cablurilor HV (doar pentru unitatea expusă singură; pe platformă cablurile sunt trase separat)."""
+        bm = bmesh.new()
+        for y in (-24.0, 24.0):
+            pts = bezier3((-150.0, y, 247.0), (-200.0, y, 247.0), (-240.0, y * 1.4, 200.0), (-250.0, y * 1.6, 120.0), 14)
+            tube(bm, pts, 9.0, 16, 0)
+        return finish(bm, "Cabluri_HV_capete", [M["cablu_hv"]], angle=40)
+    I["hv_cabluri"] = cached("cabluri_hv_capete", mk_hv_cables)
     return I
 
 
-def build_rear_unit(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), motor_expl=0.0, side=1):
+def build_rear_unit(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), motor_expl=0.0, side=1,
+                    cable_ends=True):
     """Unitatea de propulsie spate în cadrul ei: x = axa (spre roată, ieșirea reductorului), z în sus."""
     root = empty(tag, parent, loc, rot, expl, size=0.3, root=True)
     root["ansamblu"] = "unitate de propulsie: YM720 + reductor planetar 1:4 (24/24/72, m = 3) + invertor SiC"
@@ -1463,7 +1491,9 @@ def build_rear_unit(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), mot
     I = inverter_meshes(M)
     inv = empty(f"{tag}_Invertor", root, size=0.1)
     part(f"{tag}_Invertor_cuva", I["cuva"], inv)
-    part(f"{tag}_Invertor_conector_HV", I["hv"], inv)
+    hvc = part(f"{tag}_Invertor_conector_HV", I["hv"], inv)
+    if cable_ends:
+        part(f"{tag}_Invertor_cabluri_HV", I["hv_cabluri"], hvc)
     part(f"{tag}_Invertor_bare_AC", I["bare_ac"], inv, expl=(0, 0, 40.0))
     part(f"{tag}_Invertor_placa_rece", I["placa_rece"], inv, expl=(0, 0, 105.0))
     for k, y in enumerate((-70.0, 0.0, 70.0)):
@@ -1544,13 +1574,18 @@ def look_at(o, target, up_axis="Y"):
     o.rotation_quaternion = d.to_track_quat("-Z", up_axis)
 
 
-def area(coll, name, loc, target, size, size_y=None, energy=100.0, color=(1, 1, 1), spread=180.0,
-         shape="RECTANGLE", glossy=True, diffuse=True):
+def area(coll, name, loc, target, size, size_y=None, energy=None, color=(1, 1, 1), spread=180.0,
+         shape="RECTANGLE", glossy=True, diffuse=True, E=None):
+    """Lumină de suprafață. E = iluminarea dorită în țintă (W/m², ~3 = expunere „normală” sub AgX);
+    puterea se calculează P ≈ E·π·d², deci luminile rămân calibrate oricum s-ar muta."""
     ld = bpy.data.lights.new(name, "AREA")
     ld.shape = shape
     ld.size = size
     ld.size_y = size_y if size_y is not None else size
-    ld.energy = energy
+    if E is not None:
+        d = (Vector(target) - Vector(loc)).length
+        energy = E * math.pi * d * d
+    ld.energy = energy if energy is not None else 50.0
     ld.color = color
     ld.spread = math.radians(spread)
     o = bpy.data.objects.new(name, ld)
@@ -1563,17 +1598,19 @@ def area(coll, name, loc, target, size, size_y=None, energy=100.0, color=(1, 1, 
     return o
 
 
-def camera(coll, name, loc, target, lens=50.0, fstop=None, focus=None, shift=(0.0, 0.0)):
+def camera(coll, name, loc, target, lens=50.0, fstop=None, focus=None, shift=(0.0, 0.0), roll=0.0):
     cd = bpy.data.cameras.new(name)
     cd.lens = lens
     cd.sensor_width = 36.0
-    cd.clip_start = 0.02
+    cd.clip_start = 0.005
     cd.clip_end = 200.0
     cd.shift_x, cd.shift_y = shift
     o = bpy.data.objects.new(name, cd)
     coll.objects.link(o)
     o.location = Vector(loc)
     look_at(o, target)
+    if roll:
+        o.rotation_quaternion = o.rotation_quaternion @ Quaternion((0, 0, 1), math.radians(roll))
     if fstop:
         cd.dof.use_dof = True
         cd.dof.aperture_fstop = fstop
@@ -1628,6 +1665,102 @@ def world(name, color, strength=1.0, top=None):
         ramp.color_ramp.elements[1].color = (*top, 1)
         l.new(sep.outputs[2], ramp.inputs["Fac"])
         l.new(ramp.outputs["Color"], bg.inputs["Color"])
+    return w
+
+
+def world_studio(name, cam_color, base_lo, base_hi, boxes=(), strength=1.0, cam_top=None):
+    """Lume în două straturi:
+      * razele camerei văd fundalul (cam_color, opțional gradient până la cam_top) — negru adânc / gri;
+      * toate celelalte raze (reflexii, iluminare indirectă) văd un „HDRI de studio” procedural:
+        gradient vertical base_lo -> base_hi + casete de lumină moi (softbox-uri) date ca
+        (azimut°, elevație°, lățime°, înălțime°, intensitate). Așa metalele au ce reflecta (gradienți lungi,
+        ca în fotografia de produs), iar fundalul rămâne curat."""
+    w = bpy.data.worlds.new(name)
+    w.use_nodes = True
+    n, l = w.node_tree.nodes, w.node_tree.links
+    for nd in list(n):
+        n.remove(nd)
+    out = n.new("ShaderNodeOutputWorld")
+    tc = n.new("ShaderNodeTexCoord")
+    sep = n.new("ShaderNodeSeparateXYZ")
+    l.new(tc.outputs["Generated"], sep.inputs[0])  # pentru lume, Generated = direcția razei
+
+    def mathn(op, a, b=None, v=None):
+        m = n.new("ShaderNodeMath"); m.operation = op
+        for idx, s in enumerate((a, b)):
+            if s is None:
+                continue
+            if isinstance(s, (int, float)):
+                m.inputs[idx].default_value = s
+            else:
+                l.new(s, m.inputs[idx])
+        return m.outputs[0]
+
+    # gradient vertical
+    mr = n.new("ShaderNodeMapRange")
+    mr.inputs["From Min"].default_value = -0.3
+    mr.inputs["From Max"].default_value = 0.9
+    l.new(sep.outputs[2], mr.inputs["Value"])
+    mx = n.new("ShaderNodeMix"); mx.data_type = "RGBA"
+    l.new(mr.outputs["Result"], mx.inputs["Factor"])
+    mx.inputs[6].default_value = (*base_lo, 1)
+    mx.inputs[7].default_value = (*base_hi, 1)
+    col = mx.outputs[2]
+    # softbox-uri: fereastră netedă în azimut și elevație
+    az = mathn("ARCTAN2", sep.outputs[1], sep.outputs[0])
+    el = mathn("ARCSINE", sep.outputs[2])
+    total = None
+    for (a_deg, e_deg, wa, we, k) in boxes:
+        wr = n.new("ShaderNodeMath"); wr.operation = "WRAP"  # (az - a0) adus în [-π, π]
+        l.new(mathn("SUBTRACT", az, math.radians(a_deg)), wr.inputs[0])
+        wr.inputs[1].default_value = math.pi
+        wr.inputs[2].default_value = -math.pi
+        da = mathn("ABSOLUTE", wr.outputs[0])
+        de = mathn("ABSOLUTE", mathn("SUBTRACT", el, math.radians(e_deg)))
+        fa = n.new("ShaderNodeMapRange")
+        fa.interpolation_type = "SMOOTHSTEP"
+        fa.inputs["From Min"].default_value = math.radians(wa / 2)
+        fa.inputs["From Max"].default_value = math.radians(wa / 2) * 0.6
+        l.new(da, fa.inputs["Value"])
+        fe = n.new("ShaderNodeMapRange")
+        fe.interpolation_type = "SMOOTHSTEP"
+        fe.inputs["From Min"].default_value = math.radians(we / 2)
+        fe.inputs["From Max"].default_value = math.radians(we / 2) * 0.6
+        l.new(de, fe.inputs["Value"])
+        f = mathn("MULTIPLY", mathn("MULTIPLY", fa.outputs["Result"], fe.outputs["Result"]), k)
+        total = f if total is None else mathn("ADD", total, f)
+    if total is not None:
+        add = n.new("ShaderNodeMix"); add.data_type = "RGBA"; add.blend_type = "ADD"
+        add.inputs["Factor"].default_value = 1.0
+        l.new(col, add.inputs[6])
+        cm = n.new("ShaderNodeCombineXYZ")
+        for i in range(3):
+            l.new(total, cm.inputs[i])
+        l.new(cm.outputs[0], add.inputs[7])
+        col = add.outputs[2]
+    env = n.new("ShaderNodeBackground")
+    env.inputs["Strength"].default_value = strength
+    l.new(col, env.inputs["Color"])
+    bgc = n.new("ShaderNodeBackground")
+    bgc.inputs["Strength"].default_value = 1.0
+    if cam_top is None:
+        bgc.inputs["Color"].default_value = (*cam_color, 1)
+    else:
+        mr2 = n.new("ShaderNodeMapRange")
+        mr2.inputs["From Min"].default_value = -0.2
+        mr2.inputs["From Max"].default_value = 0.5
+        l.new(sep.outputs[2], mr2.inputs["Value"])
+        mx2 = n.new("ShaderNodeMix"); mx2.data_type = "RGBA"
+        l.new(mr2.outputs["Result"], mx2.inputs["Factor"])
+        mx2.inputs[6].default_value = (*cam_color, 1)
+        mx2.inputs[7].default_value = (*cam_top, 1)
+        l.new(mx2.outputs[2], bgc.inputs["Color"])
+    lp = n.new("ShaderNodeLightPath")
+    ms = n.new("ShaderNodeMixShader")
+    l.new(lp.outputs["Is Camera Ray"], ms.inputs["Fac"])
+    l.new(env.outputs[0], ms.inputs[1])
+    l.new(bgc.outputs[0], ms.inputs[2])
+    l.new(ms.outputs[0], out.inputs["Surface"])
     return w
 
 
@@ -1759,21 +1892,34 @@ def M_rot_axis_x_up():
     return Matrix(((0, 0, 1), (0, -1, 0), (1, 0, 0)))
 
 
+# Studio „negru” comun (motor explodat, unitatea spate): HDRI de reflexie întunecat cu softbox-uri
+# (azimut, elevație, lățime, înălțime, intensitate). Camera privește spre +y, deci azimutul -90° = în spatele camerei.
+DARK_BOXES = [(-120.0, 55.0, 70.0, 30.0, 1.6),   # softbox mare sus-stânga-față (cheia, în reflexii)
+              (-60.0, 20.0, 18.0, 50.0, 1.2),    # bandă verticală dreapta-față
+              (90.0, 35.0, 120.0, 10.0, 2.2),    # bandă de contur în spate, sus
+              (60.0, -5.0, 100.0, 8.0, 0.9),     # bandă de contur în spate, jos
+              (180.0, 15.0, 14.0, 40.0, 1.0),    # bandă laterală stânga
+              (0.0, 15.0, 14.0, 40.0, 1.0)]      # bandă laterală dreapta
+
+
 def shot_motor_explodat(M, SM):
     new_collection("A_motor_explodat")
-    root = build_ym720(None, "YM720", rot=Matrix.Rotation(math.radians(9), 3, 'Y') @ M_rot_axis_x_up(), M=M)
+    # axa motorului pe +X (capacul spate, cu nervurile, spre cameră), bornele în sus — ca în 5.webp
+    root = build_ym720(None, "YM720", rot=M_rot_axis_x_up(), M=M)
     st = new_collection("S_motor_explodat")
-    w = world("W_negru", (0.0, 0.0, 0.0), 1.0)
-    # lumini: softbox mare sus-stânga, benzi de contur în spate, bandă laterală, umplere slabă
-    area(st, "L_cheie", (-0.6, -1.1, 1.5), (0.0, 0.0, 0.0), 1.8, 0.7, 120.0, (1.0, 0.98, 0.96), 75)
-    area(st, "L_contur_sus", (0.3, 1.3, 1.2), (0.0, 0.0, 0.0), 2.6, 0.18, 160.0, (0.92, 0.96, 1.0), 35)
-    area(st, "L_contur_jos", (-0.2, 1.4, -0.7), (0.0, 0.0, 0.0), 2.6, 0.18, 90.0, (1.0, 0.97, 0.94), 35)
-    area(st, "L_lateral_dr", (1.9, -0.4, 0.4), (0.0, 0.0, 0.0), 0.25, 1.6, 90.0, (1.0, 0.95, 0.9), 40)
-    area(st, "L_lateral_st", (-1.9, -0.2, 0.2), (0.0, 0.0, 0.0), 0.25, 1.6, 60.0, (0.9, 0.95, 1.0), 40)
-    area(st, "L_umplere", (0.2, -2.2, -0.2), (0.0, 0.0, 0.0), 2.0, 1.0, 12.0, (1, 1, 1), 120)
-    cam = camera(st, "C_motor_explodat", (-0.80, -1.42, 0.44), (0.03, 0.0, -0.01), 50.0, 8.0, (-0.08, 0, 0))
+    w = world_studio("W_negru", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.012, 0.012, 0.014), DARK_BOXES, 1.0)
+    T0 = (0.0, 0.0, 0.0)
+    area(st, "L_cheie", (-0.9, -1.2, 1.4), T0, 1.6, 0.8, E=2.2, color=(1.0, 0.98, 0.95), spread=80)
+    area(st, "L_contur_sus", (0.2, 1.4, 1.0), T0, 2.4, 0.15, E=5.0, color=(0.90, 0.95, 1.0), spread=40)
+    area(st, "L_contur_jos", (-0.3, 1.3, -0.8), T0, 2.4, 0.15, E=2.5, color=(1.0, 0.96, 0.92), spread=40)
+    area(st, "L_lateral_dr", (1.7, -0.5, 0.3), T0, 0.2, 1.4, E=2.0, color=(1.0, 0.96, 0.92), spread=45)
+    area(st, "L_lateral_st", (-1.8, 0.2, 0.2), T0, 0.2, 1.4, E=1.5, color=(0.92, 0.96, 1.0), spread=45)
+    area(st, "L_umplere", (0.1, -2.2, 0.0), T0, 2.0, 1.0, E=0.25, spread=120)
+    cam = camera(st, "C_motor_explodat", (-1.05, -1.30, 0.42), (0.02, 0.0, -0.02), 42.0, 9.0, (0.0, 0.0, 0.0),
+                 shift=(0.0, 0.0), roll=-9.0)
     SHOT["motor_explodat"] = dict(colls=["A_motor_explodat", "S_motor_explodat"], cam=cam, world=w,
-                                  roots=[(root, 1.0)], samples=40, comp=dict(bloom=0.0, threshold=1.2, vignette=0.3))
+                                  roots=[(root, 1.0)], samples=40,
+                                  comp=dict(bloom=0.35, threshold=0.9, size=7, vignette=0.35))
 
 
 def add_cutaway(root, M, angle_deg=0.0):
@@ -1797,42 +1943,51 @@ def add_cutaway(root, M, angle_deg=0.0):
         md.object = cut
         md.use_self = True
         md.use_hole_tolerant = True
-        md.material_mode = "INDEX"
+        # fețele tăiate ale pieselor metalice primesc aluminiul „proaspăt frezat”; compozitul rămâne negru
+        md.material_mode = "INDEX" if nm in ("_Carcasa",) else "TRANSFER"
     return cut
+
+
+GREY_BOXES = [(-130.0, 50.0, 80.0, 40.0, 2.5), (-30.0, 25.0, 40.0, 40.0, 1.2), (90.0, 40.0, 100.0, 20.0, 1.5),
+              (180.0, 10.0, 30.0, 40.0, 1.0)]
 
 
 def shot_motor_sectiune(M, SM):
     new_collection("A_motor_sectiune")
-    # axa motorului spre cameră-stânga, bornele spre dreapta (ca în 4.webp)
-    R = Euler((math.radians(90), 0, math.radians(-50))).to_matrix() @ Euler((0, 0, math.radians(0))).to_matrix()
+    # fața motorului spre cameră-stânga, bornele spre dreapta (ca în 4.webp); motorul stă pe podea
+    R = Euler((math.radians(90), 0, math.radians(-50))).to_matrix()
     root = build_ym720(None, "YM720_sectiune", loc=(0, 0, 186.0), rot=R, M=M)
-    add_cutaway(root, M, angle_deg=38.0)
+    add_cutaway(root, M, angle_deg=95.0)
     st = new_collection("S_motor_sectiune")
-    cyclorama(st, "Fundal_gri", SM["gri"], 16.0, 8.0, 8.0, 2.5, 3.5)
-    w = world("W_gri", (0.16, 0.165, 0.17), 1.0)
-    area(st, "L_cheie", (-1.2, -1.4, 1.9), (0.0, 0.0, 0.2), 2.2, 1.4, 700.0, (1.0, 0.98, 0.96), 90)
-    area(st, "L_umplere", (1.6, -1.6, 0.6), (0.0, 0.0, 0.2), 1.6, 1.6, 140.0, (0.95, 0.97, 1.0), 120)
-    area(st, "L_contur", (0.9, 1.1, 1.3), (0.0, 0.0, 0.2), 2.4, 0.25, 500.0, (1.0, 1.0, 1.0), 45)
-    area(st, "L_fundal", (0.0, 2.4, 2.6), (0.0, 3.5, 0.5), 3.0, 1.5, 400.0, (1.0, 1.0, 1.0), 120, diffuse=True)
-    cam = camera(st, "C_motor_sectiune", (-0.62, -1.38, 0.42), (0.0, 0.0, 0.19), 70.0, 5.6, (0.0, -0.02, 0.2))
+    cyclorama(st, "Fundal_gri", SM["gri"], 16.0, 8.0, 8.0, 2.5, 3.0)
+    w = world_studio("W_gri", (0.5, 0.5, 0.5), (0.10, 0.10, 0.105), (0.55, 0.56, 0.58), GREY_BOXES, 1.0)
+    T0 = (0.0, 0.0, 0.18)
+    area(st, "L_cheie", (-1.3, -1.3, 1.7), T0, 2.0, 1.4, E=3.2, color=(1.0, 0.98, 0.96), spread=90)
+    area(st, "L_umplere", (1.5, -1.6, 0.5), T0, 1.6, 1.6, E=0.9, color=(0.95, 0.97, 1.0), spread=120)
+    area(st, "L_contur", (0.8, 1.0, 1.2), T0, 2.2, 0.25, E=4.0, color=(1.0, 1.0, 1.0), spread=45)
+    area(st, "L_fundal", (0.6, 1.6, 2.4), (0.6, 3.0, 0.8), 3.0, 1.5, E=2.0, spread=120)
+    cam = camera(st, "C_motor_sectiune", (-0.66, -1.40, 0.46), T0, 70.0, 4.0, None, shift=(0.0, 0.0))
     SHOT["motor_sectiune"] = dict(colls=["A_motor_sectiune", "S_motor_sectiune"], cam=cam, world=w,
-                                  roots=[(root, 0.0)], samples=40, comp=dict(bloom=0.15, threshold=1.5, vignette=0.18))
+                                  roots=[(root, 0.0)], samples=40,
+                                  comp=dict(bloom=0.12, threshold=1.6, vignette=0.15))
 
 
 def shot_unitate_spate(M, SM):
     new_collection("A_unitate_spate")
     root = build_rear_unit(None, "Unitate_spate", M, rot=Euler((0, 0, math.radians(0))))
     st = new_collection("S_unitate_spate")
-    w = world("W_negru_us", (0.0, 0.0, 0.0), 1.0)
-    floor = cyclorama(st, "Podea_neagra", SM["negru_lucios"], 20.0, 10.0, 8.0, 3.0, 6.0, z0=-0.20)
-    area(st, "L_cheie", (-0.4, -1.3, 2.0), (0.25, 0.0, 0.25), 2.0, 0.9, 160.0, (1.0, 0.98, 0.96), 75)
-    area(st, "L_contur_sus", (0.6, 1.6, 1.6), (0.25, 0.0, 0.3), 3.0, 0.2, 260.0, (0.92, 0.96, 1.0), 35)
-    area(st, "L_contur_st", (-1.6, 1.0, 0.6), (0.2, 0.0, 0.3), 0.2, 2.0, 160.0, (1.0, 0.96, 0.92), 35)
-    area(st, "L_lateral_dr", (2.2, -0.6, 0.6), (0.3, 0.0, 0.3), 0.3, 1.8, 150.0, (1.0, 0.95, 0.9), 40)
-    area(st, "L_umplere", (0.0, -2.4, 0.3), (0.2, 0.0, 0.2), 2.0, 1.0, 18.0, (1, 1, 1), 120)
-    cam = camera(st, "C_unitate_spate", (-0.95, -1.55, 1.05), (0.26, 0.0, 0.26), 45.0, 7.0, (0.15, 0.0, 0.2))
+    w = world_studio("W_negru_us", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.012, 0.012, 0.014), DARK_BOXES, 1.0)
+    cyclorama(st, "Podea_neagra", SM["negru_lucios"], 20.0, 10.0, 8.0, 3.0, 6.0, z0=-0.20)
+    T0 = (0.30, 0.0, 0.25)
+    area(st, "L_cheie", (-0.5, -1.4, 1.9), T0, 1.8, 0.9, E=2.4, color=(1.0, 0.98, 0.95), spread=80)
+    area(st, "L_contur_sus", (0.7, 1.6, 1.5), T0, 3.0, 0.2, E=5.0, color=(0.92, 0.96, 1.0), spread=40)
+    area(st, "L_contur_st", (-1.5, 1.0, 0.6), T0, 0.2, 2.0, E=3.0, color=(1.0, 0.96, 0.92), spread=40)
+    area(st, "L_lateral_dr", (2.1, -0.6, 0.6), T0, 0.3, 1.8, E=2.0, color=(1.0, 0.95, 0.9), spread=45)
+    area(st, "L_umplere", (0.0, -2.4, 0.3), T0, 2.0, 1.0, E=0.25, spread=120)
+    cam = camera(st, "C_unitate_spate", (-1.05, -1.75, 1.05), (0.34, 0.0, 0.24), 40.0, 8.0, (0.25, 0.0, 0.25))
     SHOT["unitate_spate"] = dict(colls=["A_unitate_spate", "S_unitate_spate"], cam=cam, world=w,
-                                 roots=[(root, 1.0)], samples=40, comp=dict(bloom=0.0, threshold=1.2, vignette=0.3))
+                                 roots=[(root, 1.0)], samples=40,
+                                 comp=dict(bloom=0.3, threshold=0.9, vignette=0.35))
 
 
 SHOT_BUILDERS = {

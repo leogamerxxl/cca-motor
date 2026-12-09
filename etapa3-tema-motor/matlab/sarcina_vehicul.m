@@ -16,8 +16,8 @@ V.b0 = Ff * r / (N * k_rd);
 V.b2 = 0.5 * C2.rho * Vh.S * Vh.Cx * (r / k_rd)^2 * r / (N * k_rd);
 V.J     = V.J_rotor + V.J_veh / T.eta_rd;
 V.J_rec = V.J_rotor + V.J_veh * T.eta_rd;
-V.a0 = V.b0 / T.eta_rd;
-V.a2 = V.b2 / T.eta_rd;
+V.a0 = Ff * r / (N * k_rd * T.eta_rd);                                       % = b0/eta_rd
+V.a2 = 0.5 * C2.rho * Vh.S * Vh.Cx * (r / k_rd)^2 * r / (N * k_rd * T.eta_rd);   % = b2/eta_rd
 V.T_ad = S.R2.Fa * r / (N * k_rd * T.eta_rd);
 V.W_vmax = Vh.vmax * k_rd / r;
 end

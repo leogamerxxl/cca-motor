@@ -32,6 +32,10 @@ trebuie actualizate la o reconstruire a figurilor:
 |---|---|---|---|
 | `grup-propulsie` | DC-DC: L = 107,1 µH, P = 559 kW, I_bat,max = 1 202 A | L = 106,8 µH, P_dc = 560,6 kW, I_bat,max = 1 204 A | `etapa4-convertoare/rezultate/rezultate_python.json` → `dcdc` |
 | `unitate-propulsie-spate` | PWM 10 kHz la invertor | 20 kHz | `etapa4-convertoare/rezultate/rezultate_python.json` → `invertor.f_pwm` |
+| `modul-baterie` | vârful pachetului `packPeakA` = 1 202 A și comentariul „DC-DC-ul de 559 kW” | 1 204 A; P_dc = 560,6 kW | `etapa4-convertoare/rezultate/rezultate_python.json` → `dcdc.I_bat_max`, `dcdc.P_dc_max` |
+
+Comentariul de la începutul `grup-propulsie/model.mjs` (și al paginii HTML generate) citează ca sursă
+`PREZENTARE_PROIECT.md`. Fișierul a fost șters; sursele actuale sunt rezultatele etapelor 2–4 de mai sus.
 
 ## Cum se deschid și cum se reconstruiesc
 

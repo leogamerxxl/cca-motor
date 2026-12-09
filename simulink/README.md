@@ -191,8 +191,8 @@ etapelor 3 și 4.
 
 Fișierele citite de fiecare flux, față de commitul testat:
 
-- `simscape`: 42 fișiere citite de flux s-au schimbat după `e273b4b` (`etapa3-tema-motor/date/ipoteze_masina.json`, `etapa3-tema-motor/matlab/calibrare_pierderi.m`, `etapa3-tema-motor/matlab/caracteristici_mecanice.m`, `etapa3-tema-motor/matlab/caracteristici_pmsm.m`, `etapa3-tema-motor/matlab/derivata_mcc.m`, `etapa3-tema-motor/matlab/eficienta_palier.m` și încă 36): **în verificare**.
-- `vehicul`: 42 fișiere citite de flux s-au schimbat după `e273b4b` (`etapa3-tema-motor/date/ipoteze_masina.json`, `etapa3-tema-motor/matlab/calibrare_pierderi.m`, `etapa3-tema-motor/matlab/caracteristici_mecanice.m`, `etapa3-tema-motor/matlab/caracteristici_pmsm.m`, `etapa3-tema-motor/matlab/derivata_mcc.m`, `etapa3-tema-motor/matlab/eficienta_palier.m` și încă 36): **în verificare**.
+- `simscape`: 43 fișiere citite de flux s-au schimbat după `e273b4b` (`etapa3-tema-motor/date/ipoteze_masina.json`, `etapa3-tema-motor/matlab/acceleratie_arbore.m`, `etapa3-tema-motor/matlab/calibrare_pierderi.m`, `etapa3-tema-motor/matlab/caracteristici_mecanice.m`, `etapa3-tema-motor/matlab/caracteristici_pmsm.m`, `etapa3-tema-motor/matlab/derivata_mcc.m` și încă 37): **în verificare**.
+- `vehicul`: 44 fișiere citite de flux s-au schimbat după `e273b4b` (`etapa3-tema-motor/date/ipoteze_masina.json`, `etapa3-tema-motor/matlab/acceleratie_arbore.m`, `etapa3-tema-motor/matlab/calibrare_pierderi.m`, `etapa3-tema-motor/matlab/caracteristici_mecanice.m`, `etapa3-tema-motor/matlab/caracteristici_pmsm.m`, `etapa3-tema-motor/matlab/derivata_mcc.m` și încă 38): **în verificare**.
 <!-- /AUTO:parametri -->
 
 ### 6.2 Cum se citesc rezultatele
@@ -266,7 +266,7 @@ de fază ai motorului din față. Aceleași mărimi sunt în rezultatul `out` al
 
 | Flux | Fișier | Pornește la | Pași testați |
 |---|---|---|---|
-| Simscape traction drive | [`simscape.yml`](../.github/workflows/simscape.yml) | push care schimbă `simulink/*.m` (fără `*vehicul*.m`), `etapa*/matlab`, `etapa*/date` | `build`, `capturi`, `incarcator`, `pornire`, `ciclu`, `slabire` |
+| Simscape traction drive | [`simscape.yml`](../.github/workflows/simscape.yml) | push care schimbă `simulink/*.m` (fără `*vehicul*.m` și `rezerva_energie.m`), `etapa*/matlab`, `etapa*/date` | `build`, `capturi`, `incarcator`, `pornire`, `ciclu`, `slabire` |
 | Vehicle-level model | [`vehicul.yml`](../.github/workflows/vehicul.yml) | push care schimbă `simulink/*vehicul*.m`, `rezerva_energie.m`, `parametri_tractiune.m`, `parametri_simulink.m`, `etapa*/matlab`, `etapa*/date` | `vbuild`, `cicluri`, `performanta`, `autonomie` |
 
 Fiecare flux are un grup de concurență pe ramură: un push nou oprește rularea veche. Pasul final publică rezultatele
@@ -286,6 +286,7 @@ Parametrii din `parametri_tractiune.m` și `parametri_vehicul.m` se pot verifica
 | `model_tractiune.m`, `comanda_tractiune.m` | constructorii modelelor Simscape și ai subsistemelor de comandă |
 | `model_vehicul.m` | constructorul modelului la nivel de vehicul |
 | `verifica_tractiune.m`, `verifica_vehicul.m`, `raport_tractiune.m` | testele automate și scrierea rezultatelor |
+| `rezerva_energie.m` | energia rămasă în baterie la un SOC dat (∫OCV dq), comparată cu rezerva de 30 % din P3 |
 | `ruleaza_simulink.m` | construiește și rulează modelele Simscape local |
 | `stare_ci.py` | scrie `rezultate/stare_ci.json` în CI și generează tabelele din § 6 |
 

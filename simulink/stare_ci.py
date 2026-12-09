@@ -515,8 +515,12 @@ def nota_dcdc_vehicul():
             "puțin optimiste față de această ipoteză.")
 
 
+def _rezultate():
+    return {f.name: citeste(f) for f in sorted(REZ.glob("*.json")) if f.name != STARE.name}
+
+
 def note_rezultate():
-    R = {f.name: citeste(f) for f in sorted(REZ.glob("*.json")) if f.name != STARE.name}
+    R = _rezultate()
     return "\n".join(f"- {t}" for t in (nota_slabire(R), nota_autonomie(R), nota_dcdc_vehicul(),
                                          nota_figura_pornire(R)) if t)
 
@@ -547,7 +551,9 @@ if __name__ == "__main__":
         print(json.dumps({k: {"commit": (st.get(k) or {}).get("commit"), "pasi": (st.get(k) or {}).get("pasi", {}),
                               "actual": flux_actual(k), "intrari_schimbate": intrari_schimbate(k)} for k in FLUXURI}
                          | {"parametri_diferiti": [dict(nume=n, ce=ce, rulare=a, actual=b, zecimale=d)
-                                                   for n, ce, a, b, d in diferente_parametri()]},
+                                                   for n, ce, a, b, d in diferente_parametri()],
+                            "rezerve_autonomie": rezerve_autonomie(_rezultate()),
+                            "figura_pornire_titlu_vechi": nota_figura_pornire(_rezultate()) is not None},
                          ensure_ascii=False, indent=1))
     else:
         sys.exit(__doc__)

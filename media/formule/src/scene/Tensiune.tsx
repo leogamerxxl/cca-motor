@@ -228,7 +228,7 @@ export const Tensiune: React.FC = () => {
 					{peste ? (
 						<g opacity={0.9}>
 							<line x1={APA_X0} x2={APA_X1} y1={yV(S, E_ind)} y2={yV(S, E_ind)} stroke={C.magenta} strokeWidth={4} strokeDasharray="16 12" />
-							<text x={APA_X1 - 10} y={yV(S, E_ind) - 14} textAnchor="end" fill={C.magenta} fontSize={30} fontFamily="Inter" fontWeight={800}>
+							<text x={APA_X1 - 10} y={yV(S, E_ind) - 14} textAnchor="end" fill={C.magenta} fontSize={30} fontFamily="Inter" fontWeight={800} stroke={C.fundal} strokeWidth={8} paintOrder="stroke" strokeLinejoin="round">
 								ω<tspan fontSize={20} dy={6}>e</tspan>
 								<tspan dy={-6}>⋅ψ = {ro(E_ind, 0)} V (ar trebui)</tspan>
 							</text>

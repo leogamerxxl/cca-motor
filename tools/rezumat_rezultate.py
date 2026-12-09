@@ -57,8 +57,8 @@ def citeste_c1():
     """Indicatorii C1 din registrul Excel (valorile memorate), după începutul etichetei."""
     try:
         import openpyxl
-    except ImportError:
-        return {}
+    except ImportError:      # fără openpyxl blocul Pas 2 ar fi rescris cu „—”: oprire, nu documentație stricată
+        raise SystemExit("openpyxl lipsește (necesar pentru valorile C1 din Excel): pip install openpyxl")
     wb = openpyxl.load_workbook(RAD / "etapa-calcul-1" / "CCA_Calcul1_Dinamica_GT63.xlsx", data_only=True)
     out = {}
     for r in wb["Rezultate"].iter_rows(values_only=True):
@@ -74,7 +74,7 @@ def c1(prefix):
     for k, x in C1.items():
         if k.startswith(prefix):
             return x
-    return None
+    raise SystemExit(f"C1: nu găsesc indicatorul „{prefix}…” în foaia Rezultate a registrului Excel.")
 
 
 def stare_ci_modul():
@@ -85,8 +85,9 @@ def stare_ci_modul():
 
 
 SC = stare_ci_modul()
-_, PARAM_ACTUALI = SC.tabel_parametri()
+ACTUAL = {flux: SC.flux_actual(flux) for flux in SC.FLUXURI}     # False: intrările fluxului s-au schimbat după rulare
 _R = {f.name: SC.citeste(f) for f in sorted(SC.REZ.glob("*.json")) if f.name != SC.STARE.name}
+REZ_AUT = SC.rezerve_autonomie(_R) or {}                       # {"3"/"1": (SOC rămas %, energie rămasă %)}
 CRITERII = SC.verificari(_R)
 PAS_FLUX = {pas: flux for flux, d in SC.FLUXURI.items() for pas, _, _ in d["pasi"]}
 PAS_FISIER = {pas: (fis[0] if fis else None) for d in SC.FLUXURI.values() for pas, _, fis in d["pasi"]}
@@ -107,7 +108,7 @@ def stare_test(pas):
         s = "nerulat"
     sha = (sec.get("commit") or "")[:7]
     txt = f"**{s}** la `{sha}`" if sha else f"**{s}**"
-    if not PARAM_ACTUALI and s != "nerulat":
+    if not ACTUAL[PAS_FLUX[pas]] and s != "nerulat":
         txt += ", în verificare la commitul curent"
     return s, txt
 
@@ -183,6 +184,7 @@ DC, INV, CHG = E4["dcdc"], E4["invertor"], E4["incarcator"]
 PT, PORN, CIC, FW = SIM["parametri_tractiune"], SIM["pmsm_pornire"], SIM["pmsm_ciclu"], SIM["pmsm_slabire_camp"]
 INC, VC, VP, VA = SIM["incarcator"], SIM["vehicul_cicluri"], SIM["vehicul_performanta"], SIM["vehicul_autonomie"]
 FTP, UNM = (VC or {}).get("FTP75", {}), (VA or {}).get("un_motor", {})
+E3_IP = json.loads((RAD / "etapa3-tema-motor" / "date" / "ipoteze_masina.json").read_text(encoding="utf-8"))
 N_VEH = sum(1 for _ in (RAD / "etapa2-calcule" / "date" / "date_documentare.csv").open(encoding="utf-8")) - 1
 
 
@@ -201,6 +203,11 @@ DIM = INV["nume"].index(next(x for x in INV["nume"] if x.startswith("dimensionar
 # ---------------------------------------------------------------- blocurile din README.md
 def lista(items):
     return "\n".join(f"- {x}" for x in items)
+
+
+def rez(k):
+    """Energia rămasă în baterie [%] pe ciclul P3 complet, modelul de vehicul: k = "3" sau "1" motoare active."""
+    return REZ_AUT.get(k, (None, None))[1]
 
 
 def pasi():
@@ -242,8 +249,9 @@ def pasi():
         f"{ro(H['n_eta_max'], 0)} rot/min și {ro(H['T_eta_max'], 0)} N·m",
         f"simularea B (accelerare cu slăbire de câmp): 0–100 km/h în {ro(S3['B']['t_100'], 2)} s, i_d până la "
         f"{ro(S3['B']['id_min'], 0)} A",
-        f"rezerva bateriei pe ciclul P3, calcul static: {pct(PAL[0]['rezerva'])} % cu 3 motoare, "
-        f"{pct(PAL[2]['rezerva'])} % cu un motor activ",
+        f"energia rămasă în baterie la sfârșitul ciclului P3, calcul static (fără consumul auxiliar, η_DC-DC = "
+        f"{ro(E3_IP['eta_dcdc'], 2)}): {pct(PAL[0]['rezerva'])} % cu 3 motoare, {pct(PAL[2]['rezerva'])} % cu un motor activ "
+        "(cerința P3: 30 %)",
     ])
     b["pas5"] = lista([
         f"DC-DC bidirecțional cu {DC['N_faze']} faze la {ro(DC['f_s'] / 1e3, 0)} kHz: L = {ro(DC['L'] * 1e6)} µH/fază, "
@@ -265,8 +273,9 @@ def pasi():
         f"{ro(g(FW, 'id_min_A'), 0)} A, |i| ≤ {ro(g(FW, 'i_max_A'), 0)} A — {ST['slabire'][1]}",
         f"modelul de vehicul: 0–100 km/h în {ro(g(VP, 't_0_100_s', 0), 2)} s, v_max = "
         f"{ro(g(VP, 'v_max_kmh', 0))} km/h, FTP75 {ro(g(FTP, 'consum_Wh_km'))} Wh/km — {ST['performanta'][1]}",
-        f"rezerva bateriei pe ciclul P3 complet (modelul de vehicul): {ro(g(VA, 'rezerva_pct'))} % cu 3 motoare, "
-        f"{ro(g(UNM, 'rezerva_pct'))} % cu un motor activ — {ST['autonomie'][1]}",
+        f"ciclul P3 complet (modelul de vehicul, cu 600 W auxiliare): energia rămasă în baterie {ro(rez('3'))} % cu "
+        f"3 motoare și {ro(rez('1'))} % cu un motor activ (SOC rămas {ro(g(VA, 'rezerva_pct'))} % / "
+        f"{ro(g(UNM, 'rezerva_pct'))} %; cerința P3: energie ≥ 30 %) — {ST['autonomie'][1]}",
     ])
     nr_pasi = sum(len(d["pasi"]) for d in SC.FLUXURI.values())
     nr_pass = sum(1 for p in ST if ST[p][0] == "PASS")
@@ -275,10 +284,14 @@ def pasi():
         + "; ".join(f"etapa {i}: {PARITATE[s][0]} mărimi, {PARITATE[s][1]} diferențe"
                     for i, s in [(2, "etapa2-calcule"), (3, "etapa3-tema-motor"), (4, "etapa4-convertoare")]),
         f"testele Simulink din GitHub Actions: {nr_pass} din {nr_pasi} pași trecuți la ultima rulare"
-        + ("" if PARAM_ACTUALI else "; parametrii s-au schimbat de atunci, deci rezultatele sunt „în verificare” "
-           "până la rularea următoare"),
-        f"singura cerință neîndeplinită cu toate motoarele cuplate: rezerva de 30 % a bateriei "
-        f"({ro(g(VA, 'rezerva_pct'))} %); cu decuplarea motoarelor nefolosite ea este {ro(g(UNM, 'rezerva_pct'))} %",
+        + ("" if all(ACTUAL.values()) else "; fișierele citite de modele s-au schimbat de atunci, deci rezultatele sunt "
+           "„în verificare” până la rularea următoare"),
+        f"cerința de proiectare neîndeplinită: rezerva de 30 % a energiei bateriei pe ciclul P3 complet. Modelul de "
+        f"vehicul lasă {ro(rez('3'))} % cu 3 motoare cuplate și {ro(rez('1'))} % cu un singur motor activ",
+        f"alte verificări cu rezultat NU, asumate prin proiect: frânarea recuperativă preia {pct(T['cota_rec'])} % "
+        f"(restul este frâna mecanică); modulul SiC la M_max ({ro(INV['I_varf_tranz_Mmax'])} A) este peste rezerva de "
+        f"{ro(100 * (1 - INV['rezerva']), 0)} % (≤ {ro(INV['rezerva'] * INV['I_D'], 0)} A); protecțiile bateriei de "
+        f"500 A sunt prea mici pentru curentul de vârf (docs/VERIFICARE_COMPLETA.md § 7)",
     ])
     b["pas8"] = lista([
         f"pachetul: {D['baterie']['Ns']}s{D['baterie']['Np']}p, {ro(D['baterie']['N'], 0)} celule P50B, "
@@ -286,6 +299,7 @@ def pasi():
         f"grupul de propulsie: {T['N']} × {ro(T['P_lim_motor'] / 1e3)} kW pe motor",
         f"unitatea spate: YM720 cu reductor 1:{ro(T['k_rd'], 0)}, {ro(T['M_roti_disp'] / T['N'], 0)} N·m la roată "
         f"pe motor ({ro(CAL['M_max'], 0)} N·m × {ro(T['k_rd'], 0)} × {ro(T['eta_rd'], 2)})",
+        "câteva valori din figuri sunt mai vechi decât calculele actuale; lista lor este în `design/README.md`",
     ])
     return b
 
@@ -330,11 +344,12 @@ def principale():
          "`simulink/rezultate/vehicul_performanta.json`"),
         ("Consumul pe FTP75", f"{ro(g(FTP, 'consum_Wh_km'))} Wh/km", "modelul la nivel de vehicul", ST["cicluri"][1],
          "`simulink/rezultate/vehicul_cicluri.json`"),
-        ("Rezerva bateriei pe ciclul P3 complet (3 motoare / un motor activ)",
-         f"{ro(g(VA, 'rezerva_pct'))} % / {ro(g(UNM, 'rezerva_pct'))} % (cerință 30 %)",
-         "modelul la nivel de vehicul; calculul static al etapei 3 dă "
-         f"{pct(PAL[0]['rezerva'])} % / {pct(PAL[2]['rezerva'])} %", ST["autonomie"][1],
-         "`simulink/rezultate/vehicul_autonomie.json`"),
+        ("Energia rămasă în baterie pe ciclul P3 complet (3 motoare / un motor activ)",
+         f"{ro(rez('3'))} % / {ro(rez('1'))} % (cerință 30 %); SOC rămas {ro(g(VA, 'rezerva_pct'))} % / "
+         f"{ro(g(UNM, 'rezerva_pct'))} %",
+         f"modelul la nivel de vehicul (η_DC-DC = {pct(DC['eta_calc'], 2)} % din etapa 4, 600 W auxiliare); calculul "
+         f"static al etapei 3 (η_DC-DC = {ro(E3_IP['eta_dcdc'], 2)}, fără auxiliare) dă {pct(PAL[0]['rezerva'])} % / "
+         f"{pct(PAL[2]['rezerva'])} %", ST["autonomie"][1], "`simulink/rezultate/vehicul_autonomie.json`"),
     ]
     for r in R:
         rows.append("| " + " | ".join(str(x).replace("|", "\\|") for x in r) + " |")
@@ -357,11 +372,14 @@ def glosar():
         ("I_n", "curentul de fază la punctul nominal (vârf)", f"{ro(T['ME_I_n'])} A ({ro(T['ME_I_n_rms'])} A RMS)",
          "(M_n + cuplul pierderilor mecanice)/K_t"),
         ("n_b", "viteza de bază: de aici începe slăbirea câmpului la I_max",
-         f"{ro(CAR['n_b'][0], 0)} rot/min la U_dc = {ro(CAR['U_dc'][0], 0)} V", "modelul d-q (etapa 3, § 7)"),
+         f"{ro(CAR['n_b'][0], 0)} rot/min la U_dc = {ro(CAR['U_dc'][0], 0)} V",
+         f"modelul d-q (etapa 3, § 7); la I_max cuplul depășește anvelopa din catalog, iar pe anvelopă slăbirea începe la "
+         f"{ro(CAR['n_baza_anv'], 0)} rot/min"),
         ("n_c", "viteza de colț: P_max/M_max", f"{ro(CAL['n_c'], 0)} rot/min", "catalog YM720"),
         ("n_max", "turația maximă", f"{ro(CAL['n_max'], 0)} rot/min", "catalog YM720"),
         ("f_PWM", "frecvența de comutație a invertoarelor și a DC-DC-ului",
-         f"{ro(INV['f_pwm'] / 1e3, 0)} kHz / {ro(DC['f_s'] / 1e3, 0)} kHz", "etapa 4 (12 eșantioane pe perioada electrică)"),
+         f"{ro(INV['f_pwm'] / 1e3, 0)} kHz / {ro(DC['f_s'] / 1e3, 0)} kHz",
+         "invertor: 12·f_e,max (etapa 4, § 2); DC-DC: alegere de proiectare (etapa 4, § 1, `convertoare.json`)"),
         ("U_dc", "tensiunea circuitului intermediar", f"{ro(DC['U_dc'], 0)} V", "DC-DC-ul o menține constantă"),
         ("U_bat", "tensiunea bateriei (min – nominal – max)",
          f"{ro(D['baterie']['U_min'], 0)} – {ro(D['baterie']['U_nom'], 0)} – {ro(D['baterie']['U_max'], 0)} V",
@@ -397,10 +415,11 @@ def verificare_rezultate():
         ("FTP75", f"**{ro(g(FTP, 'consum_Wh_km'))} Wh/km** la baterie; {ro(g(FTP, 'recuperare_pct'))} % recuperat; "
          f"eroare de viteză ≤ {ro(g(FTP, 'eroare_max_kmh'), 2)} km/h", "—", "vehicul", ST["cicluri"][1]),
         ("Ciclul P3 complet (557 km, 50 km/h)",
-         f"3 motoare: **{ro(g(VA, 'consum_Wh_km'))} Wh/km**, rezervă **{ro(g(VA, 'rezerva_pct'))} %**; un motor activ: "
-         f"**{ro(g(UNM, 'consum_Wh_km'))} Wh/km**, rezervă **{ro(g(UNM, 'rezerva_pct'))} %**",
-         f"rezerva cerută 30 %; calcul static etapa 3: {pct(PAL[0]['rezerva'])} / {pct(PAL[2]['rezerva'])} %",
-         "vehicul", ST["autonomie"][1]),
+         f"3 motoare: **{ro(g(VA, 'consum_Wh_km'))} Wh/km**, energie rămasă **{ro(rez('3'))} %** (SOC "
+         f"{ro(g(VA, 'rezerva_pct'))} %); un motor activ: **{ro(g(UNM, 'consum_Wh_km'))} Wh/km**, energie rămasă "
+         f"**{ro(rez('1'))} %** (SOC {ro(g(UNM, 'rezerva_pct'))} %)",
+         f"energie rămasă ≥ 30 %; calcul static etapa 3 (fără auxiliare, η_DC-DC = {ro(E3_IP['eta_dcdc'], 2)}): "
+         f"{pct(PAL[0]['rezerva'])} / {pct(PAL[2]['rezerva'])} %", "vehicul", ST["autonomie"][1]),
         ("Pornirea cu PWM", f"i_q {ro(g(PORN, 'iq_A'))} A (referință {ro(g(PORN, 'iq_ref_A'))} A), i_d "
          f"{ro(g(PORN, 'id_A'))} A; cuplu măsurat {ro(g(PORN, 'T_masurat_Nm'))} N·m",
          f"i_d* = 0 sub viteza de bază", "Simscape, comutație", ST["pornire"][1]),
@@ -418,7 +437,8 @@ def verificare_rezultate():
     ]
     for r in R:
         rows.append("| " + " | ".join(str(x).replace("|", "\\|") for x in r) + " |")
-    return "\n".join(rows)
+    note = [t for t in (SC.nota_slabire(_R), SC.nota_autonomie(_R), SC.nota_dcdc_vehicul()) if t]
+    return "\n".join(rows + [""] + [f"- {t}" for t in note])
 
 
 def verdict():
@@ -432,18 +452,95 @@ def verdict():
         ("Modelul mașinii", "Numai PMSM d-q (etapa 3) și blocul `PMSM` din Simscape, cu aceiași p, L_d, L_q, ψ, R_s."),
         ("Slăbirea câmpului funcționează?",
          f"Testul Simscape: {ST['slabire'][1]}. Rampa până la {ro(g(FW, 'v_max_kmh'))} km/h, i_d până la "
-         f"{ro(g(FW, 'id_min_A'), 0)} A, |i| ≤ {ro(g(FW, 'i_max_A'), 0)} A din {ro(g(FW, 'Imax_A'), 0)} A."),
+         f"{ro(g(FW, 'id_min_A'), 0)} A, |i| ≤ {ro(g(FW, 'i_max_A'), 0)} A din {ro(g(FW, 'Imax_A'), 0)} A. Testul acoperă "
+         f"numai începutul zonei de slăbire; slăbirea adâncă până la v_max (i_d = {ro(PCT[3]['id'], 0)} A) și n_max "
+         f"(i_d = {ro(PCT[2]['id'], 0)} A) este verificată numai cu modelul d-q cvasistatic al etapei 3 și prin harta "
+         "folosită de modelul de vehicul (§ 4)."),
         ("Ce rezultat de proiectare **nu** este îndeplinit",
-         f"Rezerva de 30 % a bateriei pe ciclul P3 complet: cu 3 motoare cuplate rămân **{ro(g(VA, 'rezerva_pct'))} %**. "
-         f"Cu un singur motor activ la viteză constantă rămân **{ro(g(UNM, 'rezerva_pct'))} %**."),
+         f"Rezerva de 30 % a energiei bateriei pe ciclul P3 complet. Modelul de vehicul lasă **{ro(rez('3'))} %** cu 3 "
+         f"motoare cuplate și **{ro(rez('1'))} %** cu un singur motor activ la viteză constantă (SOC rămas "
+         f"{ro(g(VA, 'rezerva_pct'))} % / {ro(g(UNM, 'rezerva_pct'))} %; cerința P3 este o rezervă de energie)."),
         ("Ce trebuie verificat la o rulare CI nouă",
-         "nimic: parametrii modelelor sunt cei din calculele actuale" if PARAM_ACTUALI else
-         "parametrii DC-DC-ului s-au schimbat după ultima rulare (vezi `simulink/README.md` § 6.1); "
-         "rezultatele Simulink sunt „în verificare” până la rularea următoare"),
+         "nimic: fișierele citite de modele nu s-au schimbat după ultima rulare" if all(ACTUAL.values()) else
+         "fișierele citite de modele s-au schimbat după ultima rulare a fluxurilor "
+         + ", ".join(f"`{k}`" for k, v in ACTUAL.items() if not v) + " (vezi `simulink/README.md` § 6.1); "
+         "rezultatele lor sunt „în verificare” până la rularea următoare"),
     ]
     for r in R:
         rows.append("| " + " | ".join(str(x).replace("|", "\\|") for x in r) + " |")
     return "\n".join(rows)
+
+
+def incredere():
+    """Tabelul din § 5: cât de exacte sunt rezultatele."""
+    p2, pn = PCT[2], PCT[5]
+    rows = ["| Rezultat | Încredere | De ce |", "|---|---|---|"]
+    R = [
+        ("Accelerația, 0–100 km/h", "**mare** în cadrul ipotezei µ = " + ro(CST['mu_a'], 1),
+         f"e limitată de aderență: calculul C1 cu µ = 1,20 (anvelope sport) dă "
+         f"{ro(c1('Timp 0–100 km/h, μ = 1,20 (anvelope'), 2)} s pentru GT 63. Rezultatul depinde de µ, nu de motor."),
+        ("Viteza maximă", "**mare**", "e limitată de turația maximă din catalog și de raportul "
+         f"1:{ro(T['k_rd'], 0)}; puterea are rezervă."),
+        ("Cuplul, curenții, tensiunile din modelul PMSM", "**medie**",
+         "forma și mărimea sunt corecte (același K_t, aceleași limite), dar p, L_d, L_q, ψ nu sunt publicate de YASA: "
+         f"sunt ipoteze, verificate să permită {ro(CAL['M_max'], 0)} N·m la viteza de colț cu {ro(DC['U_dc'], 0)} V și "
+         f"{ro(p2['P2'] / 1e3, 0)} kW la {ro(p2['n'], 0)} rot/min (|i| = {ro(p2['I'], 0)} A < {ro(PM['I_max'], 0)} A în "
+         "harta PMSM d-q)."),
+        ("Consumul (Wh/km)", "**medie (±10–15 %)**",
+         "randamentul invertoarelor (98,5 %) și consumul auxiliar (600 W) sunt ipoteze; randamentul DC-DC din modelul de "
+         f"vehicul ({pct(DC['eta_calc'], 2)} %) conține numai tranzistoarele și este optimist față de ipoteza de "
+         f"{pct(E3_IP['eta_dcdc'], 0)} %; harta de pierderi a motorului are cote de pierderi presupuse (η_n = "
+         f"{pct(E3_IP['eta_n'], 0)} %) și p, L_d, L_q, ψ presupuse; temperatura bateriei nu este modelată."),
+        ("Autonomia pe P3 complet", "**medie**",
+         "aceleași motive. Rezultatul calitativ, energia rămasă sub 30 % cu 3 motoare cuplate, este robust: și calculul "
+         f"static al etapei 3 dă {pct(PAL[0]['rezerva'])} % (§ 4). Cu un motor activ rezultatul depinde de ipoteze: "
+         f"{pct(PAL[2]['rezerva'])} % în calculul static, fără auxiliare, și {ro(rez('1'))} % în modelul de vehicul, cu ele."),
+        ("Încărcătorul", "**mare** pentru CC/CV; timpul total vine din modelul mediu",
+         "celula are o singură rezistență, fără dependență de temperatură."),
+    ]
+    for r in R:
+        rows.append("| " + " | ".join(str(x).replace("|", "\\|") for x in r) + " |")
+    return "\n".join(rows)
+
+
+def constatari():
+    """Lista din § 7: constatări de proiectare, cu valorile din rezultatele etapelor 3–4 și din modelul de vehicul."""
+    pn, R3 = PCT[5], D["p3"]
+    U0, Rb, Pb = DC["U_bat_nom"], DC["R_bat"], DC["P_bat_max"]
+    I0 = (U0 - math.sqrt(U0 ** 2 - 4 * Rb * Pb)) / (2 * Rb)          # P_bat la borne, cu OCV = U_bat_nom
+    tr = E4["dcdc_comutatie"]["tr"]
+    Np = D["baterie"]["Np"]
+    It = DC["I_bat_max"]
+    L = [
+        f"**Rezerva bateriei.** Cu toate cele {T['N']} motoare cuplate la {ro(R3['V1'] * 3.6, 0)} km/h, pierderile de mers "
+        f"în gol ale fiecărui motor (fier + frecare, {ro((pn['P_Fe'] + pn['P_fv']) / 1e3, 2)} kW) sunt comparabile cu "
+        f"puterea la roți ({ro(R3['P1p'] / 1e3, 1)} kW pentru tot vehiculul). Consumul real este deci mai mare decât cel "
+        f"calculat cu η = {ro(CST['eta'], 1)}, iar energia rămasă este sub cei 30 % ceruți. Decuplarea motoarelor nefolosite "
+        f"(soluția AMG) ajută, dar nu ajunge: modelul de vehicul, cu un singur motor activ și consumul auxiliar, lasă "
+        f"{ro(rez('1'))} %; calculul static al etapei 3, fără auxiliare, {pct(PAL[2]['rezerva'])} % (§ 4). Variante: "
+        "o baterie mai mare, un consum auxiliar mai mic sau o rezervă cerută mai mică.",
+        f"**Pierderile în baterie la putere maximă.** La P_bat,max = {ro(Pb / 1e3, 1)} kW la bornele bateriei (etapa 4), "
+        f"cu OCV = {ro(U0, 0)} V și R_bat = {ro(Rb * 1e3, 1)} mΩ, curentul este {ro(I0, 0)} A: I²R = "
+        f"{ro(Rb * I0 ** 2 / 1e3, 0)} kW, căderea de tensiune {ro(Rb * I0, 0)} V. Simularea DC-DC cu comutație din etapa 4 "
+        f"dă același ordin: {ro(tr['I_bat_med'], 0)} A la U_bat = {ro(tr['U_bat_med'], 1)} V, pentru sarcina "
+        f"P_dc,max = {ro(DC['P_dc_max'] / 1e3, 1)} kW din magistrală. La U_bat = "
+        f"{ro(DC['U_bat_min'], 0)} V: {ro(It, 0)} A, I²R = {ro(Rb * It ** 2 / 1e3, 0)} kW și {ro(It / Np, 1)} A/celulă. "
+        "Puterea maximă nu este disponibilă la SOC mic: o limită reală, comună tuturor bateriilor de mare putere.",
+        "**Curentul celulei.** 60 A continuu are o limită de temperatură de 80 °C în fișă; curbele de 50–60 A se opresc la "
+        "≈ 2,2–2,6 Ah (limita termică): fără răcire intensă, vârfurile se pot ține doar câteva secunde.",
+        "**Protecțiile bateriei trebuie dimensionate pentru curentul de vârf.** Comutatorul pirotehnic Autoliv PSS-5 și "
+        f"siguranța Mersen MEV100J500-4 propuse sunt de 500 A, dar bateria dă {ro(I0, 0)} A la puterea maximă cu OCV "
+        f"nominală și până la {ro(It, 0)} A la U_bat = {ro(DC['U_bat_min'], 0)} V. Variante: siguranță de 1 000 V / "
+        "≥ 1 250 A (sau două ramuri în paralel), comutator pirotehnic pentru ≥ 1 200 A, sau limitarea puterii maxime la "
+        "SOC mic (care oricum scade din cauza căderii de tensiune pe celule, punctul 2).",
+        f"**Modulul SiC al invertorului la M_max.** Curentul de vârf al tranzistoarelor ({ro(INV['I_varf_tranz_Mmax'])} A, "
+        f"cu ondulația) este sub I_D = {INV['I_D']} A, dar peste rezerva de {ro(100 * (1 - INV['rezerva']), 0)} % folosită "
+        "la DC-DC. Pentru rezervă: două module în paralel pe fază "
+        "([etapa 4, § 2](../etapa4-convertoare/README.md#2-invertorul-trifazat-pmsm)).",
+        f"**Raportul 1:{ro(T['k_rd'], 0)}** este corect pentru un motor de {ro(CAL['n_max'], 0)} rot/min; vehiculele de "
+        "referință folosesc 7–9:1 cu motoare de 13 000–27 000 rot/min.",
+    ]
+    return "\n".join(f"{i}. {x}" for i, x in enumerate(L, 1))
 
 
 # ---------------------------------------------------------------- scriere
@@ -461,4 +558,5 @@ def inlocuieste(cale, blocuri):
 
 if __name__ == "__main__":
     inlocuieste(README, {**pasi(), "principale": principale(), "glosar": glosar()})
-    inlocuieste(VERIF, {"verdict": verdict(), "rezultate": verificare_rezultate()})
+    inlocuieste(VERIF, {"verdict": verdict(), "rezultate": verificare_rezultate(), "incredere": incredere(),
+                        "constatari": constatari()})

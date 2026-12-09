@@ -210,7 +210,7 @@ export const Slabire: React.FC = () => {
 					{/* „ar trebui”: ω_e·ψ fără slăbire */}
 					<g opacity={0.9 * fin}>
 						<line x1={APA_X0} x2={APA_X1} y1={yV(S, E_fara)} y2={yV(S, E_fara)} stroke={C.magenta} strokeWidth={4} strokeDasharray="16 12" />
-						<text x={APA_X1 - 10} y={yV(S, E_fara) - 14} textAnchor="end" fill={C.magenta} fontSize={28} fontFamily="Inter" fontWeight={800}>
+						<text x={APA_X0 + 24} y={yV(S, E_fara) - 14} textAnchor="start" fill={C.magenta} fontSize={28} fontFamily="Inter" fontWeight={800} stroke={C.fundal} strokeWidth={8} paintOrder="stroke" strokeLinejoin="round">
 							fără slăbire: {ro(E_fara, 0)} V
 						</text>
 					</g>

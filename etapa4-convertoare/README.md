@@ -130,7 +130,7 @@ Relațiile folosite:
   trece numai prin inductanța L_d = L_q, deci curentul variază liniar pe porțiuni. Calculul dă ondulația vârf-vârf și
   valoarea ei efectivă pentru fiecare unghi electric; în tabel este cea mai mare valoare pe o perioadă electrică.
   R_s și variația t.e.m. pe o perioadă de comutație sunt neglijate. Pentru comparație este dată și formula
-  chopperului cu o semipunte, U_dc/(8·L·f), la m = 0,5;
+  semipunții (convertorul c.c.-c.c. cu o semipunte), U_dc/(8·L·f), la m = 0,5;
 - pierderi în cele trei brațe: conducție 3·R_DS(on)·I_rms², cu I_rms² = \|i\|²/2 + ΔI_rms² (comandă sincronă:
   curentul invers trece prin canal); comutație 3·f_pwm·(E_on + E_off)·(U_dc/600 V)·(2/π·\|i\|/760 A), unde 2/π·\|i\|
   este media lui \|i\| pe perioada electrică. Timpul mort, recuperarea diodei, driverele și conductoarele nu sunt
