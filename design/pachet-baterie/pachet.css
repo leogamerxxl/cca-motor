@@ -47,6 +47,10 @@
   stroke: none;
 }
 
+.pb .pb-halo {
+  opacity: calc(var(--anatomy-halo-opacity) * var(--pb-lift, 0));
+}
+
 .pb-celltop {
   fill: var(--anatomy-top);
   stroke: none;
@@ -64,7 +68,11 @@
 
 .it[data-on] .iso-top,
 .it[data-on] .tb-shine,
-.it[data-on] .pb-celltop {
+.it[data-on] .pb .pb-halo {
+  opacity: calc(var(--anatomy-halo-opacity) * var(--pb-lift, 0));
+}
+
+.pb-celltop {
   fill: var(--anatomy-lit-top);
 }
 
@@ -129,6 +137,10 @@
 @media (max-width: 640px) {
   .pb .iso-plate {
     padding: 48px 8px 84px;
+  }
+  .pb-stage > svg {
+    width: 118%;
+    margin: 0 -9%;
   }
   .pb .iso-plate-corner[data-corner="readout"] {
     bottom: 0;

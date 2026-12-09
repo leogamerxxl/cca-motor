@@ -156,8 +156,8 @@ function place() {
   }
 }
 
-// Pointer to world x on the plane z, for the group under the pointer on the cell block.
-function worldX(event, z) {
+// Pointer to world y on the plane z, for the row (parallel group) under the pointer on the cell block.
+function worldY(event, z) {
   const box = front.getBoundingClientRect();
   const sx = ((event.clientX - box.left) / box.width) * D.W;
   const sy = ((event.clientY - box.top) / box.height) * D.H;
@@ -165,13 +165,10 @@ function worldX(event, z) {
   const px = sx - D.origin[0] - D.EZ[0] * (z + lift);
   const py = sy - D.origin[1] - D.EZ[1] * (z + lift);
   const det = D.EX[0] * D.EY[1] - D.EX[1] * D.EY[0];
-  return (px * D.EY[1] - py * D.EY[0]) / det;
+  return (D.EX[0] * py - D.EX[1] * px) / det;
 }
 
-const groupOfX = (x) => {
-  const column = Math.round(x / D.colX + (D.columns - 1) / 2);
-  return Math.min(10, Math.max(1, Math.floor(Math.min(D.columns - 1, Math.max(0, column)) / 2) + 1));
-};
+const groupOfY = (y) => Math.min(10, Math.max(1, Math.round((y - D.rowY0) / D.rowPitch) + 1));
 
 function pick(event) {
   const hit = document.elementFromPoint(event.clientX, event.clientY);
@@ -179,8 +176,9 @@ function pick(event) {
   if (!item) return { id: null, detail: 0, mode: "" };
   const id = item.dataset.piece;
   if (id === "bloc") {
-    if (item.dataset.g) return { id, detail: Number(item.dataset.g), mode: "group" };
-    return { id, detail: groupOfX(worldX(event, Number(item.dataset.z || 86))), mode: "group" };
+    const cell = hit.closest("[data-g]");
+    if (cell && item.contains(cell)) return { id, detail: Number(cell.dataset.g), mode: "group" };
+    return { id, detail: groupOfY(worldY(event, Number(item.dataset.z || 80))), mode: "group" };
   }
   if (id === "bare" && item.dataset.sub !== undefined) return { id, detail: Number(item.dataset.sub), mode: "node" };
   return { id, detail: 0, mode: "" };

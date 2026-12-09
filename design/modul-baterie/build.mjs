@@ -1,3 +1,6 @@
+// Fig. 7 — Modulul de baterie 10s31p (același modul ca în Fig. 6): 310 celule Molicel P50B în
+// zece rânduri, bare colectoare cu legături de fir pe celulă, cablaj de măsură, BMS slave
+// BQ79616-Q1, carcasă etanșă răcită direct cu ulei dielectric, pe un dispozitiv de test.
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,7 +9,7 @@ import * as G from "../kit/lathe.mjs";
 import { tubePieces, tubeSvg } from "../kit/tube.mjs";
 import * as A from "../kit/audit.mjs";
 import { kitScript } from "../scripts/inline-kit.mjs";
-import { CELL, MODULE, LAYOUT, moduleOf, packOf, cellsOf, busbarsOf, sayings, ro } from "./model.mjs";
+import { CELL, MODULE, LAYOUT, BOND, OIL, moduleOf, packOf, bondOf, cellsOf, busbarsOf, rowY, sayings, ro } from "./model.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const QUICK = process.argv.includes("--quick");
@@ -14,68 +17,83 @@ const QUICK = process.argv.includes("--quick");
 // ---------------------------------------------------------------- truth
 const M = moduleOf();
 const PACK = packOf();
+const BONDS = bondOf();
 const SAY = sayings();
 const CELLS = cellsOf();
 const BUSBARS = busbarsOf();
 if (CELLS.length !== M.cells) throw new Error("cell count");
 
 // ---------------------------------------------------------------- world (mm)
-const W = 900;
-const H = 740;
-const AZIMUTH = 50;
-const ELEVATION = 34;
-const COLX = (LAYOUT.pitch * Math.sqrt(3)) / 2;
+const W = 1000;
+const H = 640;
+const AZIMUTH = 56;
+const ELEVATION = 33;
 const RC = CELL.diameter / 2;
-const colX = (c) => (c - (LAYOUT.columns - 1) / 2) * COLX;
+const HL = LAYOUT.length / 2; // 380
+const HW = LAYOUT.width / 2; // 106
+const Z = { floor: LAYOUT.floor, spr: LAYOUT.spreader, bb: LAYOUT.bottomBar, lh: LAYOUT.lowerTop, uh: LAYOUT.upperBottom, top: LAYOUT.upperTop, tb: LAYOUT.topBar };
+const CELL_TOP = Z.bb + CELL.height; // 78,15
+const FILM = Z.tb + 0.3;
+const RO = 7.6; // gaura din bară
+const RH = 9.4; // buza suportului superior (mai mică decât celula, o ține)
 
-const HX = 203; // holder half length
-const HOLD = { x: -HX, y: -187, w: 2 * HX, d: 386, r: 2 }; // +y side keeps a 12 mm lane for the sense FPC
-const Z = { cp: 10, pad: 12, bb: 13.5, lh: 26, uh: 72, top: 86, tb: 87.5, fpc: 87.8 };
-const CELL_TOP = Z.top - 1.35; // cell end sits 1.35 mm below the holder top
-const COLD = { x: -232, y: -194, w: 464, d: 400, r: 3 };
-const PAD = { x: -202, y: -186, w: 404, d: 384, r: 2 };
-const SIDE_P = { x: -217, y: 199.8, w: 434, d: 3, r: 0.6 };
-const SIDE_M = { x: -217, y: -190, w: 434, d: 3, r: 0.6 };
-const END_Z = 80;
-const END_P = { x: 203, y: -187, w: 14, d: 386.8, r: 0.8 };
-const END_M = { x: -217, y: -187, w: 14, d: 386.8, r: 0.8 };
-const PALLET = { x: -262, y: -222, w: 580, d: 474, r: 8 };
+const HOLD = { x: -368, y: -102, w: 736, d: 204, r: 2 };
+const FLOOR = { x: -370, y: -HW, w: 740, d: 2 * HW, r: 1 };
+const SPREAD = { x: -368, y: -102, w: 736, d: 204, r: 2 };
+const END_P = { x: 370, y: -HW, w: 10, d: 2 * HW, r: 0.8 };
+const END_M = { x: -380, y: -HW, w: 10, d: 2 * HW, r: 0.8 };
+const SIDE_P = { x: -370, y: 103, w: 740, d: 3, r: 0.6 };
+const SIDE_M = { x: -370, y: -HW, w: 740, d: 3, r: 0.6 };
+const PALLET = { x: -505, y: -150, w: 960, d: 326, r: 8 };
 const PALLET_H = 14;
 const FOOT_H = 8;
-const POST = [284, 0];
-const BOARD = { x: -20, y: 210.8, w: 190, d: 1.6, r: 0.3 };
-const BDZ = -10; // the board sits 10 mm lower than its local layout, so its J1 plug stays clear of the busbar edge on screen
-const BOARD_Z = [18 + BDZ, 76 + BDZ];
-const BOARD_HOLES = [[-14, 24 + BDZ], [164, 24 + BDZ], [-14, 70 + BDZ], [164, 70 + BDZ]];
-const BUS_Y = 185;
-const TAB_Y = 197;
-const STRAP_Y = 199;
+const BUS_X0 = -358; // barele de sus încep după banda de măsură
+const BUS_X1 = 367.2;
+const POST_X = -350;
+const FIX_X = -450;
+const BOARD = { x: -350, y: -74, w: 112, d: 148, r: 1.2 };
+const BZ = 90; // fața de jos a plăcii BMS
+const BT = 1.6;
+const BOARD_TOP = BZ + BT;
+const LANE = { x0: -368.8, x1: -360 }; // folia de măsură
+const DAISY = { y: 34, z: 95 };
+
+// plate boundaries: halfway between rows, minus half of a 1,2 mm gap
+const mid = (j) => (rowY(j) + rowY(j + 1)) / 2;
+const EDGE = 101.2;
+function barSpan(b) {
+  const [first, last] = [b.rows[0], b.rows[b.rows.length - 1]];
+  const y0 = first === 0 ? -EDGE : mid(first - 1) + 0.6;
+  const y1 = last === LAYOUT.rows - 1 ? EDGE : mid(last) - 0.6;
+  return [y0, y1];
+}
+const POST_Y = { "-": (barSpan(BUSBARS[0])[0] + barSpan(BUSBARS[0])[1]) / 2, "+": (barSpan(BUSBARS[10])[0] + barSpan(BUSBARS[10])[1]) / 2 };
 
 // Assemblies. `ride` names the spring that moves an item; `piece` the assembly it highlights with.
 const RIDES = {
-  legatura: [0, 0, 150],
-  senzori: [0, 70, 150],
-  bms: [0, 95, 0],
-  bare: [0, 0, 112],
-  latP: [0, 52, 0],
-  latM: [0, -52, 0],
-  capP: [45, 0, 0],
-  capM: [-52, 0, 0],
-  bloc: [0, 0, 38],
+  legatura: [0, 0, 80],
+  bms: [0, 0, 95],
+  senzori: [0, 0, 75],
+  bare: [0, 0, 60],
+  latP: [0, 50, 0],
+  latM: [0, -50, 0],
+  capP: [60, 0, 0],
+  capM: [-40, 0, 0],
+  bloc: [0, 0, 40],
   racire: [0, 0, 0],
   stand: [0, 0, 0],
 };
-const STAGGER = ["legatura", "senzori", "bms", "bare", "latP", "latM", "capP", "capM", "bloc", "racire", "stand"];
+const STAGGER = ["legatura", "bms", "senzori", "bare", "latP", "latM", "capP", "capM", "bloc", "racire", "stand"];
 const SPRING = { stagger: 0.035, stiffness: 64, damping: 14.2, substeps: 4 };
 const PIECES = {
   bloc: "Bloc de celule (310 × P50B)",
   bare: "Bare colectoare și fire de legătură",
-  senzori: "Cablaj de măsură și termistori",
+  senzori: "Folie de măsură și termistori",
   bms: "BMS slave BQ79616-Q1",
-  legatura: "Borne HV și bara spre modulul următor",
+  legatura: "Borne HV și bare spre dispozitiv",
   capete: "Plăci de capăt și șuruburi",
-  laterale: "Plăci laterale",
-  racire: "Placă de răcire și pad termic",
+  laterale: "Pereți laterali",
+  racire: "Răcire cu ulei dielectric",
   stand: "Dispozitiv de test",
 };
 const ORDER = ["bloc", "bare", "senzori", "bms", "legatura", "capete", "laterale", "racire"];
@@ -86,16 +104,15 @@ const boxPts = (x0, y0, z0, x1, y1, z1, move = [0, 0, 0]) => {
   for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) extent.push([x + move[0], y + move[1], z + move[2]]);
 };
 boxPts(PALLET.x, PALLET.y, -PALLET_H - FOOT_H, PALLET.x + PALLET.w, PALLET.y + PALLET.d, 0);
-boxPts(-HX, 185, 70, HX, 225, 110, RIDES.senzori);
-boxPts(-HX, -190, 80, HX, 200, 100, RIDES.bare);
-boxPts(-20, 205, 8, 170, 222, 70, RIDES.bms);
-boxPts(203, -190, 10, 221, 200, 90, RIDES.capP);
-boxPts(-221, -190, 10, -203, 200, 90, RIDES.capM);
-boxPts(-217, -190, 10, 217, -187, 86, RIDES.latM);
-boxPts(200, -12, 87, 296, 12, 100, RIDES.legatura);
-const P = k.fitProjection(extent, W, H, { pad: 22, azimuth: AZIMUTH, elevation: ELEVATION });
+boxPts(-380, -HW, 0, 380, HW, 104);
+boxPts(BOARD.x - 25, BOARD.y, BZ, BOARD.x + BOARD.w, BOARD.y + BOARD.d, 100, RIDES.bms);
+boxPts(-HL, -HW, 80, HL, HW, 85, RIDES.bare);
+boxPts(-470, -100, 88, -330, 100, 101, RIDES.legatura);
+boxPts(370, -HW, 0, 404, HW, 82, RIDES.capP);
+boxPts(-370, -HW, 3, 370, -103, 82, RIDES.latM);
+boxPts(-370, 103, 3, 370, HW, 82, RIDES.latP);
+const P = k.fitProjection(extent, W, H, { pad: 20, azimuth: AZIMUTH, elevation: ELEVATION });
 const V = G.viewOf(P);
-const KS = G.scaleOf(P);
 const at = (p) => k.iso(p, P);
 const S = (paths, style) => k.solidSvg(paths, style);
 const Ln = (d, style) => k.lineSvg(d, style);
@@ -103,6 +120,7 @@ const Dots = (points, style) => k.dotsSvg(points, style);
 const ringD = (x, y, r, z, steps = 20) => k.ring(x, y, r, z, P, steps);
 const fillD = (d, shade = 1) => `<path class="iso-shade" data-shade="${shade}" d="${d}"/>`;
 const topFill = (d) => `<path class="iso-top" d="${d}"/>`;
+const TOWARD = k.towardViewer(P);
 
 // ---------------------------------------------------------------- recorder
 const R = A.recorder(P, { order: STAGGER, spring: SPRING });
@@ -111,366 +129,556 @@ const record = R.solid;
 function put(piece, ref, svg, { ride = piece, bias = 0, shapes = [], name, data = {} } = {}) {
   return R.put({ piece, ride, at: ref, bias, svg, move: RIDES[ride], shapes, name: name ?? nameFor(`${piece}.item`), data });
 }
-const boxShape = (x0, y0, z0, x1, y1, z1, meta) => record(A.box([x0, y0, z0], [x1, y1, z1], meta));
 const slabShape = (plan, z, h, meta) => record(A.slab(plan, z, h, meta, 4));
-
 function slabItem(piece, plan, z, h, { ride = piece, tone = "mid", steps = 3, bevel = 0.5, crease, extra = "", inner = "", bias = 0, name, data, lit } = {}) {
   const id = nameFor(name ?? `${piece}.slab`);
   const svg = S(k.slabOf(plan, z, h, P, steps, bevel), { tone, crease, inner, lit }) + extra;
   return put(piece, [plan.x + plan.w / 2, plan.y + plan.d / 2, z + h / 2], svg, { ride, bias, name: id, data, shapes: [slabShape(plan, z, h, { name: id })] });
 }
-
-// A plain box drawn as a slab, recorded as a box (for small components and boards).
 const boxSvg = (x0, y0, z0, x1, y1, z1, style = {}, bevel = 0) => S(k.slabOf({ x: x0, y: y0, w: x1 - x0, d: y1 - y0, r: Math.min(0.3, (x1 - x0) / 4, (y1 - y0) / 4) }, z0, z1 - z0, P, 2, bevel), style);
-
 const hexRing = (cx, cy, r, phase = 0) => Array.from({ length: 6 }, (_, i) => [cx + r * Math.cos(phase + (i * Math.PI) / 3), cy + r * Math.sin(phase + (i * Math.PI) / 3)]);
+const upFrame = (x, y, z) => G.frameOf([x, y, z], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
 
-function nut(piece, cx, cy, z, { ride = piece, name, bias = 0.2 } = {}) {
-  const id = nameFor(name ?? `${piece}.nut`);
-  const hex = hexRing(cx, cy, 7.4, Math.PI / 6);
-  const h = 6.5;
-  const studH = 3.2;
-  const svg =
-    S(k.extrude(hex, z, h, P, { bevel: 0.5 }), { tone: "hi" }) +
-    Ln(ringD(cx, cy, 6.2, z + h, 24), { tone: "faint" }) +
-    S(k.cylinder(cx, cy, 4, z + h, studH, P, 24, 0.3), { tone: "hi" }) +
-    Ln(ringD(cx, cy, 2.4, z + h + studH, 16), { tone: "faint" });
-  return put(piece, [cx, cy, z + h / 2], svg, {
-    ride,
-    bias,
-    name: id,
-    shapes: [record(A.extruded(hex, z, h, { name: id, owner: id })), record(A.cylinder(cx, cy, 4, z + h, studH, { name: `${id}.stud`, owner: id }))],
-  });
+// A closed rounded slot drawn in a vertical face plane: axis "y" (face y = c) or "x" (face x = c).
+function faceSlot(axis, c, u0, u1, z0, z1, r) {
+  const pts = [];
+  const arc = (cu, cz, a0) => {
+    for (let i = 0; i <= 5; i++) {
+      const a = a0 + (i / 5) * (Math.PI / 2);
+      const u = cu + r * Math.cos(a);
+      const z = cz + r * Math.sin(a);
+      pts.push(axis === "y" ? [u, c, z] : [c, u, z]);
+    }
+  };
+  arc(u1 - r, z1 - r, 0);
+  arc(u0 + r, z1 - r, Math.PI / 2);
+  arc(u0 + r, z0 + r, Math.PI);
+  arc(u1 - r, z0 + r, (3 * Math.PI) / 2);
+  return k.pathOf(pts.map(at), true);
+}
+
+// Ellipse of a horizontal circle on screen, and the convex intersection of two of them:
+// what shows of a cell end through a round hole (the hole's rim at one height, its wall's foot at another).
+const ellipse = (x, y, r, z, n = 28) => Array.from({ length: n }, (_, i) => at([x + r * Math.cos((i / n) * 2 * Math.PI), y + r * Math.sin((i / n) * 2 * Math.PI), z]));
+function clipConvex(subject, clip) {
+  const area = clip.reduce((s, p, i) => s + p[0] * clip[(i + 1) % clip.length][1] - clip[(i + 1) % clip.length][0] * p[1], 0);
+  const sign = Math.sign(area);
+  let out = subject;
+  for (let i = 0; i < clip.length && out.length; i++) {
+    const a = clip[i];
+    const b = clip[(i + 1) % clip.length];
+    const inside = (p) => sign * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) >= 0;
+    const cut = (p, q) => {
+      const d1 = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+      const d2 = (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]);
+      const t = d1 / (d1 - d2);
+      return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    };
+    const next = [];
+    for (let j = 0; j < out.length; j++) {
+      const p = out[j];
+      const q = out[(j + 1) % out.length];
+      if (inside(q)) {
+        if (!inside(p)) next.push(cut(p, q));
+        next.push(q);
+      } else if (inside(p)) next.push(cut(p, q));
+    }
+    out = next;
+  }
+  return out;
+}
+const lensOf = (c, r, zRim, zFoot) => k.pathOf(clipConvex(ellipse(c.x, c.y, r, zFoot), ellipse(c.x, c.y, r, zRim)), true);
+
+// A hole with the cell end seen through it: dark wall, lit lens of cell end, rim, the + button.
+function holeSvg(c, r, zRim, zFoot, zCap) {
+  const rim = ringD(c.x, c.y, r, zRim, 28);
+  let svg = fillD(rim, 0) + topFill(lensOf(c, r, zRim, zFoot)) + Ln(rim, { tone: "lo" });
+  if (c.up === "+") svg += Ln(ringD(c.x, c.y, 3.6, zCap, 16), { tone: "mid" });
+  return svg;
 }
 
 // ---------------------------------------------------------------- back layer: the test pallet
 const back = [];
 back.push(`<path class="iso-halo" d="${k.haloOf(PALLET, -PALLET_H - FOOT_H, PALLET_H, P)}"/>`);
 const byDepth = (pts) => [...pts].sort((a, b) => k.depthOf([a[0], a[1], 0], P) - k.depthOf([b[0], b[1], 0], P));
-for (const [x, y] of byDepth(k.corners(PALLET, 26))) {
-  back.push(S(k.cylinder(x, y, 11, -PALLET_H - FOOT_H, 2, P, 32), { tone: "lo" }));
-  back.push(S(k.cylinder(x, y, 8.5, -PALLET_H - FOOT_H + 2, FOOT_H - 2, P, 32), { tone: "mid" }));
-  record(A.cylinder(x, y, 11, -PALLET_H - FOOT_H, 2, { name: "stand.foot-flange" }));
-  record(A.cylinder(x, y, 8.5, -PALLET_H - FOOT_H + 2, FOOT_H - 2, { name: "stand.foot" }));
+for (const [x, y] of byDepth(k.corners(PALLET, 30))) {
+  back.push(S(k.cylinder(x, y, 13, -PALLET_H - FOOT_H, 2, P, 32), { tone: "lo" }));
+  back.push(S(k.cylinder(x, y, 10, -PALLET_H - FOOT_H + 2, FOOT_H - 2, P, 32), { tone: "mid" }));
+  record(A.cylinder(x, y, 13, -PALLET_H - FOOT_H, 2, { name: "stand.foot-flange" }));
+  record(A.cylinder(x, y, 10, -PALLET_H - FOOT_H + 2, FOOT_H - 2, { name: "stand.foot" }));
 }
 back.push(S(k.slabOf(PALLET, -PALLET_H, PALLET_H, P, 8, 1.6), { tone: "mid", inner: Ln(k.sideSeam(PALLET, -PALLET_H / 2, P, 8), { tone: "faint" }) }));
 record(A.slab(PALLET, -PALLET_H, PALLET_H, { name: "stand.pallet" }, 8));
-back.push(Ln(k.planOutline(k.insetPlan(PALLET, 7), 0, P), { tone: "lo" }));
-const PALLET_SCREWS = k.corners(PALLET, 14);
+back.push(Ln(k.planOutline(k.insetPlan(PALLET, 8), 0, P), { tone: "lo" }));
+const PALLET_SCREWS = k.corners(PALLET, 16);
 back.push(Ln(PALLET_SCREWS.map(([x, y]) => ringD(x, y, 3, 0, 18)).join(""), { tone: "lo" }));
 back.push(Dots(PALLET_SCREWS.map(([x, y]) => at([x, y, 0])), { size: 0.5 }));
 // ruler strip along the front edge, 10 mm ticks with a major every 50 mm
-const RULER = { x: -248, y: 236, w: 552, d: 8, r: 1 };
+const RULER = { x: -420, y: 160, w: 820, d: 8, r: 1 };
 back.push(S(k.slabOf(RULER, 0, 0.6, P, 3), { tone: "lo", crease: "none" }));
 record(A.slab(RULER, 0, 0.6, { name: "stand.ruler" }));
-const ticks = k.topTicks(RULER.x + 6, RULER.x + RULER.w - 6, 10, 5, RULER.y + 0.8, 0.6, [2.4, 4.4], P);
+const ticks = k.topTicks(RULER.x + 10, RULER.x + RULER.w - 10, 10, 5, RULER.y + 0.8, 0.6, [2.4, 4.4], P);
 back.push(Ln(ticks.minor, { tone: "lo" }), Ln(ticks.major, { tone: "mid" }));
-back.push(Dots([at([RULER.x + 3, RULER.y + 4, 0.6]), at([RULER.x + RULER.w - 3, RULER.y + 4, 0.6])], { size: 0.45 }));
+back.push(Dots([at([RULER.x + 4, RULER.y + 4, 0.6]), at([RULER.x + RULER.w - 4, RULER.y + 4, 0.6])], { size: 0.45 }));
 // fixture label plate
-const PLABEL = { x: -252, y: 206, w: 40, d: 24, r: 1.5 };
+const PLABEL = { x: -492, y: 124, w: 44, d: 28, r: 1.5 };
 back.push(S(k.slabOf(PLABEL, 0, 0.8, P, 4), { tone: "lo" }));
 record(A.slab(PLABEL, 0, 0.8, { name: "stand.label" }));
 back.push(Ln(k.planOutline(k.insetPlan(PLABEL, 1.8), 0.8, P, 4), { tone: "faint" }));
-back.push(Ln([0, 1, 2].map((i) => k.lineOnTop([PLABEL.x + 6, PLABEL.y + 7 + i * 5], [PLABEL.x + PLABEL.w - 6 - i * 7, PLABEL.y + 7 + i * 5], 0.8, P)).join(""), { tone: "lo", free: true }));
-back.push(Dots([at([PLABEL.x + 3.4, PLABEL.y + 3.4, 0.8]), at([PLABEL.x + PLABEL.w - 3.4, PLABEL.y + PLABEL.d - 3.4, 0.8])], { size: 0.42 }));
-// locating pins at the cold plate's back corners
-for (const [x, y] of [[COLD.x - 6, COLD.y + 14], [COLD.x + COLD.w + 6, COLD.y + 14]]) {
+back.push(Ln([0, 1, 2].map((i) => k.lineOnTop([PLABEL.x + 7, PLABEL.y + 8 + i * 6], [PLABEL.x + PLABEL.w - 7 - i * 8, PLABEL.y + 8 + i * 6], 0.8, P)).join(""), { tone: "lo", free: true }));
+back.push(Dots([at([PLABEL.x + 3.6, PLABEL.y + 3.6, 0.8]), at([PLABEL.x + PLABEL.w - 3.6, PLABEL.y + PLABEL.d - 3.6, 0.8])], { size: 0.42 }));
+// locating pins outside the module's corners (clear of every explode path)
+for (const [x, y] of [[-390, -116], [390, -116], [-390, 116], [390, 116]]) {
   back.push(S(k.cylinder(x, y, 3, 0, 9, P, 20, 0.3), { tone: "mid" }));
   record(A.cylinder(x, y, 3, 0, 9, { name: "stand.pin" }));
 }
 
-// ---------------------------------------------------------------- cold plate (racire)
+// ---------------------------------------------------------------- oil cooling (racire): housing floor and spreader plate
 {
-  const id = "racire.plate";
-  const seam = Ln(k.sideSeam(COLD, 5, P, 4), { tone: "faint" });
-  const screws = [[-227, -150], [-227, 0], [-227, 150], [227, -150], [227, 0], [227, 150]];
-  const extra = Ln(screws.map(([x, y]) => ringD(x, y, 2.6, Z.cp, 16)).join(""), { tone: "lo" }) + Dots(screws.map(([x, y]) => at([x, y, Z.cp])), { size: 0.45 });
-  put("racire", [0, 6, 5], S(k.slabOf(COLD, 0, Z.cp, P, 4, 0.9), { tone: "mid", inner: seam }) + extra, { name: id, shapes: [slabShape(COLD, 0, Z.cp, { name: id })] });
-  slabItem("racire", PAD, Z.cp, Z.pad - Z.cp, { tone: "lo", steps: 3, bevel: 0, name: "racire.gap-pad", bias: 0.1 });
-  // coolant ports on the +y face: quick-connect fittings with blanking caps
-  for (const x of [-200, -172]) {
-    const F = G.frameOf([x, COLD.y + COLD.d, 5], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
-    const profile = [[0, 4.5], [2.5, 4.5], [2.5, 3.5], [7, 3.5], [7, 4.3], [11, 4.3], [11, 3.3], [14, 3.3], [14, 3.8], [17, 3.8]];
-    const pid = nameFor("racire.port");
-    const ribs = G.ribsOf(F, 7, 11, 4.3, 18, P, { fade: [0.1, 0.55], seams: true });
-    const face = G.dot3(F.a, V) > 0.12 ? Ln(G.circleOf(F, 17, 2, P, 16), { tone: "faint" }) : "";
-    put("racire", G.pointOf(F, 8, 0, 0), S(G.solidOf(profile, F, P), { tone: "hi" }) + k.fadedSvg(ribs, { tone: "lo" }) + face, { name: pid, bias: 0.3, shapes: [record(A.solid(F, profile, { name: pid }))] });
+  slabItem("racire", FLOOR, 0, Z.floor, { tone: "mid", steps: 3, bevel: 0.4, name: "racire.floor" });
+  // the spreader plate: oil from the inlet runs along it and rises through slots between the rows
+  const slots = [];
+  for (let j = 0; j < LAYOUT.rows - 1; j++) {
+    const y = mid(j);
+    for (let n = 0; n < 9; n++) {
+      const x0 = -340 + n * 78;
+      slots.push(k.planOutline({ x: x0, y: y - 2.2, w: 56, d: 4.4, r: 2.2 }, Z.spr, P, 3));
+    }
   }
+  const header = k.planOutline({ x: 330, y: -60, w: 28, d: 120, r: 4 }, Z.spr, P, 4);
+  slabItem("racire", SPREAD, Z.floor, Z.spr - Z.floor, { tone: "lo", steps: 3, bevel: 0.3, name: "racire.spreader", extra: Ln(slots.join(""), { tone: "faint" }) + Ln(header, { tone: "lo" }), inner: Ln(k.sideSeam(SPREAD, (Z.floor + Z.spr) / 2, P, 3), { tone: "faint" }) });
 }
 
 // ---------------------------------------------------------------- cell block (bloc)
-// lower holder, 310 cells (the drawn part is what shows between the holders), upper holder
-const capDetail = (c, z, steps = 18) => {
-  if (c.up === "+") return Ln(ringD(c.x, c.y, 6.2, z, steps), { tone: "faint" }) + topFill(ringD(c.x, c.y, 4.3, z, 14)) + Ln(ringD(c.x, c.y, 4.3, z, 14), { tone: "mid" });
-  return Ln(ringD(c.x, c.y, 2.2, z, 10), { tone: "faint" });
-};
 {
-  slabItem("bloc", HOLD, Z.bb, Z.lh - Z.bb, { tone: "mid", steps: 3, bevel: 0.5, name: "bloc.holder-low", inner: Ln(k.sideSeam(HOLD, (Z.bb + Z.lh) / 2, P, 3), { tone: "faint" }), data: { z: (Z.bb + Z.lh) / 2 } });
+  const lowSlots = [];
+  for (let n = 0; n < 15; n++) lowSlots.push(faceSlot("y", 102, -350 + n * 48, -322 + n * 48, 11.5, 18.5, 3));
+  const endSlots = [];
+  for (let n = 0; n < 4; n++) endSlots.push(faceSlot("x", 368, -88 + n * 46, -58 + n * 46, 11.5, 18.5, 3));
+  slabItem("bloc", HOLD, Z.bb, Z.lh - Z.bb, { tone: "mid", steps: 3, bevel: 0.5, name: "bloc.holder-low", extra: Ln(lowSlots.join("") + endSlots.join(""), { tone: "lo" }), data: { z: (Z.bb + Z.lh) / 2 } });
   // the 310 cells are one item: they stand side by side at one height, so they sort among
   // themselves by depth, and every other part is wholly in front of or behind the field
   const field = [...CELLS].sort((a, b) => k.depthOf([a.x, a.y, 0], P) - k.depthOf([b.x, b.y, 0], P));
-  const cellSvg = (c) => S(k.cylinder(c.x, c.y, RC, Z.lh, Z.uh - Z.lh, P, 28), { tone: "hi", crease: "none", inner: Ln(k.sideArc(c.x, c.y, RC, 44, P, 16) + k.sideArc(c.x, c.y, RC, 54, P, 16), { tone: "faint" }) });
+  const cellSvg = (c) => S(k.cylinder(c.x, c.y, RC, Z.lh, Z.uh - Z.lh, P, 28), { tone: "hi", crease: "none" });
   put("bloc", [0, 0, (Z.lh + Z.uh) / 2], field.map((c) => `<g data-g="${c.group}">${cellSvg(c)}</g>`).join(""), {
     name: "bloc.cells",
     data: { z: (Z.lh + Z.uh) / 2 },
-    shapes: CELLS.map((c) => record(A.cylinder(c.x, c.y, RC, Z.lh, Z.uh - Z.lh, { name: `bloc.cell-${c.c}-${c.j}`, owner: "bloc.cells" }))),
+    shapes: CELLS.map((c) => record(A.cylinder(c.x, c.y, RC, Z.lh, Z.uh - Z.lh, { name: `bloc.cell-${c.j}-${c.i}`, owner: "bloc.cells" }))),
   });
   const groups = Array.from({ length: MODULE.series }, (_, i) => i + 1).map((g) => {
     const list = CELLS.filter((c) => c.group === g);
-    const holes = list.map((c) => ringD(c.x, c.y, 9.4, Z.top, 22)).join("");
-    return `<g data-g="${g}">${fillD(holes, 1)}${Ln(holes, { tone: "lo" })}${list.map((c) => capDetail(c, Z.top)).join("")}</g>`;
+    return `<g data-g="${g}">${list.map((c) => holeSvg(c, RH, Z.top, CELL_TOP, CELL_TOP)).join("")}</g>`;
   });
-  const lane = Ln(k.planOutline({ x: -HX + 4, y: 188, w: 2 * HX - 8, d: 9.6, r: 1.5 }, Z.top, P, 3), { tone: "faint" });
-  slabItem("bloc", HOLD, Z.uh, Z.top - Z.uh, { tone: "mid", steps: 3, bevel: 0.5, name: "bloc.holder-up", inner: Ln(k.sideSeam(HOLD, (Z.uh + Z.top) / 2, P, 3), { tone: "faint" }), extra: lane + groups.join(""), data: { z: Z.top } });
+  const gasket = Ln(k.sideSeam(HOLD, 77, P, 3), { tone: "faint" });
+  slabItem("bloc", HOLD, Z.uh, Z.top - Z.uh, { tone: "mid", steps: 3, bevel: 0.5, name: "bloc.holder-up", inner: gasket, extra: groups.join(""), data: { z: Z.top } });
 }
 
 // ---------------------------------------------------------------- busbars (bare)
-const busX = (b) => {
-  const left = b.colFrom === 0 ? -HX + 1 : colX(b.colFrom - 0.5) + 1.5;
-  const right = b.colTo === LAYOUT.columns - 1 ? HX - 1 : colX(b.colTo + 0.5) - 1.5;
-  return [left, right];
-};
-const tabX = (b) => {
-  const [l, r] = busX(b);
-  return (l + r) / 2;
-};
-const SENSE = BUSBARS.map((b) => ({ node: b.node, x: tabX(b), top: b.top }));
-const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
+const topBars = BUSBARS.filter((b) => b.top);
+const bottomBars = BUSBARS.filter((b) => !b.top);
+const BOND_START = RO + 3; // the wire leaves the bar 3 mm back from the hole's rim
 {
-  const RO = 7.6;
-  for (const b of BUSBARS.filter((bar) => bar.top)) {
-    const [l, r] = busX(b);
-    const tx = tabX(b);
-    const ring = [[l, -BUS_Y], [r, -BUS_Y]];
-    if (b.terminal === "+") ring.push([r, -16], [215, -16], [215, 16], [r, 16]);
-    ring.push([r, BUS_Y], [tx + 4, BUS_Y], [tx + 4, TAB_Y], [tx - 4, TAB_Y], [tx - 4, BUS_Y], [l, BUS_Y]);
-    if (b.terminal === "-") ring.push([l, 16], [-215, 16], [-215, -16], [l, -16]);
+  for (const b of topBars) {
+    const [y0, y1] = barSpan(b);
+    const plan = { x: BUS_X0, y: y0, w: BUS_X1 - BUS_X0, d: y1 - y0, r: 0.8 };
     const id = `bare.busbar-${b.node}`;
     const groups = b.groups.map((g) => {
       const list = CELLS.filter((c) => c.group === g);
-      const holes = list.map((c) => ringD(c.x, c.y, RO, Z.tb, 20)).join("");
-      const bonds = list.map((c) => {
-        const rf = c.up === "+" ? 1.6 : 3.2;
-        const s = [c.x, c.y - RO, Z.tb];
-        const f = [c.x, c.y - rf, Z.tb];
-        const a = [c.x, c.y - (RO + rf) / 2, Z.tb + 2.4];
-        const pts = Array.from({ length: 7 }, (_, i) => {
-          const t = i / 6;
-          return [0, 1, 2].map((d) => (1 - t) * (1 - t) * s[d] + 2 * (1 - t) * t * a[d] + t * t * f[d]);
-        });
-        return k.pathOf(pts.map(at));
-      });
-      const feet = list.map((c) => at([c.x, c.y - (c.up === "+" ? 1.6 : 3.2), Z.tb]));
-      return `<g data-g="${g}">${fillD(holes, 1)}${Ln(holes, { tone: "lo" })}${list.map((c) => capDetail(c, Z.tb, 16)).join("")}${Ln(bonds.join(""), { tone: "mid" })}${Dots(feet, { size: 0.42, tone: "hi" })}</g>`;
+      const bonds = [];
+      const feet = [];
+      for (const c of list) {
+        const rf = c.up === "+" ? 1.6 : 5;
+        for (const o of [-1.2, 0, 1.2]) {
+          const s = [c.x + BOND_START, c.y + o, Z.tb];
+          const f = [c.x + rf, c.y + o, Z.top];
+          const a = [c.x + (BOND_START + rf) / 2, c.y + o, Z.tb + 2.6];
+          const pts = Array.from({ length: 7 }, (_, i) => {
+            const t = i / 6;
+            return [0, 1, 2].map((d) => (1 - t) * (1 - t) * s[d] + 2 * (1 - t) * t * a[d] + t * t * f[d]);
+          });
+          bonds.push(k.pathOf(pts.map(at)));
+          feet.push(at(s), at(f));
+        }
+      }
+      return `<g data-g="${g}">${list.map((c) => holeSvg(c, RO, Z.tb, Z.top, Z.top)).join("")}${Ln(bonds.join(""), { tone: "mid" })}${Dots(feet, { size: 0.3, tone: "hi" })}</g>`;
     });
-    const weld = Dots([at([tx, 191, Z.tb])], { size: 0.5, tone: "mid" });
-    put("bare", [(l + r) / 2, 0, Z.tb], S(k.extrude(ring, Z.top, Z.tb - Z.top, P, { convex: false, bevel: 0.3 }), { tone: "hi" }) + groups.join("") + weld, {
+    put("bare", [plan.x + plan.w / 2, (y0 + y1) / 2, Z.tb], S(k.slabOf(plan, Z.top, Z.tb - Z.top, P, 2, 0.3), { tone: "hi" }) + groups.join(""), {
       name: id,
       data: { sub: b.node },
-      shapes: [record(A.extruded(ring, Z.top, Z.tb - Z.top, { name: id }))],
+      shapes: [slabShape(plan, Z.top, Z.tb - Z.top, { name: id })],
     });
   }
-  // bottom busbars ride with the cell block; each has a strap that climbs the +y face to the sense lane
-  for (const b of BUSBARS.filter((bar) => !bar.top)) {
-    const [l, r] = busX(b);
-    const tx = tabX(b);
-    const ring = [[l, -BUS_Y], [r, -BUS_Y], [r, BUS_Y], [tx + 4, BUS_Y], [tx + 4, STRAP_Y + 0.8], [tx - 4, STRAP_Y + 0.8], [tx - 4, BUS_Y], [l, BUS_Y]];
+  // bottom busbars ride with the cell block; each climbs the block's −x end to the sense lane
+  for (const b of bottomBars) {
+    const [y0, y1] = barSpan(b);
+    const yc = (y0 + y1) / 2;
     const id = `bare.busbar-${b.node}`;
-    put("bare", [(l + r) / 2, 0, (Z.pad + Z.bb) / 2], S(k.extrude(ring, Z.pad, Z.bb - Z.pad, P, { convex: false, bevel: 0.3 }), { tone: "hi" }), { ride: "bloc", name: id, data: { sub: b.node }, shapes: [record(A.extruded(ring, Z.pad, Z.bb - Z.pad, { name: id }))] });
-    const strap = { x: tx - 4, y: STRAP_Y, w: 8, d: 0.8, r: 0.2 };
+    const plan = { x: -368.8, y: y0, w: 366 + 368.8, d: y1 - y0, r: 0.8 };
+    slabItem("bare", plan, Z.spr, Z.bb - Z.spr, { ride: "bloc", tone: "hi", steps: 2, bevel: 0.2, name: id, data: { sub: b.node } });
+    const strap = { x: -368.8, y: yc - 4, w: 0.8, d: 8, r: 0.2 };
     slabItem("bare", strap, Z.bb, Z.top - Z.bb, { ride: "bloc", tone: "hi", steps: 2, bevel: 0, name: `bare.strap-${b.node}`, data: { sub: b.node } });
-    const leg = { x: tx - 4, y: 188, w: 8, d: STRAP_Y + 0.8 - 188, r: 0.2 };
-    slabItem("bare", leg, Z.top, Z.tb - Z.top, { ride: "bloc", tone: "hi", steps: 2, bevel: 0, name: `bare.strap-top-${b.node}`, data: { sub: b.node }, extra: Dots([at([tx, 191, Z.tb])], { size: 0.5, tone: "mid" }) });
+    const leg = { x: -368.8, y: yc - 4, w: 2.8, d: 8, r: 0.2 };
+    slabItem("bare", leg, Z.top, Z.tb - Z.top, { ride: "bloc", tone: "hi", steps: 2, bevel: 0, name: `bare.strap-top-${b.node}`, data: { sub: b.node } });
   }
-  // terminal studs: the − terminal carries its nut; the + terminal's nut clamps the link bar
-  nut("bare", -209, 0, Z.tb, { name: "bare.nut-minus" });
+}
+
+// ---------------------------------------------------------------- terminals: boss, stud and the link bars
+// The stud stays on its busbar (or on the fixture post); the link bar is a slotted lug whose slot
+// opens toward the viewer, so the stud stands in front of the lug, and the nut rings the stud.
+function slotted(ring, studs, w) {
+  // splice a slot from each stud centre toward the viewer, out through the outline
+  let poly = ring;
+  const d = TOWARD;
+  const n = [-d[1], d[0]];
+  for (const [sx, sy] of studs) {
+    const hit = (ox, oy) => {
+      let best = null;
+      for (let i = 0; i < poly.length; i++) {
+        const [ax, ay] = poly[i];
+        const [bx, by] = poly[(i + 1) % poly.length];
+        const ex = bx - ax;
+        const ey = by - ay;
+        const den = d[0] * ey - d[1] * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        const t = ((ax - ox) * ey - (ay - oy) * ex) / den;
+        const u = ((ax - ox) * d[1] - (ay - oy) * d[0]) / den;
+        if (t > 0 && u >= 0 && u <= 1 && (!best || t < best.t)) best = { t, i, p: [ox + d[0] * t, oy + d[1] * t] };
+      }
+      return best;
+    };
+    const left = hit(sx + n[0] * w, sy + n[1] * w);
+    const right = hit(sx - n[0] * w, sy - n[1] * w);
+    // CCW ring: the walk meets the right side (−n) first, then the left side (+n)
+    const out = [left.p];
+    for (let i = (left.i + 1) % poly.length; ; i = (i + 1) % poly.length) {
+      out.push(poly[i]);
+      if (i === right.i) break;
+    }
+    out.push(right.p, [sx - n[0] * w, sy - n[1] * w]);
+    const a0 = Math.atan2(-n[1], -n[0]);
+    for (let s = 1; s < 12; s++) {
+      const a = a0 - (s / 12) * Math.PI;
+      out.push([sx + w * Math.cos(a), sy + w * Math.sin(a)]);
+    }
+    out.push([sx + n[0] * w, sy + n[1] * w]);
+    poly = out;
+  }
+  return poly;
+}
+const ccw = (ring) => {
+  const area = ring.reduce((s, p, i) => s + p[0] * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * p[1], 0);
+  return area < 0 ? [...ring].reverse() : ring;
+};
+const STUD_R = 4;
+const Z_BOSS = 88;
+const Z_BAR = 92;
+const Z_NUT = 98;
+// The stud ends flush with the nut's face, so while the nut rides up it never rings the stud on
+// screen: the stud is always wholly behind the nut, and the nut's face carries the stud's end.
+function studItems(piece, ride, x, y, base) {
+  const sid = nameFor(`${piece}.stud`);
+  const end = Ln(ringD(x, y, 1.6, Z_NUT, 12), { tone: "faint" });
+  put(piece, [x, y, (Z_BOSS + Z_NUT) / 2], S(k.cylinder(x, y, STUD_R, Z_BOSS, Z_NUT - Z_BOSS, P, 24, 0.4), { tone: "hi", crease: "none" }) + end, {
+    ride,
+    name: sid,
+    shapes: [record(A.cylinder(x, y, STUD_R, Z_BOSS, Z_NUT - Z_BOSS, { name: sid, owner: base }))],
+  });
+}
+function nutItem(x, y) {
+  const id = nameFor("legatura.nut");
+  const hex = hexRing(x, y, 7.4, Math.PI / 6);
+  const face = Ln(ringD(x, y, 6.2, Z_NUT + 0.01, 24) + ringD(x, y, STUD_R, Z_NUT + 0.01, 20), { tone: "faint" }) + Ln(ringD(x, y, 1.6, Z_NUT + 0.01, 12), { tone: "faint" });
+  const svg = S(k.extrude(hex, Z_BAR, Z_NUT - Z_BAR, P, { bevel: 0.5 }), { tone: "hi" }) + face;
+  put("legatura", [x, y, (Z_BAR + Z_NUT) / 2], svg, { name: id, shapes: [record(A.extruded(hex, Z_BAR, Z_NUT - Z_BAR, { name: id }))] });
+}
+{
+  for (const sign of ["-", "+"]) {
+    const y = POST_Y[sign];
+    // boss on the end busbar
+    const bid = `bare.boss${sign === "+" ? "-plus" : "-minus"}`;
+    put("bare", [POST_X, y, (Z.tb + Z_BOSS) / 2], S(k.cylinder(POST_X, y, 6.4, Z.tb, Z_BOSS - Z.tb, P, 32, 0.3), { tone: "hi" }), {
+      name: bid,
+      data: { sub: sign === "+" ? 10 : 0 },
+      shapes: [record(A.cylinder(POST_X, y, 6.4, Z.tb, Z_BOSS - Z.tb, { name: bid }))],
+    });
+    studItems("bare", "bare", POST_X, y, bid);
+    // the fixture's HV post: porcelain-style insulator with three creepage sheds and a metal cap
+    const stack = [[13, 0, 4, "mid"], [9, 4, 18, "mid"], [12.5, 18, 20.5, "mid"], [9, 20.5, 36, "mid"], [12.5, 36, 38.5, "mid"], [9, 38.5, 54, "mid"], [12.5, 54, 56.5, "mid"], [9, 56.5, 72, "mid"], [11, 72, Z_BOSS, "hi"]];
+    const pid = nameFor("stand.hv-post");
+    const bolts = Dots([45, 135, 225, 315].map((a) => at([FIX_X + 11 * Math.cos((a * Math.PI) / 180), y + 11 * Math.sin((a * Math.PI) / 180), 4])), { size: 0.42 });
+    const postSvg = stack.map(([r, z0, z1, tone]) => S(k.cylinder(FIX_X, y, r, z0, z1 - z0, P, 40, r > 10 ? 0.4 : 0), { tone })).join("") + bolts;
+    put("stand", [FIX_X, y, 40], postSvg, { name: pid, shapes: stack.map(([r, z0, z1]) => record(A.cylinder(FIX_X, y, r, z0, z1 - z0, { name: pid, owner: pid }))) });
+    studItems("stand", "stand", FIX_X, y, pid);
+    // the link bar: Cu, nickel-plated, slotted lugs at both ends, a shrink sleeve between
+    const plan = { x: FIX_X - 12, y: y - 10, w: POST_X - FIX_X + 22, d: 20, r: 9.9 };
+    const ring = slotted(ccw(k.ringOf(plan, 10)), [[POST_X, y], [FIX_X, y]], STUD_R + 0.25);
+    const lid = nameFor("legatura.bar");
+    const SLEEVE = { x: FIX_X + 26, y: y - 10.7, w: 46, d: 21.4, r: 2.2 };
+    const sleeveSeams = Ln(k.sideSeam(SLEEVE, Z_BOSS + 2.1, P, 3), { tone: "faint" });
+    const svg = S(k.extrude(ring, Z_BOSS, Z_BAR - Z_BOSS, P, { convex: false, bevel: 0.3 }), { tone: "hi" }) + S(k.slabOf(SLEEVE, Z_BOSS - 0.6, Z_BAR - Z_BOSS + 1.2, P, 4, 0.3), { tone: "lo", inner: sleeveSeams });
+    put("legatura", [(POST_X + FIX_X) / 2, y, Z_BOSS + 2], svg, { name: lid, shapes: [record(A.extruded(ring, Z_BOSS, Z_BAR - Z_BOSS, { name: lid, owner: lid })), record(A.slab(SLEEVE, Z_BOSS - 0.6, Z_BAR - Z_BOSS + 1.2, { name: `${lid}.sleeve`, owner: lid }, 4))] });
+    nutItem(POST_X, y);
+    nutItem(FIX_X, y);
+  }
 }
 
 // ---------------------------------------------------------------- end plates (capete) and side plates (laterale)
 {
   for (const [plan, ride, sign] of [[END_P, "capP", 1], [END_M, "capM", -1]]) {
     const outer = sign > 0 ? plan.x + plan.w : plan.x;
-    slabItem("capete", plan, Z.cp, END_Z - Z.cp, { ride, tone: "mid", steps: 3, bevel: 0.6, name: `capete.plate-${ride}`, inner: Ln(k.sideSeam(plan, 18, P, 3), { tone: "faint" }) });
-    // cast ribs on the outer face
-    for (const y of [-165, -110, 110, 165]) {
-      const rib = { x: sign > 0 ? outer : outer - 4, y: y - 3, w: 4, d: 6, r: 0.8 };
-      slabItem("capete", rib, Z.cp, END_Z - Z.cp, { ride, tone: "mid", steps: 2, bevel: 0.3, name: `capete.rib-${ride}` });
-    }
-    // terminal insulator on top, with two creepage grooves running edge to edge
-    const ins = { x: sign > 0 ? 204.5 : -216, y: -22, w: 11.5, d: 44, r: 1 };
-    const grooves = Ln([-14, 14].map((y) => k.lineOnTop([ins.x, y], [ins.x + ins.w, y], Z.top, P)).join(""), { tone: "faint" });
-    slabItem("capete", ins, END_Z, Z.top - END_Z, { ride, tone: "lo", steps: 3, bevel: 0.3, name: `capete.insulator-${ride}`, extra: grooves });
-    // retaining bolts M8 into the cold plate, on washers
-    for (const y of [-150, 150]) {
-      const cx = sign > 0 ? 210 : -210;
-      const id = nameFor(`capete.bolt-${ride}`);
-      const socket = hexRing(cx, y, 2.6);
-      const svg =
-        S(k.cylinder(cx, y, 6.6, END_Z, 1, P, 28), { tone: "lo" }) +
-        S(k.cylinder(cx, y, 5.6, END_Z + 1, 6, P, 28, 0.4), { tone: "hi" }) +
-        Ln(k.onTop(socket, END_Z + 7, P, true), { tone: "lo" }) +
-        Ln(k.knurl(cx, y, 5.6, END_Z + 1.4, END_Z + 6.6, 22, P, 0.3), { tone: "faint" });
-      put("capete", [cx, y, END_Z + 3.5], svg, { ride, name: id, shapes: [record(A.cylinder(cx, y, 6.6, END_Z, 1, { name: `${id}.washer`, owner: id })), record(A.cylinder(cx, y, 5.6, END_Z + 1, 6, { name: id, owner: id }))] });
-    }
+    const lift = [-60, 60].flatMap((y) => [[outer - sign * 5, y]]);
+    const extra = Ln(lift.map(([x, y]) => ringD(x, y, 2.6, Z.tb, 16)).join(""), { tone: "lo" }) + Dots(lift.map(([x, y]) => at([x, y, Z.tb])), { size: 0.45 });
+    slabItem("capete", plan, 0, Z.tb, { ride, tone: "mid", steps: 3, bevel: 0.6, name: `capete.plate-${ride}`, inner: Ln(k.sideSeam(plan, 41, P, 3), { tone: "faint" }), extra });
+    // socket-head cap screws M8 into the side plates' flanges
+    for (const y of [-93.2, 93.2])
+      for (const z of [16, 70]) {
+        const F = G.frameOf([outer, y, z], [sign, 0, 0], [0, 1, 0], [0, 0, 1]);
+        const id = nameFor(`capete.bolt-${ride}`);
+        const profile = [[0, 6.5], [5, 6.5]];
+        const face = G.dot3(F.a, V) > 0.12 ? Ln(G.circleOf(F, 5, 2.6, P, 6), { tone: "lo" }) + Ln(G.circleOf(F, 5, 5.4, P, 28), { tone: "faint" }) : "";
+        const knurl = G.ribsOf(F, 0, 5, 6.5, 20, P, { fade: [0.1, 0.55], seams: true });
+        put("capete", G.pointOf(F, 2.5, 0, 0), S(G.solidOf(profile, F, P), { tone: "hi" }) + k.fadedSvg(knurl, { tone: "faint" }) + face, { ride, name: id, bias: 0.2, shapes: [record(A.solid(F, profile, { name: id }))] });
+      }
   }
-  // label plate on the +x face, between the inner ribs
-  const LBL = { x: 217, y: -64, w: 0.8, d: 128, r: 0.3 };
-  const lz = [26, 66];
-  const rules = [0, 1, 2].map((i) => k.segment([217.8, 40 - i * 26, lz[1] - 13 - i * 7], [217.8, -52 + i * 10, lz[1] - 13 - i * 7], P)).join("");
-  const frame = k.pathOf([[217.8, -60, lz[0] + 3], [217.8, 60, lz[0] + 3], [217.8, 60, lz[1] - 3], [217.8, -60, lz[1] - 3]].map(at), true);
-  const text = k.faceTextSvg(k.sideMatrix([217.8, 56], lz[1] - 6.5, P, "right"), "10S31P · 36 V", { size: 6.2, tone: "mid" });
-  slabItem("capete", LBL, lz[0], lz[1] - lz[0], { ride: "capP", tone: "lo", steps: 2, bevel: 0, name: "capete.label", bias: 0.2, extra: Ln(frame, { tone: "faint" }) + Ln(rules, { tone: "lo", free: true }) + text + Dots([at([217.8, -58, lz[0] + 1.6]), at([217.8, 58, lz[0] + 1.6]), at([217.8, -58, lz[1] - 1.6]), at([217.8, 58, lz[1] - 1.6])], { size: 0.42 }) });
+  // oil ports on the +x end: inlet low, outlet high, quick couplings under transport caps
+  for (const [port, label] of [[OIL.inlet, "inlet"], [OIL.outlet, "outlet"]]) {
+    const F = G.frameOf([380, port.y, port.z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    const profile = [[0, 9], [2, 9], [2, 6.4], [8, 6.4], [8, 4.6], [10, 4.6], [10, 5.6], [18, 5.6], [18, 4.8], [23, 4.8], [23.6, 4.2]];
+    const id = nameFor(`racire.port-${label}`);
+    const ribs = G.ribsOf(F, 10, 18, 5.6, 18, P, { fade: [0.1, 0.55], seams: true });
+    const bolts = G.dot3(F.a, V) > 0.12 ? Dots(G.dotsOf(F, 2, 7.7, 4, P, { all: true, phase: Math.PI / 4 }), { size: 0.4 }) + Ln(G.circleOf(F, 23.6, 3.2, P, 24), { tone: "faint" }) : "";
+    const hexes = G.ribsOf(F, 2, 8, 6.4, 6, P, { fade: [0.1, 0.55], seams: true });
+    put("racire", G.pointOf(F, 10, 0, 0), S(G.solidOf(profile, F, P), { tone: "hi" }) + k.fadedSvg(ribs, { tone: "lo" }) + k.fadedSvg(hexes, { tone: "faint" }) + bolts, { ride: "capP", name: id, bias: 0.3, shapes: [record(A.solid(F, profile, { name: id }))] });
+  }
 
+  // side plates: bolt rows top and bottom, two pressed beads, the HV warning plate and the label plate on +y
   for (const [plan, ride, face] of [[SIDE_P, "latP", SIDE_P.y + SIDE_P.d], [SIDE_M, "latM", SIDE_M.y]]) {
-    const screws = [-210, 210].flatMap((x) => [22, 70].map((z) => [x, face, z]));
-    const bead = [];
-    const loop = (x0, x1, z0, z1, rr) => {
-      const pts = [];
-      const arc = (cx, cz, a0) => {
-        for (let i = 0; i <= 6; i++) {
-          const a = a0 + (i / 6) * (Math.PI / 2);
-          pts.push([cx + rr * Math.cos(a), face, cz + rr * Math.sin(a)]);
-        }
-      };
-      arc(x1 - rr, z1 - rr, 0);
-      arc(x0 + rr, z1 - rr, Math.PI / 2);
-      arc(x0 + rr, z0 + rr, Math.PI);
-      arc(x1 - rr, z0 + rr, (3 * Math.PI) / 2);
-      return k.pathOf(pts.map(at), true);
-    };
-    bead.push(loop(-196, -32, 30, 62, 8), loop(-12, 196, 30, 62, 8));
-    const extra = Ln(screws.map(([x, y, z]) => k.sideRing([x, y, z], 2.8, "y", P, 18)).join("") + bead.join(""), { tone: "faint" }) + Dots(screws.map(at), { size: 0.45 });
-    slabItem("laterale", plan, Z.cp, Z.top - Z.cp, { ride, tone: "mid", steps: 2, bevel: 0.4, name: `laterale.plate-${ride}`, extra });
+    const screws = [];
+    for (let n = 0; n < 10; n++) for (const z of [9, 76]) screws.push([-333 + n * 74, face, z]);
+    const bead = (x0, x1, z0, z1, rr) => faceSlot("y", face, x0, x1, z0, z1, rr);
+    const extra =
+      Ln(screws.map((p) => k.sideRing(p, 2.8, "y", P, 18)).join("") + bead(-350, -110, 19, 66, 9) + bead(-30, 150, 19, 66, 9), { tone: "faint" }) + Dots(screws.map(at), { size: 0.45 });
+    slabItem("laterale", plan, Z.floor, Z.tb - Z.floor, { ride, tone: "mid", steps: 2, bevel: 0.4, name: `laterale.plate-${ride}`, extra });
   }
-  // stand-offs that carry the BMS board, screwed to the +y side plate
-  for (const [x, z] of BOARD_HOLES) {
-    const F = G.frameOf([x, SIDE_P.y + SIDE_P.d, z], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
-    const id = nameFor("laterale.standoff");
-    put("laterale", G.pointOf(F, 4, 0, 0), S(G.disc(0, BOARD.y - (SIDE_P.y + SIDE_P.d), 3, F, P), { tone: "mid" }), { ride: "latP", name: id, bias: 0.1, shapes: [record(A.disc(F, 0, BOARD.y - (SIDE_P.y + SIDE_P.d), 3, { name: id }))] });
+  const YF = SIDE_P.y + SIDE_P.d;
+  // HV warning plate: a raised plate with the lightning triangle embossed (closed outlines)
+  {
+    const WP = { x: -96, y: YF, w: 52, d: 0.8, r: 0.3 };
+    const zc = 42.5;
+    const fy = YF + 0.8;
+    const tri = [[-70, 56], [-56.5, 31], [-83.5, 31]].map(([x, z]) => [x, fy, z]);
+    const triIn = [[-70, 52.4], [-59.6, 33.2], [-80.4, 33.2]].map(([x, z]) => [x, fy, z]);
+    const bolt = [[-68.6, 50], [-73.4, 42.4], [-69.6, 42.4], [-71.6, 35], [-66.6, 44.2], [-70.2, 44.2]].map(([x, z]) => [x, fy, z]);
+    const corners = [[-93, 29], [-47, 29], [-93, 56], [-47, 56]].map(([x, z]) => [x, fy, z]);
+    const marks = Ln(k.pathOf(tri.map(at), true) + k.pathOf(triIn.map(at), true), { tone: "mid" }) + Ln(k.pathOf(bolt.map(at), true), { tone: "hi" }) + Dots(corners.map(at), { size: 0.42 });
+    slabItem("laterale", WP, 26, 33, { ride: "latP", tone: "lo", steps: 2, bevel: 0, name: "laterale.warning", bias: 0.2, extra: marks, data: { z: zc } });
   }
+  // label plate: the one engraved label
+  {
+    const LBL = { x: 190, y: YF, w: 160, d: 0.8, r: 0.3 };
+    const lz = [24, 62];
+    const fy = YF + 0.8;
+    const frame = k.pathOf([[194, fy, lz[0] + 4], [346, fy, lz[0] + 4], [346, fy, lz[1] - 4], [194, fy, lz[1] - 4]].map(at), true);
+    const rules = [0, 1, 2].map((i) => k.segment([204, fy, lz[0] + 18 - i * 5.5], [300 - i * 30, fy, lz[0] + 18 - i * 5.5], P)).join("");
+    const text = k.faceTextSvg(k.sideMatrix([204, fy], lz[1] - 9, P, "left"), "10S31P · 36 V", { size: 8, tone: "mid" });
+    const screws = [[192.6, lz[0] + 1.8], [347.4, lz[0] + 1.8], [192.6, lz[1] - 1.8], [347.4, lz[1] - 1.8]].map(([x, z]) => at([x, fy, z]));
+    slabItem("laterale", LBL, lz[0], lz[1] - lz[0], { ride: "latP", tone: "lo", steps: 2, bevel: 0, name: "laterale.label", bias: 0.2, extra: Ln(frame, { tone: "faint" }) + Ln(rules, { tone: "lo", free: true }) + text + Dots(screws, { size: 0.42 }) });
+  }
+}
+
+// ---------------------------------------------------------------- sense film, thermistors, nickel tabs (senzori)
+const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
+const senseY = (b) => {
+  const [y0, y1] = barSpan(b);
+  return (y0 + y1) / 2;
+};
+{
+  const RAIL = { x: -366, y: -100, w: 6, d: 200, r: 0.6 };
+  const FILM_PLAN = { x: LANE.x0, y: -100, w: LANE.x1 - LANE.x0, d: 200, r: 1 };
+  const TAIL = { x: LANE.x1 - 0.5, y: -5, w: -341 - LANE.x1 + 0.5, d: 10, r: 0.6 };
+  const pads = [];
+  const welds = [];
+  for (const b of BUSBARS) {
+    const y = senseY(b);
+    if (b.top) welds.push(at([-356, y, Z.tb + 0.2]));
+    else welds.push(at([-367.4, y, FILM]));
+    pads.push(ringD(b.top ? -362 : -367.4, y, 1.4, FILM, 12));
+  }
+  const traces = Ln(k.lineOnTop([-364.6, -98], [-364.6, 98], FILM, P) + k.lineOnTop([-362.6, -98], [-362.6, 98], FILM, P), { tone: "faint", free: true });
+  const film = S(k.slabOf(FILM_PLAN, Z.tb, FILM - Z.tb, P, 3), { tone: "mid", crease: "none" });
+  const tail = S(k.slabOf(TAIL, Z.tb, FILM - Z.tb, P, 2), { tone: "mid", crease: "none" }) + Ln(k.lineOnTop([LANE.x1 + 1, -2], [-343, -2], FILM, P) + k.lineOnTop([LANE.x1 + 1, 2], [-343, 2], FILM, P), { tone: "faint", free: true });
+  const tabs = topBars.map((b) => {
+    const y = senseY(b);
+    return S(k.slabOf({ x: -361, y: y - 3, w: 7, d: 6, r: 0.3 }, Z.tb, 0.25, P, 2), { tone: "hi", crease: "none" });
+  });
+  const id = "senzori.fpc";
+  const shapes = [slabShape(RAIL, Z.top, Z.tb - Z.top, { name: `${id}.rail`, owner: id }), slabShape(FILM_PLAN, Z.tb, FILM - Z.tb, { name: id, owner: id }), slabShape(TAIL, Z.tb, FILM - Z.tb, { name: `${id}.tail`, owner: id })];
+  for (const b of topBars) shapes.push(slabShape({ x: -361, y: senseY(b) - 3, w: 7, d: 6, r: 0.3 }, Z.tb, 0.25, { name: `${id}.tab`, owner: id }));
+  const ntcs = NTC_NODES.map((node) => {
+    const y = senseY(BUSBARS[node]) + 5.5;
+    shapes.push(slabShape({ x: -366.2, y: y - 1.6, w: 3.4, d: 3.2, r: 0.3 }, FILM, 1.1, { name: `${id}.ntc`, owner: id }));
+    return boxSvg(-366.2, y - 1.6, FILM, -362.8, y + 1.6, FILM + 1.1, { tone: "hi" });
+  });
+  const svg = S(k.slabOf(RAIL, Z.top, Z.tb - Z.top, P, 2), { tone: "lo" }) + film + traces + tail + tabs.join("") + Ln(pads.join(""), { tone: "lo" }) + Dots(welds, { size: 0.5, tone: "hi" }) + ntcs.join("");
+  put("senzori", [-362, 0, Z.tb], svg, { name: id, shapes });
+  // receptacle on the tail's end; the board's header plugs into it from above
+  const REC = { x: -349, y: -5, w: 8, d: 10, r: 0.6 };
+  slabItem("senzori", REC, FILM, 86 - FILM, { tone: "mid", steps: 2, bevel: 0.3, name: "senzori.receptacle", extra: Ln(k.planOutline(k.insetPlan(REC, 1.2), 86, P, 2), { tone: "faint" }) });
 }
 
 // ---------------------------------------------------------------- BMS slave board (bms)
+// standoffs land between three cells of one busbar, where the bar is solid
+function standoffAt(target, rows) {
+  let best = null;
+  const list = CELLS.filter((c) => rows.includes(c.j));
+  for (const a of list)
+    for (const b of list)
+      for (const c of list) {
+        if (a === b || b === c || a === c) continue;
+        const cx = (a.x + b.x + c.x) / 3;
+        const cy = (a.y + b.y + c.y) / 3;
+        const near = Math.min(...CELLS.map((q) => Math.hypot(q.x - cx, q.y - cy)));
+        if (near < 12.5) continue;
+        const dist = Math.hypot(cx - target[0], cy - target[1]);
+        if (!best || dist < best.dist) best = { x: cx, y: cy, dist };
+      }
+  return [best.x, best.y];
+}
+const nearRows = (rows, x0) => CELLS.filter((c) => rows.includes(c.j) && Math.abs(c.x - x0) < 40);
+const STANDOFFS = [
+  [[-252, -60], [1, 2]],
+  [[-252, 60], [7, 8]],
+  [[-320, -60], [1, 2]],
+  [[-320, 60], [7, 8]],
+].map(([target, rows]) => {
+  const list = nearRows(rows, target[0]);
+  let best = null;
+  for (const a of list)
+    for (const b of list)
+      for (const c of list) {
+        if (a === b || b === c || a === c || !(a.j !== b.j || b.j !== c.j)) continue;
+        const cx = (a.x + b.x + c.x) / 3;
+        const cy = (a.y + b.y + c.y) / 3;
+        const near = Math.min(...CELLS.map((q) => Math.hypot(q.x - cx, q.y - cy)));
+        if (near < 12.5) continue;
+        const dist = Math.hypot(cx - target[0], cy - target[1]);
+        if (!best || dist < best.dist) best = { x: cx, y: cy, dist };
+      }
+  return [best.x, best.y];
+});
 {
-  const y0 = BOARD.y;
-  const y1 = BOARD.y + BOARD.d;
-  const [bz0, bz1] = BOARD_Z;
+  for (const [x, y] of STANDOFFS) {
+    const id = nameFor("bms.standoff");
+    put("bms", [x, y, (Z.tb + BZ) / 2], S(k.cylinder(x, y, 2.8, Z.tb, BZ - Z.tb, P, 18), { tone: "lo" }), { name: id, shapes: [record(A.cylinder(x, y, 2.8, Z.tb, BZ - Z.tb, { name: id }))] });
+  }
+  const HEADER = { x: -349, y: -5, w: 8, d: 10, r: 0.6 };
+  slabItem("bms", HEADER, 86, BZ - 86, { tone: "lo", steps: 2, bevel: 0, name: "bms.header" });
+
   const parts = [];
   const shapes = [];
   const id = "bms.board";
-  const comp = (x0, za, x1, zb, h, tone = "mid", bevel = 0) => {
-    const z0 = za + BDZ;
-    const z1 = zb + BDZ;
-    parts.push({ key: x0 + z0 * 0.001, svg: boxSvg(x0, y1, z0, x1, y1 + h, z1, { tone }, bevel) });
-    shapes.push(record(A.box([x0, y1, z0], [x1, y1 + h, z1], { name: id, owner: id })));
+  const z0 = BOARD_TOP;
+  const comp = (x0, y0, x1, y1, h, tone = "mid", bevel = 0, extra = "") => {
+    parts.push({ key: k.depthOf([(x0 + x1) / 2, (y0 + y1) / 2, 0], P), svg: boxSvg(x0, y0, z0, x1, y1, z0 + h, { tone }, bevel) + extra });
+    shapes.push(record(A.box([x0, y0, z0], [x1, y1, z0 + h], { name: id, owner: id })));
   };
-  const board = boxSvg(BOARD.x, y0, bz0, BOARD.x + BOARD.w, y1, bz1, { tone: "mid" }, 0.3);
-  shapes.push(record(A.box([BOARD.x, y0, bz0], [BOARD.x + BOARD.w, y1, bz1], { name: id, owner: id })));
-  const face = (x, z) => [x, y1, z + BDZ];
-  // mounting holes over the stand-offs
-  const holes = BOARD_HOLES;
-  const holeRings = Ln(holes.map(([x, z]) => k.sideRing(face(x, z), 2.6, "y", P, 16)).join(""), { tone: "lo" }) + Dots(holes.map(([x, z]) => at(face(x, z))), { size: 0.45 });
-  // BQ79616-Q1 in HTQFP-64 on its lead frame
-  comp(28.6, 35.6, 41.4, 48.4, 0.35, "lo");
-  comp(30, 37, 40, 47, 1.2, "hi", 0.2);
+  shapes.push(record(A.box([BOARD.x, BOARD.y, BZ], [BOARD.x + BOARD.w, BOARD.y + BOARD.d, BOARD_TOP], { name: id, owner: id })));
+  const board = S(k.slabOf(BOARD, BZ, BT, P, 3, 0.3), { tone: "mid" });
+  const bx = (u) => BOARD.x + u; // local board coordinates: u from the −x edge
+  // ground pour outline, mounting holes with screw heads
+  const pour = Ln(k.planOutline(k.insetPlan(BOARD, 2.6), BOARD_TOP, P, 3), { tone: "faint" });
+  const holes = Ln(STANDOFFS.map(([x, y]) => ringD(x, y, 3.6, BOARD_TOP, 18) + ringD(x, y, 2.2, BOARD_TOP, 12)).join(""), { tone: "lo" }) + Dots(STANDOFFS.map(([x, y]) => at([x, y, BOARD_TOP])), { size: 0.45 });
+  // BQ79616-Q1 (HTQFP-64, 10 × 10 mm) with its silkscreen outline and lead rows
+  const CHIP = [bx(54), -5, bx(64), 5];
+  const silk = Ln(k.planOutline({ x: CHIP[0] - 2, y: CHIP[1] - 2, w: 14, d: 14, r: 0.4 }, BOARD_TOP, P, 2), { tone: "faint" });
+  comp(CHIP[0], CHIP[1], CHIP[2], CHIP[3], 1.2, "hi", 0.2, Dots([at([CHIP[0] + 1.2, CHIP[3] - 1.2, z0 + 1.2])], { size: 0.4, tone: "lo" }));
   const leads = [];
-  for (let i = 0; i < 8; i++) {
-    const t = 38 + i * 1.15;
-    leads.push(k.segment([30, y1 + 0.35, t + BDZ], [28.6, y1 + 0.35, t + BDZ], P), k.segment([40, y1 + 0.35, t + BDZ], [41.4, y1 + 0.35, t + BDZ], P));
-    const u = 31 + i * 1.15;
-    leads.push(k.segment([u, y1 + 0.35, 37 + BDZ], [u, y1 + 0.35, 35.6 + BDZ], P), k.segment([u, y1 + 0.35, 47 + BDZ], [u, y1 + 0.35, 48.4 + BDZ], P));
+  for (let i = 0; i < 12; i++) {
+    const t = -4.4 + i * 0.8;
+    leads.push(k.lineOnTop([CHIP[0], t], [CHIP[0] - 1.2, t], z0, P), k.lineOnTop([CHIP[2], t], [CHIP[2] + 1.2, t], z0, P));
+    leads.push(k.lineOnTop([CHIP[0] + 0.6 + i * 0.8, CHIP[1]], [CHIP[0] + 0.6 + i * 0.8, CHIP[1] - 1.2], z0, P), k.lineOnTop([CHIP[0] + 0.6 + i * 0.8, CHIP[3]], [CHIP[0] + 0.6 + i * 0.8, CHIP[3] + 1.2], z0, P));
   }
-  // 16-channel RC input filters between J1 and the monitor
-  for (let i = 0; i < 16; i++) {
-    const x = 47 + i * 2.75;
-    comp(x, 57, x + 1.6, 59.2, 0.6, "lo");
-    comp(x, 62, x + 1.6, 64.2, 0.8, "mid");
+  // 10 RC input filters (one per cell group) between the sense header and the monitor, with traces
+  const traces = [];
+  const vias = [];
+  for (let i = 0; i < 11; i++) {
+    const y = -30 + i * 6;
+    comp(bx(22), y - 0.8, bx(25), y + 0.8, 0.6, "lo");
+    comp(bx(30), y - 0.8, bx(33), y + 0.8, 0.9, "mid");
+    const pin = -4 + i * 0.8;
+    const pts = [[bx(33), y], [bx(40), y], [bx(48), pin], [CHIP[0] - 1.2, pin]];
+    traces.push(k.onTop(pts, z0, P));
+    const start = [[bx(13), y], [bx(22), y]];
+    traces.push(k.onTop(start, z0, P));
+    vias.push(at([bx(13), y, z0]));
   }
+  // header pins come up through the board here: a via per channel
+  const viaRings = vias.map((p) => p);
   // isolated daisy chain: two isolation transformers, coupling capacitors, COMH and COML connectors
-  comp(118, 28, 129, 37, 6, "mid", 0.3);
-  comp(118, 42, 129, 51, 6, "mid", 0.3);
-  for (const z of [29, 33, 43, 47]) comp(133, z, 136, z + 2, 1.2, "lo");
-  comp(143, 26, 163, 37, 8.5, "hi", 0.4);
-  comp(143, 42, 163, 53, 8.5, "hi", 0.4);
-  const pins = [];
-  for (const zc of [31.5, 47.5]) for (const dx of [148, 153, 158]) for (const dz of [-2, 2]) pins.push(at([dx, y1 + 8.5, zc + dz + BDZ]));
-  // J1: 20-way sense and NTC connector on the top edge, mating from above
-  comp(90, 66, 110, 76, 8.6, "hi", 0.4);
-  // eight NTC bias resistors, a 5 V regulator (SOT-223), TVS diodes by the daisy-chain connectors, status LED
-  for (let i = 0; i < 8; i++) comp(52 + i * 4.6, 28, 54 + i * 4.6, 29.4, 0.6, "lo");
-  comp(4, 52, 14, 59, 1.8, "mid", 0.2);
-  comp(6, 59, 12, 61.6, 0.4, "lo");
-  for (const z of [38.5, 54.5]) comp(140, z, 142, z + 2.6, 1, "lo");
-  comp(150, 66, 152, 68, 0.9, "hi");
-  // decoupling, test points
-  for (let i = 0; i < 6; i++) comp(6 + i * 3.4, 40, 8 + i * 3.4, 41.4, 0.7, "lo");
-  const tps = [0, 1, 2, 3, 4].map((i) => face(2 + i * 6, 24));
-  parts.sort((a, b) => a.key - b.key);
-  const pin1 = Dots([at([31.2, y1 + 1.55, 45.8 + BDZ])], { size: 0.45, tone: "hi" });
-  const svg =
-    board +
-    holeRings +
-    Ln(tps.map((p) => k.sideRing(p, 1.3, "y", P, 12)).join(""), { tone: "lo" }) +
-    Dots(tps.map(at), { size: 0.4 }) +
-    parts.map((p) => p.svg).join("") +
-    Ln(leads.join(""), { tone: "lo" }) +
-    pin1 +
-    Dots(pins, { size: 0.5, tone: "mid" });
-  put("bms", [75, y1, 47 + BDZ], svg, { name: id, shapes });
-}
-
-// ---------------------------------------------------------------- sense FPC, thermistors and harness (senzori)
-const FPC = { x: -196, y: 189, w: 392, d: 8, r: 1.5 };
-{
-  const pads = SENSE.map((s) => ringD(s.x, 191, 1.8, Z.fpc, 12)).join("");
-  const traces = Ln(k.lineOnTop([FPC.x, 195.4], [FPC.x + FPC.w, 195.4], Z.fpc, P) + k.lineOnTop([FPC.x, 192.8], [FPC.x + FPC.w, 192.8], Z.fpc, P), { tone: "faint" });
-  const id = "senzori.fpc";
-  put("senzori", [0, 193, Z.fpc], S(k.slabOf(FPC, Z.tb, Z.fpc - Z.tb, P, 3), { tone: "mid", crease: "none" }) + traces + Ln(pads, { tone: "lo" }) + Dots(SENSE.map((s) => at([s.x, 191, Z.fpc])), { size: 0.5, tone: "hi" }), {
-    name: id,
-    shapes: [slabShape(FPC, Z.tb, Z.fpc - Z.tb, { name: id })],
-  });
-  for (const node of NTC_NODES) {
-    const x = SENSE.find((s) => s.node === node).x;
-    const plan = { x: x - 1.8, y: 193.6, w: 3.6, d: 1.8, r: 0.3 };
-    slabItem("senzori", plan, Z.fpc, 1.1, { tone: "hi", steps: 2, bevel: 0, name: "senzori.ntc", extra: Dots([at([x - 2.4, 194.5, Z.fpc]), at([x + 2.4, 194.5, Z.fpc])], { size: 0.4, tone: "mid" }) });
+  comp(bx(18), 40, bx(28), 50, 5, "mid", 0.3);
+  comp(bx(18), -50, bx(28), -40, 5, "mid", 0.3);
+  for (const y of [41, 46, -45, -50]) comp(bx(31), y, bx(34), y + 2, 1.2, "lo");
+  const connector = (x0, y0) => {
+    const pins = [];
+    for (const dy of [2.5, 6, 9.5]) for (const dx of [3, 6.5]) pins.push(at([x0 + dx, y0 + dy, z0 + 6.4]));
+    comp(x0, y0, x0 + 12, y0 + 12, 6.4, "hi", 0.4, Ln(k.planOutline({ x: x0 + 1.4, y: y0 + 1.4, w: 9.2, d: 9.2, r: 0.4 }, z0 + 6.4, P, 2), { tone: "faint" }) + Dots(pins, { size: 0.42, tone: "mid" }));
+  };
+  connector(bx(3), DAISY.y - 6); // COML: to the test interface
+  connector(bx(3), -DAISY.y - 6); // COMH: to the next module (open on the fixture)
+  // NTC bias resistors, 5 V regulator (SOT-223), status LED, TVS diodes, decoupling, test points
+  for (let i = 0; i < 8; i++) comp(bx(76), -28 + i * 8, bx(79), -26.4 + i * 8, 0.6, "lo");
+  comp(bx(92), 44, bx(100), 51, 1.8, "mid", 0.2);
+  comp(bx(93), 51, bx(99), 53, 0.4, "lo");
+  comp(bx(104), 60, bx(106), 62, 0.9, "hi");
+  for (const y of [38, -38]) comp(bx(38), y, bx(40.6), y + 2, 1, "lo");
+  for (let i = 0; i < 6; i++) comp(bx(68), -40 + i * 3.2, bx(70), -38.6 + i * 3.2, 0.7, "lo");
+  const tps = [0, 1, 2, 3, 4].map((i) => [bx(104), -64 + i * 6]);
+  const tpSvg = Ln(tps.map(([x, y]) => ringD(x, y, 1.3, z0, 12)).join(""), { tone: "lo" }) + Dots(tps.map(([x, y]) => at([x, y, z0])), { size: 0.4 });
+  // power traces from the stack's top tap to the regulator, and the NTC returns to the chip
+  traces.push(k.onTop([[bx(96), 44], [bx(96), 20], [CHIP[2] + 1.2, 3.6]], z0, P));
+  for (let i = 0; i < 8; i++) {
+    const y = -27.2 + i * 8;
+    traces.push(k.onTop([[bx(76), y], [bx(72), y], [CHIP[2] + 1.2, -3.6 + i * 0.8]], z0, P));
   }
-  // FPC connector and the round harness down to J1 on the board
-  const CON = { x: 92, y: 189.5, w: 16, d: 7, r: 0.8 };
-  const conTop = Z.fpc + 6;
-  slabItem("senzori", CON, Z.fpc, 6, { tone: "hi", steps: 3, bevel: 0.4, name: "senzori.connector", extra: Ln(k.planOutline(k.insetPlan(CON, 1.4), conTop, P, 2), { tone: "faint" }) });
-  const r = 2.2;
-  const j1 = [100, BOARD.y + BOARD.d + 4.3, 76 + BDZ];
-  const route = G.fillet([[100, 193, conTop], [100, 193, 108], [100, j1[1], 108], j1], 8, 12, { P, tube: r });
-  const total = G.pathLength(route);
-  const SHELL = 5;
-  const cid = "senzori.harness";
-  R.route(cid, route, r, { owner: cid, limp: true, gaps: [[total - SHELL, total]], rims: [r, 3.8], free: [false, true], piece: "senzori", move: RIDES.senzori, ride: "senzori" });
-  tubePieces(route, r, P, { maxLength: 14, spacing: 1, gaps: [[total - SHELL, total]], rings: { pitch: 2.2, fade: [0.1, 0.55] } }).forEach((part, index) =>
-    put("senzori", part.mid, tubeSvg(part, { tone: "mid" }) + (part.rings ? "" : ""), { name: `${cid}:${index}`, shapes: [A.tube(part.points, part.radii)], data: {} }),
-  );
-  const tangent = G.tangentAlong(route, total);
-  const F = G.frameAlong(j1, tangent);
-  const shellId = `${cid}.shell`;
-  put("senzori", G.add3(j1, G.mul3(tangent, -SHELL / 2)), S(G.disc(-SHELL, 0, 3.8, F, P, { bevel: 0.25 }), { tone: "hi" }) + Ln(G.arcOf(F, -SHELL + 1.2, 3.8, P), { tone: "faint" }), { name: shellId, bias: 0.1, shapes: [record(A.disc(F, -SHELL, 0, 3.8, { name: shellId, owner: cid }))] });
+  parts.sort((a, b) => a.key - b.key);
+  const svg =
+    board + pour + silk + holes + Ln(traces.join(""), { tone: "lo" }) + Dots(viaRings, { size: 0.45, tone: "mid" }) + Ln(viaRings.map(() => "").join(""), {}) + tpSvg + parts.map((p) => p.svg).join("") + Ln(leads.join(""), { tone: "lo" });
+  put("bms", [bx(56), 0, BOARD_TOP], svg, { name: id, shapes });
 }
 
-// ---------------------------------------------------------------- HV link and the fixture's HV post
+// ---------------------------------------------------------------- the isolated daisy-chain cable to the test interface
 {
-  // porcelain-style insulator: a base flange, a body with three creepage sheds, a metal cap
-  const stack = [[13, 0, 4, "mid"], [9, 4, 18, "mid"], [12.5, 18, 20.5, "mid"], [9, 20.5, 36, "mid"], [12.5, 36, 38.5, "mid"], [9, 38.5, 54, "mid"], [12.5, 54, 56.5, "mid"], [9, 56.5, 70, "mid"], [11, 70, Z.tb, "hi"]];
-  const id = "stand.hv-post";
-  const [px, py] = POST;
-  const bolts = Dots([45, 135, 225, 315].map((a) => at([px + 11 * Math.cos((a * Math.PI) / 180), py + 11 * Math.sin((a * Math.PI) / 180), 4])), { size: 0.42 });
-  const postSvg = stack.map(([r, z0, z1, tone]) => S(k.cylinder(px, py, r, z0, z1 - z0, P, 40, r > 10 ? 0.4 : 0), { tone })).join("") + bolts;
-  put("stand", [px, py, 40], postSvg, { name: id, shapes: stack.map(([r, z0, z1]) => record(A.cylinder(px, py, r, z0, z1 - z0, { name: id, owner: id }))) });
-  const BAR = { x: 203.5, y: -10, w: POST[0] + 11 - 203.5, d: 20, r: 1.5 };
-  const SLEEVE = { x: 222, y: -10.7, w: 48, d: 21.4, r: 2.2 };
-  const lid = "legatura.bar";
-  const sleeveSeams = Ln(k.sideSeam(SLEEVE, 89, P, 3), { tone: "faint" });
-  const svg = S(k.slabOf(BAR, Z.tb, 3, P, 3, 0.4), { tone: "hi" }) + S(k.slabOf(SLEEVE, Z.tb - 0.6, 4.2, P, 4, 0.3), { tone: "lo", inner: sleeveSeams });
-  put("legatura", [250, 0, Z.tb + 1.5], svg, { name: lid, shapes: [record(A.slab(BAR, Z.tb, 3, { name: lid, owner: lid }, 3)), record(A.slab(SLEEVE, Z.tb - 0.6, 4.2, { name: `${lid}.sleeve`, owner: lid }, 4))] });
-  nut("legatura", 209.5, 0, Z.tb + 3, { name: "legatura.nut-plus" });
-  nut("legatura", POST[0], POST[1], Z.tb + 3, { name: "legatura.nut-post" });
+  // the fixture's interface box on a post, its receptacle facing +x
+  const BOX = { x: -458, y: DAISY.y - 12, w: 20, d: 24, r: 1.2 };
+  const pid = "stand.daisy-post";
+  put("stand", [-448, DAISY.y, 42], S(k.cylinder(-448, DAISY.y, 6, 0, 84, P, 24), { tone: "mid" }) + S(k.cylinder(-448, DAISY.y, 10, 0, 3, P, 32), { tone: "lo" }), {
+    name: pid,
+    shapes: [record(A.cylinder(-448, DAISY.y, 6, 0, 84, { name: pid })), record(A.cylinder(-448, DAISY.y, 10, 0, 3, { name: `${pid}.flange`, owner: pid }))],
+  });
+  const boxScrews = [[-455, DAISY.y - 9], [-441, DAISY.y + 9]];
+  slabItem("stand", BOX, 84, 20, { tone: "mid", steps: 3, bevel: 0.4, name: "stand.daisy-box", extra: Ln(boxScrews.map(([x, y]) => ringD(x, y, 1.6, 104, 12)).join(""), { tone: "lo" }) + Dots(boxScrews.map(([x, y]) => at([x, y, 104])), { size: 0.42 }) });
+  const RF = G.frameOf([-438, DAISY.y, DAISY.z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+  const rid = "stand.daisy-receptacle";
+  put("stand", G.pointOf(RF, 2, 0, 0), S(G.disc(0, 4, 5.2, RF, P, { bevel: 0.2 }), { tone: "hi" }), { name: rid, bias: 0.1, shapes: [record(A.disc(RF, 0, 4, 5.2, { name: rid }))] });
+
+  // the cable: plug on COML, straight run, plug on the fixture's receptacle; it leaves with the board
+  const r = 2.2;
+  const start = [BOARD.x + 3, DAISY.y, DAISY.z];
+  const end = [-434, DAISY.y, DAISY.z];
+  const route = [start, [(start[0] + end[0]) / 2, DAISY.y, DAISY.z], end];
+  const total = G.pathLength(route);
+  const SHELL = 6;
+  const cid = "bms.daisy";
+  R.route(cid, route, r, { owner: cid, limp: true, gaps: [[0, SHELL], [total - SHELL, total]], rims: [4, 4], free: [false, true], piece: "bms", move: RIDES.bms, ride: "bms" });
+  tubePieces(route, r, P, { maxLength: 18, spacing: 1, gaps: [[0, SHELL], [total - SHELL, total]], rings: { pitch: 2.4, fade: [0.1, 0.55] } }).forEach((part, index) =>
+    put("bms", part.mid, tubeSvg(part, { tone: "mid" }), { name: `${cid}:${index}`, shapes: [A.tube(part.points, part.radii)] }),
+  );
+  for (const [s0, s1, tag] of [[0, SHELL, "a"], [total - SHELL, total, "b"]]) {
+    const F = G.frameOf([start[0] - s0, DAISY.y, DAISY.z], [-1, 0, 0], [0, 1, 0], [0, 0, 1]);
+    const sid = `${cid}.shell-${tag}`;
+    const grip = G.ribsOf(F, 1, SHELL - 1, 4, 14, P, { fade: [0.1, 0.55], seams: true });
+    put("bms", G.pointOf(F, (s1 - s0) / 2, 0, 0), S(G.disc(0, s1 - s0, 4, F, P, { bevel: 0.2 }), { tone: "hi" }) + k.fadedSvg(grip, { tone: "lo" }), { name: sid, bias: 0.1, shapes: [record(A.disc(F, 0, s1 - s0, 4, { name: sid, owner: cid }))] });
+  }
 }
 
 // ---------------------------------------------------------------- settle, emit
@@ -488,7 +696,7 @@ const groupsSvg = R.items.map((item, index) => {
   return `<g class="it" data-piece="${item.piece}"${item.ride !== item.piece ? ` data-ride="${item.ride}"` : ""} data-k="${item.key.toFixed(2)}" data-m="${mx},${my},${mz}" data-i="${index}"${attr(item.data)}>${item.svg}</g>`;
 });
 
-const LABEL = `Modul de baterie 10s31p pe un dispozitiv de test: ${M.cells} de celule cilindrice Molicel P50B în două suporturi de polimer, bare colectoare de cupru nichelat cu un fir de legătură pentru fiecare celulă, cablaj de măsură cu 8 termistori, o placă BMS slave cu BQ79616-Q1 pe latura din față, plăci de capăt și laterale, borne HV cu bara spre modulul următor și placa de răcire de dedesubt.`;
+const LABEL = `Modul de baterie 10s31p, 760 × 212 × 82 mm, pe un dispozitiv de test: ${M.cells} de celule cilindrice Molicel P50B în zece rânduri, între un suport inferior și unul superior etanș, bare colectoare de cupru nichelat cu câte trei fire de aluminiu pe celulă, o folie de măsură cu 8 termistori, o placă BMS slave cu BQ79616-Q1 și cablul lanțului izolat, borne HV legate de două izolatoare ale dispozitivului, pereți laterali și plăci de capăt care închid o cutie de ulei dielectric, cu două racorduri pe capăt și o placă de distribuție pe fund.`;
 const backSvg = k.figureSvg({ width: W, height: H, label: LABEL, body: back, className: "mb-back" });
 const frontSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="iso-svg mb-front" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g class="mb-module">${groupsSvg.join("")}</g></svg>`;
 
@@ -505,25 +713,25 @@ const DATA = {
   EY: unit([0, 1, 0]),
   EZ: unit([0, 0, 1]),
   origin: at([0, 0, 0]),
-  colX: COLX,
-  columns: LAYOUT.columns,
+  rowY0: rowY(0),
+  rowPitch: LAYOUT.rowPitch,
   rides: RIDES,
   stagger: STAGGER,
   spring: SPRING,
   order: ORDER,
   names: PIECES,
-  rideOf: { capete: ["capP", "capM"], laterale: ["latP", "latM"] },
 };
 
 const PARTS = ORDER.map((id, index) => `<button type="button" class="mb-part" data-part="${id}"><span class="mb-num">${String(index + 1).padStart(2, "0")}</span>${PIECES[id]}</button>`).join("");
-const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig 1</span><span class="iso-plate-corner" data-corner="title">Modul baterie 10s31p</span><span class="iso-plate-corner" data-corner="readout" data-readout>${SAY.rest}</span></div>`;
+const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig. 7</span><span class="iso-plate-corner" data-corner="title">Modul baterie 10s31p</span><span class="iso-plate-corner" data-corner="readout" data-readout>${SAY.rest}</span></div>`;
 const controls = `<div class="mb-controls"><span class="mb-hint">Treceți cu mouse-ul peste modul ca să-l desfaceți</span><span class="mb-live" aria-live="polite" data-live></span></div>`;
 const stage = `<div class="mb-stage" tabindex="0" role="slider" aria-label="Modul de baterie 10s31p. Treceți cu mouse-ul sau folosiți săgețile stânga și dreapta ca să-l desfaceți pe subansambluri; săgețile sus și jos aleg un grup de celule sau o bară; Spațiu desface sau asamblează; Escape îl asamblează la loc." aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="0" aria-valuetext="Asamblat">${backSvg}${frontSvg}</div>`;
 const caption =
-  `${M.cells} de celule ${CELL.name} (Ø${ro(CELL.diameter, 2)} × ${ro(CELL.height, 2)} mm, ${ro(CELL.vNom)} V, ${ro(CELL.capacity)} Ah, ${ro(CELL.energy)} Wh, ${CELL.iCont} A continuu): câte ${MODULE.parallel} în paralel formează un grup, iar ${MODULE.series} grupuri în serie dau ${ro(M.vNom)} V nominal (${ro(M.vMax)} V încărcat, sub pragul de ${MODULE.classALimit} V c.c. al clasei A din ISO 6469-3), ${M.capacity} Ah și ${ro(M.energyKWh, 2)} kWh, cu ${ro(M.massCells)} kg de celule. ` +
-  `Grupurile alternează orientarea, așa că 6 bare sus și 5 jos le leagă în serie; fiecare celulă atinge bara printr-un fir de aluminiu care se topește ca o siguranță dacă celula se scurtcircuitează. ` +
-  `BQ79616-Q1 măsoară cele 11 noduri de tensiune și 8 termistori și vorbește prin lanțul izolat cu modulul următor. ${MODULE.packModules} module formează pachetul ${PACK.series}s${MODULE.parallel}p: ${ro(PACK.vNom, 0)} V nominal, ${ro(PACK.vMax, 0)} V maxim, ${ro(PACK.energyKWh, 1)} kWh. ` +
-  `Pasul celulelor (23 mm), carcasa, placa de răcire și dispozitivul de test au dimensiuni alese plauzibil, nepublicate.`;
+  `${M.cells} de celule ${CELL.name} (Ø${ro(CELL.diameter, 2)} × ${ro(CELL.height, 2)} mm max, ${CELL.mass} g max, ${ro(CELL.vNom)} V, ${ro(CELL.capacity)} Ah, ${ro(CELL.energy)} Wh, ${CELL.iCont} A continuu) stau în ${LAYOUT.rows} rânduri de câte ${MODULE.parallel}, la pas de ${ro(LAYOUT.pitch)} mm: un rând este un grup paralel, iar ${MODULE.series} grupuri în serie dau ${ro(M.vNom)} V nominal (${ro(M.vMax)} V încărcat, sub pragul de ${MODULE.classALimit} V c.c. al clasei A din ISO 6469-3), ${M.capacity} Ah și ${ro(M.energyKWh, 2)} kWh, cu ${ro(M.massCells)} kg de celule, într-un modul de ${LAYOUT.length} × ${LAYOUT.width} × ${LAYOUT.height} mm (același din Fig. 6). ` +
+  `Rândurile alternează orientarea, așa că 6 bare sus și 5 jos le leagă în serie; fiecare celulă atinge bara prin ${BOND.wires} fire de aluminiu Ø${ro(BOND.d)} mm: după formula lui Preece se topesc abia la ${BOND.wires} × ${ro(BONDS.perWire)} ≈ ${ro(BONDS.fuse, 0)} A, peste cei ${CELL.iCont} A continuu ai celulei și mult peste vârful proiectului, ${ro(BONDS.peakPerCell)} A pe celulă, dar la un scurtcircuit intern celelalte ${MODULE.parallel - 1} celule împing prin ele circa ${ro(BONDS.shortA, 0)} A și firele se topesc ca o siguranță. ` +
+  `Uleiul dielectric intră jos pe capătul modulului, curge prin placa de distribuție și printre mantalele celulelor și iese sus; suportul superior etanș ține capetele celulelor și barele uscate. ` +
+  `BQ79616-Q1 măsoară cele 11 noduri de tensiune și 8 termistori și vorbește prin lanțul izolat cu modulul următor (pe dispozitiv, cu interfața de test). ${MODULE.packModules} module formează pachetul ${PACK.series}s${MODULE.parallel}p: ${ro(PACK.vNom, 0)} V nominal, ${ro(PACK.vMax, 0)} V maxim, ${ro(PACK.energyKWh, 1)} kWh. ` +
+  `Cotele modulului și ale pieselor lui nu sunt publicate: sunt alese plauzibil, aceleași ca în Fig. 6.`;
 const body = `<figure class="iso-figure mb"><div class="iso-plate">${corners}${stage}${controls}</div><figcaption class="iso-legend"><span class="mb-parts">${PARTS}</span><span class="iso-caption">${caption}</span></figcaption></figure>`;
 
 const strip = (text) => text.replace(/^export /gm, "");
@@ -533,16 +741,11 @@ const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSO
 // one settle, both themes: the drawing is the same, only the tokens differ
 for (const theme of ["dark", "light"]) {
   const page = k
-    .pageHtml({ title: "Modul baterie 10s31p", theme, body: `<style>${CSS}</style>${body}`, script: kitScript() + MODEL + LIVE, width: 960 })
+    .pageHtml({ title: "Modul baterie 10s31p", theme, body: `<style>${CSS}</style>${body}`, script: kitScript() + MODEL + LIVE, width: 1040 })
     .replace('<html lang="en">', '<html lang="ro">');
   const name = theme === "light" ? "modul-baterie-light.html" : "modul-baterie.html";
   writeFileSync(join(HERE, name), page);
   console.log("wrote", name, `${(page.length / 1024).toFixed(0)} KB`, `${R.items.length} items`, `${R.solids.length} solids`);
 }
 
-// The harness rises from the FPC connector beside busbar 8's sense tab and drops over the side plate
-// to J1. The audit takes the thin busbar plate for a rod whose radius is half its width, so the
-// harness's bend over the module edge "lands" on it; at 8x the bend is clear of the plate's edge
-// and every crossing is on a straight (shots/zoom-harness.png), so this pair is excused.
-const CROWD_OK = [["senzori.harness", "bare.busbar-8"]];
-A.auditOrExit(R, P, { crowd: CROWD_OK });
+A.auditOrExit(R, P, {});

@@ -15,7 +15,9 @@ const nodes = [...layer.querySelectorAll(".it")].map((el) => ({
   key: Number(el.dataset.k),
   m: el.dataset.m.split(",").map(Number),
   hold: Boolean(el.querySelector("[data-hold]")),
+  halo: Boolean(el.querySelector(".pb-halo")),
   shown: "",
+  lit: -1,
 }));
 for (const node of nodes) node.lift = node.m[0] * D.V[0] + node.m[1] * D.V[1] + node.m[2] * D.V[2];
 let order = nodes.map((_, index) => index);
@@ -113,6 +115,13 @@ function place() {
     const tx = (D.EX[0] * node.m[0] + D.EY[0] * node.m[1] + D.EZ[0] * node.m[2]) * share;
     const ty = (D.EX[1] * node.m[0] + D.EY[1] * node.m[1] + D.EZ[1] * node.m[2]) * share;
     const text = share === 0 || (node.m[0] === 0 && node.m[1] === 0 && node.m[2] === 0) ? "" : `translate(${tx.toFixed(2)} ${ty.toFixed(2)})`;
+    if (node.halo) {
+      const lift = Math.round(Math.max(0, Math.min(1, share)) * 100) / 100;
+      if (lift !== node.lit) {
+        node.lit = lift;
+        node.el.style.setProperty("--pb-lift", String(lift));
+      }
+    }
     if (text !== node.shown) {
       node.shown = text;
       if (text) node.el.setAttribute("transform", text);

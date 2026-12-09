@@ -446,7 +446,8 @@ for (const deg of SAT) {
     S(G.disc(69.5, 140.5, GM.ringHousingR, MF, P, { bevel: 0.8 }), { tone: "hi" }) +
     Faded(ribs, { tone: "faint" }) +
     voidOf(MF, 140.5, 42) +
-    Ln(G.circleOf(MF, 140.5, 50, P), { tone: "faint" });
+    Ln(G.circleOf(MF, 140.5, 50, P) + G.circleOf(MF, 140.5, 112, P), { tone: "faint" }) +
+    Dots(G.dotsOf(MF, 140.5, 121, 16, P, { all: true, phase: 11.25 * DEG }), { size: 0.5, tone: "mid" });
   put("coroana", onAxis(101), svg, [{ ...A.solid(MF, profile), name: id, owner: "coroana" }], { name: id });
 }
 

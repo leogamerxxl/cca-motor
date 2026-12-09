@@ -114,6 +114,20 @@ export const BDU = {
 };
 export const tauMs = () => (BDU.prechargeOhm * BDU.dcLinkUF) / 1000; // 50 ms → 3τ = 150 ms
 
+// secvența de pornire (preîncărcare): contactorul − întâi, apoi releul de preîncărcare,
+// după 3τ contactorul +, apoi releul de preîncărcare se deschide.
+export const PRECHARGE_STEPS = ["contactorul −", "releul de preîncărcare", "contactorul + (după 3τ)", "releul se deschide"];
+
+// distribuitorul de ulei (ales): două colectoare extrudate în canalul central
+export const COOLING = {
+  headers: 2, // tur (jos) și retur (sus)
+  headerMm: 16, // secțiune pătrată 16 × 16 mm
+  stubsPerModule: 2,
+};
+
+// masa unui modul: celule + structură (structura e aleasă)
+export const moduleMassKg = (cell = CELL) => (S_MOD * P * cell.mass) / 1000 + MASS_BUDGET.moduleStructure / MODULES;
+
 export const BMS = {
   slave: "TI BQ79616-Q1",
   slaveRange: [6, 16],
@@ -129,9 +143,9 @@ export const U = 4;
 export const GEOM = {
   cellR: CELL.d / 2 / U, // 2.69
   cellH: CELL.h / U, // 17.54
-  pitch: 22.4 / U, // pas în rând (ales: 0.85 mm perete între celule)
-  row: (22.4 * Math.sin(Math.PI / 3)) / U, // 4.85, rânduri decalate (hexagonal)
-  moduleL: 190, // 760 mm (ales)
+  pitch: 22.0 / U, // pas în rând (ales: 0,45 mm între celule, suport polimeric)
+  row: (22.0 * Math.sin(Math.PI / 3)) / U, // 4.76, rânduri decalate (hexagonal)
+  moduleL: 184, // 736 mm (ales)
   moduleW: 53, // 212 mm (ales)
   moduleH: 20.5, // 82 mm (ales)
   rows: 10, // rânduri de pachet = 10 rânduri de module (BDU + modulul 19 în față)
@@ -139,7 +153,8 @@ export const GEOM = {
   cross: 3, // traversă între rânduri (12 mm)
   lane: 10, // culoar în spate pentru bara HV de trecere și lanțul daisy (40 mm, ales)
   channel: 16, // canalul central cu distribuitorul de ulei (64 mm)
-  sill: 14, // longeron lateral extrudat (56 mm)
+  endGap: 1, // joc între capătul modulului și longeron (4 mm)
+  sill: 9, // longeron lateral extrudat (36 mm, ales; cadrul anti-impact principal e pragul caroseriei)
   wall: 4, // pereți față / spate (16 mm)
   floor: 3, // podea (12 mm)
   sillH: 24, // înălțimea cuvei deasupra podelei (96 mm)
@@ -151,7 +166,7 @@ export function sizeOf() {
   const g = GEOM;
   const inner = g.rows * g.slot + (g.rows - 1) * g.cross + g.lane;
   const L = (inner + 2 * g.wall) * U;
-  const W = (2 * (g.moduleL + 2) + g.channel + 2 * g.sill) * U;
+  const W = (2 * (g.moduleL + g.endGap) + g.channel + 2 * g.sill) * U; // 1 616 mm, între praguri
   const H = (g.floor + g.sillH + g.lidH) * U;
   return { L, W, H };
 }

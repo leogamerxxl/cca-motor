@@ -1,6 +1,10 @@
 // Modul baterie 10s31p: date adevărate și mărimi derivate.
 // Modul pur: fără DOM, fără Node. build.mjs îl importă, iar pagina îl include ca text,
 // deci cititorul, mișcarea și legenda citesc aceleași numere.
+//
+// Același modul apare în Fig. 6 (design/pachet-baterie): 760 × 212 × 82 mm, 10 rânduri de câte
+// 31 de celule (un rând = un grup paralel) cu pas de 22,4 mm, răcire directă cu ulei dielectric
+// (ca la Mercedes-AMG, platforma AMG.EA) prin două racorduri pe capătul modulului.
 
 // Molicel INR-21700-P50B, fișa tehnică nr. 80122 v1.1.
 export const CELL = {
@@ -23,20 +27,48 @@ export const CELL = {
 // 19 module formează pachetul 190s31p.
 export const MODULE = { series: 10, parallel: 31, packModules: 19, classALimit: 60 };
 
-// Geometrie aleasă (nepublicată): pas hexagonal 23,0 mm între centre (21,55 mm celulă
-// + 1,45 mm perete de suport), 20 de coloane alternând 16 și 15 celule, două coloane pe grup.
-// Stiva pe verticală (mm, de la fața plăcii de răcire): placă de răcire 10, pad termic 2
-// (izolant electric), bare de jos 1,5 Cu nichelat, suport inferior, celule, suport superior,
-// bare de sus 1,5 Cu nichelat cu fir de aluminiu Ø0,4 mm per celulă (siguranță).
+// Geometria, aleasă (nepublicată) și aceeași ca în Fig. 6, în mm.
+// x de-a lungul modulului (760), y pe lățime (212), z în sus de la fața paletului de test.
+// Rândul j (0…9) este grupul j + 1; în rând, 31 de celule la pas de 22,4 mm (21,55 mm celulă +
+// 0,85 mm perete); rândurile impare decalate cu jumătate de pas, deci rândurile stau la
+// 22,4 · sin 60° = 19,40 mm (așezare hexagonală).
+// Stiva pe verticală: fundul carcasei 0–3 (aluminiu), placa de distribuție a uleiului 3–6,5
+// (polimer, cu fante), barele de jos 6,5–8 (Cu nichelat), suportul inferior 8–22, celulele 8–78,15,
+// suportul superior 64–80,4 (etanș în jurul fiecărei celule: uleiul curge printre mantale, capetele
+// și barele stau uscate deasupra), barele de sus 80,4–82. Capetele și pereții laterali închid
+// cutia de ulei până la 82 mm.
 export const LAYOUT = {
-  pitch: 23.0,
-  columns: 20,
-  perColumn: [16, 15],
-  coldPlate: 10,
-  gapPad: 2,
-  busbar: 1.5,
-  bondWire: 0.4, // mm, aluminiu, ales
+  length: 760,
+  width: 212,
+  height: 82,
+  rows: 10,
+  perRow: 31,
+  pitch: 22.4,
+  rowPitch: 22.4 * Math.sin(Math.PI / 3), // 19,40 mm
+  u0: 26.4, // prima celulă de la capătul cu racordurile de ulei (ca în Fig. 6)
+  v0: 18.7, // primul rând de la marginea „−”
+  floor: 3,
+  spreader: 6.5,
+  bottomBar: 8,
+  lowerTop: 22,
+  upperBottom: 64,
+  upperTop: 80.4,
+  topBar: 82,
+  endPlate: 10, // grosimea plăcilor de capăt
+  sidePlate: 3,
 };
+
+// Legătura fiecărei celule cu bara: 3 fire de aluminiu Ø0,5 mm (ales), sudate ultrasonic.
+// Formula lui Preece pentru aluminiu, I = 59,2 · d^1,5 (A, d în mm), dă curentul la care un fir
+// lung, în aer, se topește: 20,9 A pe fir, 62,8 A pentru trei. Firele sunt scurte (circa 9 mm),
+// cu ambele capete pe metal masiv, deci duc continuu cei 60 A ai celulei; vârful proiectului este
+// de 1 202 A la baterie (design/grup-propulsie, DC-DC-ul de 559 kW), adică 38,8 A pe celulă.
+// La un scurtcircuit intern, celelalte 30 de celule ale grupului împing prin cele trei fire
+// curentul de mai jos (shortA), iar firele se topesc ca o siguranță.
+export const BOND = { wires: 3, d: 0.5, length: 9, rho: 2.65e-5, preece: 59.2, packPeakA: 1202 }; // rho în Ω·mm
+
+// Racordurile de ulei pe capătul +x (ales: ca în Fig. 6, tur jos, retur sus).
+export const OIL = { ports: 2, inlet: { y: -42, z: 16 }, outlet: { y: 42, z: 40 } };
 
 const round = (value, digits) => Math.round(value * 10 ** digits) / 10 ** digits;
 
@@ -55,6 +87,24 @@ export function moduleOf(cell = CELL, module = MODULE) {
     iCont: module.parallel * cell.iCont, // A, limita celulelor, nu a barelor
     iCharge: module.parallel * cell.iCharge,
     classA: module.series * cell.vMax < module.classALimit,
+    size: [LAYOUT.length, LAYOUT.width, LAYOUT.height],
+  };
+}
+
+export function bondOf(cell = CELL, module = MODULE, bond = BOND) {
+  const perWire = bond.preece * bond.d ** 1.5;
+  const area = (Math.PI * bond.d ** 2) / 4; // mm²
+  const rWire = (bond.rho * bond.length) / area; // Ω
+  const rBond = rWire / bond.wires;
+  const others = module.parallel - 1;
+  // 30 de celule în paralel, fiecare cu propriile fire, apoi firele celulei scurtcircuitate
+  const rSource = (cell.dcir / 1000 + rBond) / others;
+  return {
+    perWire: round(perWire, 1),
+    fuse: round(bond.wires * perWire, 1),
+    peakPerCell: round(bond.packPeakA / module.parallel, 1),
+    rBondMilli: round(rBond * 1000, 2),
+    shortA: Math.round(cell.vNom / (rSource + rBond)),
   };
 }
 
@@ -72,47 +122,47 @@ export function packOf(cell = CELL, module = MODULE) {
   };
 }
 
-// Celulele, coloană cu coloană. Grupul g (1…10) ocupă coloanele 2g−2 și 2g−1.
-// Grupurile impare au borna − sus, cele pare borna + sus, deci barele de sus și de jos
-// leagă grupurile vecine în serie.
+// Centrele celulelor, în coordonatele figurii (x = 380 − u, y = v − 106): capătul cu racordurile
+// de ulei este la +x, bornele și placa BMS la −x. Grupurile pare au borna + sus.
+export const rowY = (j, layout = LAYOUT) => layout.v0 + layout.rowPitch * j - layout.width / 2;
 export function cellsOf(layout = LAYOUT) {
-  const colX = (layout.pitch * Math.sqrt(3)) / 2;
   const list = [];
-  for (let c = 0; c < layout.columns; c++) {
-    const n = layout.perColumn[c % 2];
-    const group = Math.floor(c / 2) + 1;
-    for (let j = 0; j < n; j++)
-      list.push({ c, j, group, x: (c - (layout.columns - 1) / 2) * colX, y: (j - (n - 1) / 2) * layout.pitch, up: group % 2 === 0 ? "+" : "-" });
-  }
+  for (let j = 0; j < layout.rows; j++)
+    for (let i = 0; i < layout.perRow; i++) {
+      const u = layout.u0 + layout.pitch * i + (j % 2 ? layout.pitch / 2 : 0);
+      const group = j + 1;
+      list.push({ i, j, group, x: layout.length / 2 - u, y: rowY(j, layout), up: group % 2 === 0 ? "+" : "-" });
+    }
   return list;
 }
 
 // Nodul k (0…10) este potențialul după k grupuri. Nodurile pare sunt bare de sus, cele impare
-// bare de jos. Nodul 0 este borna −, nodul 10 borna +.
+// bare de jos. Nodul 0 este borna −, nodul 10 borna +. Bara acoperă rândurile `rows`.
 export function busbarsOf(module = MODULE) {
   const list = [];
   for (let k = 0; k <= module.series; k++) {
-    const first = Math.max(1, k);
-    const last = Math.min(module.series, k + 1);
     const groups = k === 0 ? [1] : k === module.series ? [module.series] : [k, k + 1];
-    const colFrom = 2 * (groups[0] - 1);
-    const colTo = 2 * groups[groups.length - 1] - 1;
-    list.push({ node: k, top: k % 2 === 0, groups, colFrom, colTo, terminal: k === 0 ? "-" : k === module.series ? "+" : null, first, last });
+    list.push({ node: k, top: k % 2 === 0, groups, rows: groups.map((g) => g - 1), terminal: k === 0 ? "-" : k === module.series ? "+" : null });
   }
   return list;
 }
 
 export const nodeVolts = (k, cell = CELL) => ({ nom: round(k * cell.vNom, 2), max: round(k * cell.vMax, 2) });
 
-// Numere în scriere românească: virgulă zecimală.
-export const ro = (value, digits = 1) => value.toFixed(digits).replace(".", ",");
+// Numere în scriere românească: virgulă zecimală, spațiu la mii.
+export const ro = (value, digits = 1) => {
+  const [whole, frac] = value.toFixed(digits).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return frac ? `${grouped},${frac}` : grouped;
+};
 
 // Ce spune cititorul pentru fiecare stare a figurii.
 export function sayings(cell = CELL, module = MODULE) {
   const m = moduleOf(cell, module);
   const p = packOf(cell, module);
+  const b = bondOf(cell, module);
   return {
-    rest: `${ro(m.vNom)} V · ${m.capacity} Ah · ${ro(m.energyKWh, 2)} kWh`,
+    rest: `${ro(m.vNom)} V · ${m.capacity} Ah · ${ro(m.energyKWh, 2)} kWh · ${ro(m.massCells)} kg`,
     apart: "desfăcut · 8 subansambluri",
     opening: "se desface",
     closing: "se asamblează",
@@ -125,16 +175,17 @@ export function sayings(cell = CELL, module = MODULE) {
     },
     pieces: {
       bloc: `${m.cells} × P50B · ${module.parallel}p × ${module.series}s · ${ro(m.massCells)} kg`,
-      bare: `11 bare Cu-Ni · ${m.cells} fire = siguranțe`,
+      bare: `6 bare sus + 5 jos · ${BOND.wires} fire Al Ø${ro(BOND.d)} / celulă`,
       senzori: "11 prize de tensiune · 8 termistori",
       bms: "BQ79616-Q1 · 10 din 16 canale · 8 NTC",
       legatura: `${ro(m.vNom)} V nom · ${ro(m.vMax)} V max < ${module.classALimit} V`,
-      capete: "plăci de capăt · 4 șuruburi M8",
-      laterale: "plăci laterale · închid blocul",
-      racire: "placă de răcire · pad termic 2 mm",
+      capete: "plăci de capăt · 8 șuruburi M8",
+      laterale: "pereți laterali · etanșează uleiul",
+      racire: `ulei dielectric · ${OIL.ports} racorduri · tur jos, retur sus`,
       stand: "dispozitiv de test",
     },
     pack: p,
     module: m,
+    bond: b,
   };
 }
