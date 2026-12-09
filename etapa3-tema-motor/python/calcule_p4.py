@@ -350,7 +350,7 @@ def fig_schema(R, d):
         traseu([(x1 + 0.5, y0 + 6.5), (x2 - 0.5, y0 + 6.5)])
     for x1, x2 in ((17, 23), (39, 45), (59, 65)):
         traseu([(x2 - 0.5, y0 + 3.0), (x1 + 0.5, y0 + 3.0)], cul=CUL[2], ls="--")
-    ax.text(39.6, y0 + 10.8, f"U_dc = {ro(T['U_conv'], 0)} V", ha="left", fontsize=7.5, color=TEXT2)
+    ax.text(42.8, y0 + 10.8, f"U_dc = {ro(T['U_conv'], 0)} V", ha="left", fontsize=7.5, color=TEXT2)
     ax.text(59.4, y0 + 10.8, "i_a, i_b, i_c", ha="left", fontsize=7.5, color=TEXT2)
     # regulatoare și referințe
     bloc(23, 50, 16, 7, "Regulator U_dc\n(PI tensiune → PI curent)", cul=reg, tc="white", fs=8)
@@ -367,7 +367,7 @@ def fig_schema(R, d):
     traseu([(42, y0 + 6.5), (42, 53.5), (39.5, 53.5)], cul=gri, ls=":")     # măsura U_dc
     traseu([(99.6, 53.5), (76.5, 53.5)])                                   # ciclu → regulator viteză
     traseu([(110.5, y0 + h0 + 0.5), (110.5, 46), (70, 46), (70, 49.6)], cul=gri, ls=":")   # măsura vitezei
-    traseu([(63, 49.6), (63, 44), (85.5, 44), (85.5, 15), (84.6, 15)])    # T_ref → FOC
+    traseu([(63, 49.6), (63, 44), (82.7, 44), (82.7, 12), (84.6, 12)])    # T_ref → FOC
     ax.text(64, 44.8, "T_ref", fontsize=7.5, color=TEXT2)
     traseu([(52, 18.5), (52, y0 - 0.5)])                                   # comenzi PWM → invertor
     ax.text(52.6, 21.5, "PWM", fontsize=7.5, color=TEXT2)
