@@ -213,11 +213,28 @@ end
 end
 
 function cale=gasit(biblioteci,nume)
-% Calea unui bloc de bibliotecă găsit după nume (căile diferă între versiuni).
+% Calea unui bloc de bibliotecă găsit după nume (căile diferă între versiuni): întâi bibliotecile date,
+% apoi toate bibliotecile Powertrain Blockset (toolbox/autoblks) din instalarea MATLAB.
 for k=1:numel(biblioteci)
-    try, load_system(biblioteci{k}); catch, continue; end
-    r=find_system(biblioteci{k},'LookUnderMasks','all','FollowLinks','on','Name',nume);
-    if ~isempty(r), cale=r{1}; return; end
+    cale=cauta(biblioteci{k},nume); if ~isempty(cale), return; end
 end
-error('Blocul "%s" nu a fost găsit în %s.',nume,strjoin(biblioteci,', '));
+fis=[dir(fullfile(matlabroot,'toolbox','autoblks','**','*lib*.slx')); dir(fullfile(matlabroot,'toolbox','autoblks','**','*lib*.mdl'))];
+incercate={};
+for k=1:numel(fis)
+    [~,lib]=fileparts(fis(k).name); incercate{end+1}=lib; %#ok<AGROW>
+    cale=cauta(lib,nume); if ~isempty(cale), return; end
+end
+error('Blocul "%s" nu a fost găsit. Biblioteci încercate: %s',nume,strjoin([biblioteci incercate],', '));
+end
+
+function cale=cauta(lib,nume)
+cale='';
+try, load_system(lib); catch, return; end
+r=find_system(lib,'LookUnderMasks','all','FollowLinks','on','Name',nume);
+if isempty(r)   % numele poate conține spații multiple / newline în unele versiuni
+    toate=find_system(lib,'LookUnderMasks','all','FollowLinks','on','Type','Block');
+    ix=find(strcmpi(strtrim(regexprep(get_param(toate,'Name'),'\s+',' ')),nume),1);
+    if ~isempty(ix), r=toate(ix); end
+end
+if ~isempty(r), cale=r{1}; end
 end
