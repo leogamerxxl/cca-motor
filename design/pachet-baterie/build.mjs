@@ -254,8 +254,8 @@ for (const side of [-1, 1]) {
   const plan = { x: side > 0 ? X_IN : -X_OUT, y: Y_REAR, w: GM.sill, d: Y_FRONT - Y_REAR, r: 1 };
   const face = side > 0 ? X_OUT : -X_OUT;
   const cut = (side > 0 ? [X_IN + 3, X_IN + 6] : [-X_OUT + 3, -X_OUT + 6]).map((x) => k.segment([x, Y_FRONT, FLOOR], [x, Y_FRONT, SILL_H], P)).join("");
-  const webs = [6, 15].map((z) => k.segment([plan.x, Y_FRONT, z], [plan.x + plan.w, Y_FRONT, z], P)).join("");
-  const groove = side > 0 ? [5, 17].map((z) => k.segment([face, Y_REAR, z], [face, Y_FRONT, z], P)).join("") : "";
+  const webs = [6, 15].map((z) => k.segment([plan.x + plan.r, Y_FRONT, z], [plan.x + plan.w - plan.r, Y_FRONT, z], P)).join("");
+  const groove = side > 0 ? [5, 17].map((z) => k.segment([face, Y_REAR + plan.r, z], [face, Y_FRONT - plan.r, z], P)).join("") : "";
   const screws = SILL_SCREWS.map((y) => k.ring(plan.x + GM.sill / 2, y, 1.3, SILL_H, P, 12)).join("");
   block("tray", `stand.sill`, plan, FLOOR, SILL_H, { tone: "mid" }, {
     steps: 3,

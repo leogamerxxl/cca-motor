@@ -373,23 +373,28 @@ const STUD_R = 4;
 const Z_BOSS = 88;
 const Z_BAR = 92;
 const Z_NUT = 98;
-// The stud ends flush with the nut's face, so while the nut rides up it never rings the stud on
-// screen: the stud is always wholly behind the nut, and the nut's face carries the stud's end.
+// The nuts are cap (acorn) nuts, M8 DIN 1587: the stud ends inside a blind bore, so while a nut
+// rides up it never rings the stud on screen; the bore is cut from the nut's recorded shape.
+const Z_STUD = Z_NUT - 1;
+const DOME = [[0, 6.3], [1.2, 5.9], [2.2, 4.8], [3, 3.2], [3.4, 1.2], [3.45, 0]];
 function studItems(piece, ride, x, y, base) {
   const sid = nameFor(`${piece}.stud`);
-  const end = Ln(ringD(x, y, 1.6, Z_NUT, 12), { tone: "faint" });
-  put(piece, [x, y, (Z_BOSS + Z_NUT) / 2], S(k.cylinder(x, y, STUD_R, Z_BOSS, Z_NUT - Z_BOSS, P, 24, 0.4), { tone: "hi", crease: "none" }) + end, {
+  put(piece, [x, y, (Z_BOSS + Z_STUD) / 2], S(k.cylinder(x, y, STUD_R, Z_BOSS, Z_STUD - Z_BOSS, P, 24, 0.4), { tone: "hi", crease: "none" }), {
     ride,
     name: sid,
-    shapes: [record(A.cylinder(x, y, STUD_R, Z_BOSS, Z_NUT - Z_BOSS, { name: sid, owner: base }))],
+    shapes: [record(A.cylinder(x, y, STUD_R, Z_BOSS, Z_STUD - Z_BOSS, { name: sid, owner: base }))],
   });
 }
 function nutItem(x, y) {
   const id = nameFor("legatura.nut");
   const hex = hexRing(x, y, 7.4, Math.PI / 6);
-  const face = Ln(ringD(x, y, 6.2, Z_NUT + 0.01, 24) + ringD(x, y, STUD_R, Z_NUT + 0.01, 20), { tone: "faint" }) + Ln(ringD(x, y, 1.6, Z_NUT + 0.01, 12), { tone: "faint" });
-  const svg = S(k.extrude(hex, Z_BAR, Z_NUT - Z_BAR, P, { bevel: 0.5 }), { tone: "hi" }) + face;
-  put("legatura", [x, y, (Z_BAR + Z_NUT) / 2], svg, { name: id, shapes: [record(A.extruded(hex, Z_BAR, Z_NUT - Z_BAR, { name: id }))] });
+  const F = upFrame(x, y, Z_NUT);
+  const svg = S(k.extrude(hex, Z_BAR, Z_NUT - Z_BAR, P, { bevel: 0.5 }), { tone: "hi" }) + S(G.solidOf(DOME, F, P), { tone: "hi" });
+  const bore = A.cylinder(x, y, STUD_R + 0.1, Z_BAR - 0.2, Z_STUD + 0.2 - (Z_BAR - 0.2), { name: `${id}.bore` });
+  put("legatura", [x, y, (Z_BAR + Z_NUT) / 2], svg, {
+    name: id,
+    shapes: [record(A.extruded(hex, Z_BAR, Z_NUT - Z_BAR, { name: id, owner: id, cut: bore })), record(A.solid(F, DOME, { name: `${id}.dome`, owner: id }))],
+  });
 }
 {
   for (const sign of ["-", "+"]) {
