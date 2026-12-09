@@ -10,6 +10,7 @@ import { CELL, MODULE, LAYOUT, moduleOf, packOf, cellsOf, busbarsOf, sayings, ro
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const THEME = process.argv.includes("--light") ? "light" : "dark";
+const QUICK = process.argv.includes("--quick");
 
 // ---------------------------------------------------------------- truth
 const M = moduleOf();
@@ -203,11 +204,15 @@ const capDetail = (c, z, steps = 18) => {
 };
 {
   slabItem("bloc", HOLD, Z.bb, Z.lh - Z.bb, { tone: "mid", steps: 3, bevel: 0.5, name: "bloc.holder-low", inner: Ln(k.sideSeam(HOLD, (Z.bb + Z.lh) / 2, P, 3), { tone: "faint" }), data: { z: (Z.bb + Z.lh) / 2 } });
-  for (const c of CELLS) {
-    const id = `bloc.cell-${c.c}-${c.j}`;
-    const svg = S(k.cylinder(c.x, c.y, RC, Z.lh, Z.uh - Z.lh, P, 28), { tone: "hi", crease: "none", inner: Ln(k.sideArc(c.x, c.y, RC, 44, P, 16) + k.sideArc(c.x, c.y, RC, 54, P, 16), { tone: "faint" }) });
-    put("bloc", [c.x, c.y, (Z.lh + Z.uh) / 2], svg, { name: id, data: { g: c.group }, shapes: [record(A.cylinder(c.x, c.y, RC, Z.lh, Z.uh - Z.lh, { name: id }))] });
-  }
+  // the 310 cells are one item: they stand side by side at one height, so they sort among
+  // themselves by depth, and every other part is wholly in front of or behind the field
+  const field = [...CELLS].sort((a, b) => k.depthOf([a.x, a.y, 0], P) - k.depthOf([b.x, b.y, 0], P));
+  const cellSvg = (c) => S(k.cylinder(c.x, c.y, RC, Z.lh, Z.uh - Z.lh, P, 28), { tone: "hi", crease: "none", inner: Ln(k.sideArc(c.x, c.y, RC, 44, P, 16) + k.sideArc(c.x, c.y, RC, 54, P, 16), { tone: "faint" }) });
+  put("bloc", [0, 0, (Z.lh + Z.uh) / 2], field.map((c) => `<g data-g="${c.group}">${cellSvg(c)}</g>`).join(""), {
+    name: "bloc.cells",
+    data: { z: (Z.lh + Z.uh) / 2 },
+    shapes: CELLS.map((c) => record(A.cylinder(c.x, c.y, RC, Z.lh, Z.uh - Z.lh, { name: `bloc.cell-${c.c}-${c.j}`, owner: "bloc.cells" }))),
+  });
   const groups = Array.from({ length: MODULE.series }, (_, i) => i + 1).map((g) => {
     const list = CELLS.filter((c) => c.group === g);
     const holes = list.map((c) => ringD(c.x, c.y, 9.4, Z.top, 22)).join("");
@@ -457,7 +462,7 @@ const FPC = { x: -196, y: 189, w: 392, d: 8, r: 1.5 };
 }
 
 // ---------------------------------------------------------------- settle, emit
-A.settle(R, P);
+A.settle(R, P, QUICK ? { states: [0, 1, ...A.prefixStates(STAGGER)] } : {});
 R.items.sort((a, b) => a.key - b.key);
 const attr = (data) => Object.entries(data ?? {}).map(([key, value]) => ` data-${key}="${value}"`).join("");
 const groupsSvg = R.items.map((item, index) => {

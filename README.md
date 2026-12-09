@@ -10,6 +10,7 @@ simulate în Simulink / Simscape Electrical cu comandă vectorială.
 |---|---|
 | **[PREZENTARE_PROIECT.md](PREZENTARE_PROIECT.md)** | toate calculele, etapă cu etapă, cu formule și valori, plus legătura fiecărui calcul cu blocurile din Simulink |
 | **[prezentare/CCA_Prezentare_Proiect.pptx](prezentare/CCA_Prezentare_Proiect.pptx)** | prezentarea de susținere (slide-uri), aceeași poveste cu figurile simulărilor |
+| **[VERIFICARE_COMPLETA.md](VERIFICARE_COMPLETA.md)** | verificarea completă: ce este modelat în fiecare model, cât de exacte sunt rezultatele, ce s-a corectat, cerințele profesorului și unde se găsesc |
 | [simulink/README.md](simulink/README.md) | ghidul modelelor Simulink: ce bloc face ce, de unde vine fiecare parametru, scope-urile |
 
 ## Cum se parcurge proiectul (de la cap la coadă)
