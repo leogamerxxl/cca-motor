@@ -125,7 +125,7 @@ export const GEOM = {
   gearS: [85, 125], // lățimea danturii 40
   ringHousingR: 130,
   // ieșire
-  outFlangeR: 70,
+  outFlangeR: 82,
   halfShaftR: 15,
   // invertor
   tub: { x0: -70, x1: 140, y0: -120, y1: 120, z0: 388, z1: 470 },

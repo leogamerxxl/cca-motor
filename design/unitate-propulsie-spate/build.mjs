@@ -225,7 +225,7 @@ cradle("b", 4, 18, GM.shellR);
 
 // ================================================================== CARCASA + STATOR
 const SHELL = A.disc(MF, -49.5, 20, GM.shellR, { name: "carcasa.shell" });
-discOn("carcasa", "carcasa.rear-flange", -53.5, -49.5, 166, { rIn: GM.boreR, tone: "hi", bevel: 0.6 });
+discOn("carcasa", "carcasa.rear-flange", -53.5, -49.5, 166, { rIn: GM.boreR, tone: "hi", bevel: 0.6, extra: Dots(G.dotsOf(MF, -49.5, 164.2, 24, P, { fade: FADE }), { size: 0.45, tone: "mid" }) });
 const SHELL_RING = (() => {
   const ribs = G.ribsOf(MF, -45, 15, GM.shellR, 96, P, { fade: [0.1, 0.55], seams: true });
   return discOn("carcasa", "carcasa.shell", -49.5, 20, GM.shellR, { rIn: GM.boreR, tone: "hi", extra: Faded(ribs, { tone: "faint" }) });
@@ -411,11 +411,11 @@ for (const deg of SAT) {
 }
 
 // ================================================================== IEȘIREA: flanșă + articulație homocinetică + planetară
-const SPIN = { s: 151.5, r: 58, count: 8 };
+const SPIN = { s: 151.5, r: 71, count: 8 };
 {
   const dots = G.dotsOf(MF, SPIN.s, SPIN.r, SPIN.count, P, { all: true });
-  const spin = `<g class="up-spin">${Dots(dots, { size: 0.9, tone: "mid" })}${Ln(k.pathOf([at(polar(SPIN.s, 31, 90)), at(polar(SPIN.s, 66, 90))]), { tone: "lit", free: "end", className: "up-index" })}</g>`;
-  discOn("iesire", "iesire.flange", 141.5, SPIN.s, GM.outFlangeR, { tone: "hi", bevel: 0.6, extra: Ln(G.circleOf(MF, SPIN.s, 31, P), { tone: "faint" }) + spin });
+  const spin = `<g class="up-spin">${Dots(dots, { size: 0.9, tone: "mid" })}${Ln(k.pathOf([at(polar(SPIN.s, 64, 90)), at(polar(SPIN.s, 79.5, 90))]), { tone: "lit", free: "end", className: "up-index" })}</g>`;
+  discOn("iesire", "iesire.flange", 141.5, SPIN.s, GM.outFlangeR, { tone: "hi", bevel: 0.6, extra: Ln(G.circleOf(MF, SPIN.s, 64, P), { tone: "faint" }) + spin });
 }
 const bell = (s) => 46 + 16 * Math.sqrt(Math.max(0, 1 - ((s - 163) / 36.5) ** 2));
 const bellSlope = (s) => {
@@ -621,7 +621,7 @@ const DATA = {
   EX: vec([1, 0, 0]),
   EY: vec([0, 1, 0]),
   EZ: vec([0, 0, 1]),
-  spin: { centre: at(onAxis(SPIN.s)), U: vec([0, 1, 0]), Z: vec([0, 0, 1]), r: SPIN.r, count: SPIN.count, index: [31, 66] },
+  spin: { centre: at(onAxis(SPIN.s)), U: vec([0, 1, 0]), Z: vec([0, 0, 1]), r: SPIN.r, count: SPIN.count, index: [64, 79.5] },
   topRpm: M.rpmAtKmh(M.WHEEL.vMax),
   slow: 40,
   pieces: Object.fromEntries(Object.entries(PIECES).map(([id, p]) => [id, { name: p.name, say: SAY.pieces[id] ?? "" }])),
