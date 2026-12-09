@@ -14,10 +14,10 @@
     -8.3447219017625685,
     13.716736092066023
   ],
-  "E_discharge_Wh": 83.8132657738593,
-  "E_charge_Wh": 43.113840335612927,
+  "E_discharge_Wh": 83.813265773859214,
+  "E_charge_Wh": 43.113840335612963,
   "soc_initial": 0.5,
   "soc_final": 0.49959017018927593,
-  "soc_coulomb_error": -2.82341652542515E-9,
-  "charge_during_braking_Wh": 42.380950313714315
+  "soc_coulomb_error": -2.8234165260214612E-9,
+  "charge_during_braking_Wh": 42.380950313714337
 }
