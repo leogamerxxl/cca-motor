@@ -209,8 +209,8 @@ back.push(Dots(k.corners(PLATE, 3.6).map(([x, y]) => at([x, y, 1])), { size: 0.4
 
 // ---------------------------------------------------------------- housing, stator and hub: one static item
 // The stator is potted into the housing, so they are one rigid body: one drawn item with its own
-// back-to-front order (feet → shell → front face → stator → box socket → oil pads), and inner groups
-// that light up separately (data-part).
+// back-to-front order (shell → stator recess with its 18 segments → box socket and HV connector →
+// oil pads → lifting eye), and inner groups that light up separately (data-part).
 const OUTER = [
   [GEOM.rearJoint, 166],
   [-49.5, 166],
@@ -222,50 +222,74 @@ const OUTER = [
   [19, GEOM.envelopeR],
   [S1, GEOM.envelopeR],
 ];
-const HOUSING = [[GEOM.rearJoint, GEOM.boreR], ...OUTER, [S1, GEOM.shaftR], [-S1, GEOM.shaftR], [-S1, GEOM.boreR]];
+const POT = GEOM.potting;
+const COIL_TOP = GEOM.coilTop;
+const HOUSING = [[GEOM.rearJoint, GEOM.boreR], ...OUTER, [S1, GEOM.boreR], [POT, GEOM.boreR], [POT, GEOM.hubR], [S1, GEOM.hubR], [S1, GEOM.shaftR], [-S1, GEOM.shaftR], [-S1, GEOM.boreR]];
 const SLOT = TAU / GEOM.slots;
-const COIL = { in: 101, out: 155.5, half: SLOT / 2 - 0.6 * DEG };
+const COIL = { in: 101.5, out: 155.5, half: SLOT / 2 - 0.9 * DEG };
 const SHOE = { in: GEOM.shoeIn + 4, out: GEOM.shoeOut - 4, half: SLOT / 2 - 3.4 * DEG };
 // angle of tooth k: tooth 0 straight up (+z), counting toward +y
 const toothAt = (kk) => Math.PI / 2 - kk * SLOT;
+const HV = { x: -27, z: 368 }; // HV connector on the socket's +y wall
 {
   const parts = { carcasa: [], stator: [], borne: [] };
   const shapes = [];
   const owner = "carcasa.body";
-  // feet: cast into the shell, their tops buried in it
-  for (const s of FEET_S) {
-    const foot = { x: s - 12, y: -35, w: 24, d: 70, r: 2 };
-    parts.carcasa.push(S(k.slabOf(foot, 14, 28.2, P, 3, 0.5), { tone: "mid" }));
-    shapes.push(record(A.slab(foot, 14, 28.2, { name: "carcasa.foot", owner }, 3)));
-  }
-  // the shell: outer profile closed to the axis (its cavity opens away from the viewer)
-  const shell = G.solidOf(OUTER, AX, P, { bevel: 0 });
-  const mountHoles = Array.from({ length: 12 }, (_, i) => G.circleOf(G.frameOf(ax(S1, 168.2, i * 30 + 15), AX.a, AX.u, AX.v), 0, 2.9, P, 16)).join("");
-  const mountHoleRim = Ln(mountHoles, { tone: "lo" });
-  parts.carcasa.push(S(shell, { tone: "mid" }) + shadeFill(mountHoles, 0) + mountHoleRim);
+  // the shell: outer profile closed to the axis, shaded smoothly round the mantle
+  const shell = G.solidOf(OUTER, AX, P, { bevel: 0, smooth: true });
+  const holeAt = (i) => G.frameOf(ax(S1, GEOM.mountHole, i * 30 + 15), AX.a, AX.u, AX.v);
+  const mountHoles = Array.from({ length: 12 }, (_, i) => G.circleOf(holeAt(i), 0, 2.9, P, 16)).join("");
+  // the two bracket bolts show as their ends in the holes at 225° and 315°
+  const boltEnds = Dots(MOUNT.map(({ deg }) => at(ax(S1, GEOM.mountHole, deg))), { size: 0.9, tone: "mid" });
+  parts.carcasa.push(S(shell, { tone: "mid" }) + `<path class="iso-shade" data-shade="0" d="${mountHoles}"/>` + Ln(mountHoles, { tone: "lo" }) + boltEnds);
   shapes.push(record(A.body(AX, HOUSING, { name: "carcasa.body", owner })));
-  // front face of the stator: potting, 18 coils, 18 SMC pole shoes, the hub, the oil spray ring
-  const potting = G.circleOf(AX, S1, GEOM.boreR, P) + G.circleOf(AX, S1, GEOM.hubR, P);
+  // the stator recess: everything inside the bore is seen through the opening at s = S1
+  const opening = G.circleOf(AX, S1, GEOM.boreR, P, 160);
   const statorSvg = [];
-  statorSvg.push(`<path class="iso-shade" data-shade="0" fill-rule="evenodd" d="${potting}"/>`);
-  statorSvg.push(Ln(G.circleOf(AX, S1, GEOM.hubR, P), { tone: "lo" }));
-  const coils = Array.from({ length: GEOM.slots }, (_, kk) => kk).map((kk) => {
+  statorSvg.push(`<clipPath id="ym-recess"><path d="${opening}"/></clipPath>`);
+  statorSvg.push(`<path class="iso-shade" data-shade="0" d="${opening}"/>`); // the lip's inner wall, in shadow
+  statorSvg.push('<g clip-path="url(#ym-recess)">');
+  statorSvg.push(`<path class="iso-shade" data-shade="1" fill-rule="evenodd" d="${G.circleOf(AX, POT, GEOM.boreR, P, 160) + G.circleOf(AX, POT, GEOM.hubR, P, 120)}"/>`);
+  // 18 segments: a coil band (s POT..COIL_TOP) round each tooth, the SMC pole shoe standing 2 mm proud
+  const segments = Array.from({ length: GEOM.slots }, (_, kk) => kk).map((kk) => {
     const t = toothAt(kk);
-    const coil = sectorLoop(AX, S1, COIL.in, COIL.out, t - COIL.half, t + COIL.half);
-    const shoe = sectorLoop(AX, S1, SHOE.in, SHOE.out, t - SHOE.half, t + SHOE.half);
-    const turns = [0.33, 0.66].map((f) => sectorLoop(AX, S1, COIL.in + (SHOE.in - COIL.in) * f, COIL.out - (COIL.out - SHOE.out) * f, t - COIL.half + (COIL.half - SHOE.half) * f, t + COIL.half - (COIL.half - SHOE.half) * f)).join("");
-    return `<g data-g="${phaseOf(kk)}">${shadeFill(coil, 1)}${Ln(coil, { tone: "mid" })}${Ln(turns, { tone: "lo" })}<path class="iso-top" d="${shoe}"/>${Ln(shoe, { tone: "hi" })}</g>`;
+    const coilPoly = sector(COIL.in, COIL.out, t - COIL.half, t + COIL.half, 10);
+    const shoePoly = sector(SHOE.in, SHOE.out, t - SHOE.half, t + SHOE.half, 8);
+    shapes.push(record(A.prism(AX, coilPoly, POT, COIL_TOP, { name: "stator.coil", owner })));
+    shapes.push(record(A.prism(AX, shoePoly, POT, S1, { name: "stator.shoe", owner })));
+    const coilTop = faceLoop(AX, COIL_TOP, coilPoly.map(([x, y]) => [Math.hypot(x, y), Math.atan2(y, x)]));
+    const shoeTop = faceLoop(AX, S1, shoePoly.map(([x, y]) => [Math.hypot(x, y), Math.atan2(y, x)]));
+    const turns = [0.36, 0.7].map((f) => sectorLoop(AX, COIL_TOP, COIL.in + (SHOE.in - COIL.in) * f, COIL.out - (COIL.out - SHOE.out) * f, t - COIL.half + (COIL.half - SHOE.half) * f, t + COIL.half - (COIL.half - SHOE.half) * f)).join("");
+    const svg =
+      `<g data-g="${phaseOf(kk)}">` +
+      S(G.prismOf(AX, coilPoly, POT, COIL_TOP, P), { tone: "mid", crease: "lo" }) +
+      shadeFill(coilTop, 2) + Ln(turns, { tone: "lo" }) +
+      S(G.prismOf(AX, shoePoly, COIL_TOP - 0.01, S1, P), { tone: "hi", crease: "lo" }) +
+      `<path class="iso-top" d="${shoeTop}"/>` + Ln(shoeTop, { tone: "hi" }) +
+      "</g>";
+    return { depth: G.dot3(ax(COIL_TOP, 128, t / DEG), V), svg };
   });
-  statorSvg.push(...coils);
-  // 24 oil spray holes on the housing lip, just outside the coils
-  statorSvg.push(Dots(G.dotsOf(AX, S1, 156.4, 36, P, { all: true, phase: SLOT / 4 }), { size: 0.42, tone: "lo" }));
+  segments.sort((a, b) => a.depth - b.depth);
+  statorSvg.push(...segments.map((x) => x.svg));
+  // the hub stands up through the potting to the shoe plane
+  statorSvg.push(S(G.disc(POT, S1, GEOM.hubR, AX, P, { bevel: 0.4 }), { tone: "mid" }));
+  statorSvg.push("</g>");
+  statorSvg.push(Ln(opening, { tone: "lo" }));
   parts.stator.push(statorSvg.join(""));
   // hub face: seal of the front bearing between the shaft neck and the cap
   parts.stator.push(Ln(G.circleOf(AX, S1, 72, P) + G.circleOf(AX, S1, 90, P), { tone: "faint" }));
-  // terminal-box socket on top, its base buried in the shell
-  const sock = S(k.slabOf(BOX, BOX_Z[0], BOX_Z[1] - BOX_Z[0], P, 3, 0.6), { tone: "mid", inner: Ln(k.sideSeam(BOX, BOX_Z[0] + 14, P, 3), { tone: "faint" }) });
+  // terminal-box socket on top, its base buried in the shell, with the HV connector on its +y wall
+  const sock = S(k.slabOf(BOX, BOX_Z[0], BOX_Z[1] - BOX_Z[0], P, 3, 0.6), { tone: "mid", inner: Ln(k.sideSeam(BOX, BOX_Z[0] + 12, P, 3), { tone: "faint" }) });
   parts.borne.push(sock + Ln(k.planOutline(k.insetPlan(BOX, 3), BOX_Z[1], P, 3), { tone: "faint" }));
   shapes.push(record(A.slab(BOX, BOX_Z[0], BOX_Z[1] - BOX_Z[0], { name: "carcasa.box", owner }, 3)));
+  {
+    const HF = G.frameOf([HV.x, BOX.y + BOX.d, HV.z], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
+    let svg = S(G.disc(0, 4, 10, HF, P, { bevel: 0.3 }), { tone: "mid" }) + S(G.disc(4, 9, 8.4, HF, P), { tone: "hi" }) + Faded(G.ribsOf(HF, 4.6, 8.4, 8.4, 22, P, { fade: [0.1, 0.55], seams: true }), { tone: "lo" });
+    const pins = [0, 1, 2].map((i) => G.circleOf(G.frameOf(G.pointOf(HF, 9, 3.6, (i * TAU) / 3 + Math.PI / 2), HF.a, HF.u, HF.v), 0, 1.2, P, 12)).join("");
+    svg += voidFill(pins) + Ln(pins + G.circleOf(HF, 9, 6.4, P, 32), { tone: "lo" });
+    parts.borne.push(svg);
+    shapes.push(discShape(HF, 0, 4, 10, { name: "borne.hv", owner }), discShape(HF, 4, 9, 8.4, { name: "borne.hv", owner }));
+  }
   // oil bosses: saddle pads on the shell
   for (const oil of OIL) {
     const F = G.frameAlong([oil.s, 0, ZC], radial(oil.deg));
@@ -284,11 +308,46 @@ const toothAt = (kk) => Math.PI / 2 - kk * SLOT;
     shapes.push(ringShape(EF, -3, 3, 6, 11, { name: "carcasa.eye", owner }));
   }
   const svg =
-    `<g data-part="carcasa">${parts.carcasa.slice(0, 2).join("")}${parts.carcasa[2]}</g>` +
+    `<g data-part="carcasa">${parts.carcasa[0]}</g>` +
     `<g data-part="stator">${parts.stator.join("")}</g>` +
     `<g data-part="borne">${parts.borne.join("")}</g>` +
-    `<g data-part="carcasa">${parts.carcasa.slice(3).join("")}</g>`;
+    `<g data-part="carcasa">${parts.carcasa.slice(1).join("")}</g>`;
   put("carcasa", ax(-10), svg, { name: "carcasa.body", shapes, data: { multi: "" } });
+}
+
+// ---------------------------------------------------------------- flange brackets on the bench
+// Two cast angle brackets: a foot in a T-slot, a web behind the flange (its top cut on a chord
+// 2 mm clear of the shell), two gussets in front, and one bolt through the flange hole above.
+for (const mount of MOUNT) {
+  const yc = mount.y;
+  const out = Math.sign(yc);
+  const shapes = [];
+  const owner = "stand.bracket";
+  const foot = { x: -24, y: yc - 20, w: 58, d: 40, r: 2 };
+  let svg = S(k.slabOf(foot, 0, 10, P, 3, 0.6), { tone: "mid", inner: Ln(k.sideSeam(foot, 5, P, 3), { tone: "faint" }) });
+  shapes.push(record(A.slab(foot, 0, 10, { name: owner, owner }, 3)));
+  const bolt = (x) => {
+    const hex = hexagon(4.2).map(([u, v]) => [x + u, yc + v]);
+    shapes.push(record(A.extruded(hex, 10, 3.4, { name: "stand.bracket-bolt", owner })));
+    return S(k.extrude(hex, 10, 3.4, P, { bevel: 0.25 }), { tone: "hi" }) + Ln(k.ring(x, yc, 2.2, 13.4, P, 12), { tone: "faint" });
+  };
+  svg += bolt(-15);
+  const topZ = (y) => ZC - Math.sqrt(165.5 ** 2 - y * y);
+  const yIn = yc - out * 14;
+  const yOut = yc + out * 14;
+  const FX = G.frameOf([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
+  const web = [[yIn, 10], [yOut, 10], [yOut, topZ(yOut)], [yIn, topZ(yIn)]];
+  if (out < 0) web.reverse();
+  svg += S(G.prismOf(FX, web, WEB[0], WEB[1], P), { tone: "mid", crease: "lo" });
+  shapes.push(record(A.prism(FX, web, WEB[0], WEB[1], { name: owner, owner })));
+  const gusset = (dy) => {
+    const FG = G.frameOf([0, yc + dy, 0], [0, 1, 0], [0, 0, 1], [1, 0, 0]);
+    const tri = [[10, WEB[1]], [52, WEB[1]], [10, 34]];
+    shapes.push(record(A.prism(FG, tri, -2, 2, { name: owner, owner })));
+    return S(G.prismOf(FG, tri, -2, 2, P), { tone: "mid", crease: "lo" });
+  };
+  svg += gusset(-9) + bolt(29) + gusset(9);
+  R.put({ piece: "stand", ride: "fix", at: [14, yc, 40], svg, move: RIDES.fix, shapes, name: nameFor("stand.bracket") });
 }
 
 // ---------------------------------------------------------------- shaft and bearings (static)
@@ -355,12 +414,8 @@ function rotor(piece, sign) {
     parts.push(...magnets.map((m) => m.svg));
     parts.push(S(bandPaths, { tone: "mid" }));
     const balance = Array.from({ length: 10 }, (_, i) => G.circleOf(G.frameOf(ax(sy1, 128, i * 36 + 9), AX.a, AX.u, AX.v), 0, 4.2, P, 16)).join("");
-    parts.push(S(yoke, { tone: "hi", inner: "" }) + shadeFill(pockets, 1) + Ln(pockets, { tone: "lo" }) + shadeFill(balance, 0) + Ln(balance, { tone: "lo" }) + Ln(G.circleOf(AX, sy1, 24, P) + G.circleOf(AX, sy1, 102, P), { tone: "faint" }) + Dots(G.dotsOf(AX, sy1, 24, 6, P, { all: true, phase: TAU / 12 }), { size: 0.5, tone: "mid" }));
-    for (let i = 0; i < 6; i++) {
-      const head = screwHead(AX, sy1, 40, i * (TAU / 6), 4.2, 3.2);
-      parts.push(head.svg);
-      shapes.push(head.shape({ name: `${piece}.bolt`, owner: id }));
-    }
+    // the output shaft's flange (r 50) covers the middle; the six bolts are drawn on it
+    parts.push(S(yoke, { tone: "hi", inner: "" }) + shadeFill(pockets, 1) + Ln(pockets, { tone: "lo" }) + shadeFill(balance, 0) + Ln(balance, { tone: "lo" }) + Ln(G.circleOf(AX, sy1, 102, P), { tone: "faint" }));
   } else {
     // rear rotor: resolver rotor on its back, yoke, band, magnets seen through the band's ring
     const rr = G.ringBand(-YOKE1 - 5, -YOKE1, 20, 40, AX, P);
@@ -377,61 +432,119 @@ function rotor(piece, sign) {
 rotor("rotorF", 1);
 rotor("rotorS", -1);
 
-// ---------------------------------------------------------------- front cover and the splined output end
-const SHOULDER = 11.5;
-const COVER_R = 161;
-const ell = (s) => GEOM.frontFace - SHOULDER + 0.0; // shoulder starts here
-const shoulder = (s) => COVER_R - SHOULDER + SHOULDER * Math.sqrt(Math.max(0, 1 - ((s - ell()) / SHOULDER) ** 2));
-const shoulderSlope = (s) => {
-  const t = Math.max(-0.995, Math.min(0.995, (s - ell()) / SHOULDER));
-  return (-SHOULDER * t) / (SHOULDER * Math.sqrt(1 - t * t));
+// ---------------------------------------------------------------- the output shaft: bolted through the front rotor
+// Its flange clamps the front rotor's yoke to the shaft flange with six bolts, so the torque of both
+// rotors reaches it; it runs through the seal in the cover boss and ends flush with the boss face,
+// where the internal spline (24 teeth) is cut into it. It leaves with the front rotor.
+const OUT = { flange: [YOKE1, YOKE1 + 4], end: GEOM.boss, r: GEOM.outR };
+const SPLINE_TEETH = 24;
+// the internal spline as one closed outline in the end face's own (u, v) mm, turned by a matrix live
+const SPLINE_D = (() => {
+  const pts = [];
+  for (let i = 0; i < SPLINE_TEETH; i++) {
+    const t = (i / SPLINE_TEETH) * TAU;
+    const w = TAU / SPLINE_TEETH;
+    for (const [f, r] of [[0.05, GEOM.splineOut], [0.3, GEOM.splineIn], [0.7, GEOM.splineIn], [0.95, GEOM.splineOut]]) pts.push([r * Math.cos(t + f * w), r * Math.sin(t + f * w)]);
+  }
+  return "M" + pts.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L") + "Z";
+})();
+const END_C = at(ax(OUT.end));
+const EYv = ((p) => [p[0] - END_C[0], p[1] - END_C[1]])(at(ax(OUT.end, 1, 0)));
+const EZv = ((p) => [p[0] - END_C[0], p[1] - END_C[1]])(at(ax(OUT.end, 1, 90)));
+const splineMatrix = (th) => {
+  const c = Math.cos(th);
+  const n = Math.sin(th);
+  const a = [c * EYv[0] + n * EZv[0], c * EYv[1] + n * EZv[1]];
+  const b = [-n * EYv[0] + c * EZv[0], -n * EYv[1] + c * EZv[1]];
+  return `matrix(${[...a, ...b, ...END_C].map((v) => v.toFixed(4)).join(" ")})`;
 };
-const SHOULDER_PTS = Array.from({ length: 13 }, (_, i) => {
-  const s = ell() + SHOULDER * Math.sin((i / 12) * (Math.PI / 2));
-  return [s, shoulder(s), i && i < 12 ? 1 : 0];
+{
+  const shapes = [];
+  const owner = "arbore.output";
+  const parts = [];
+  parts.push(S(G.disc(OUT.flange[0], OUT.flange[1], GEOM.flangeR, AX, P, { bevel: 0.4 }), { tone: "hi", inner: Ln(G.arcOf(AX, OUT.flange[0] + 2, GEOM.flangeR, P), { tone: "faint" }) }));
+  shapes.push(discShape(AX, OUT.flange[0], OUT.flange[1], GEOM.flangeR, { name: "arbore.output-flange", owner }));
+  const bolts = [];
+  for (let i = 0; i < 6; i++) {
+    const head = screwHead(AX, OUT.flange[1], 40, i * (TAU / 6), 4.2, 3.2);
+    bolts.push({ depth: G.dot3(ax(OUT.flange[1], 40, i * 60), V), svg: head.svg });
+    shapes.push(head.shape({ name: "arbore.output-bolt", owner }));
+  }
+  bolts.sort((a, b) => a.depth - b.depth);
+  // bolts on the far side go under the shaft body, the near ones over it
+  const body = S(G.disc(OUT.flange[1], OUT.end, OUT.r, AX, P), { tone: "hi", lit: true });
+  const near = bolts.filter((x) => x.depth > G.dot3(ax(OUT.flange[1]), V));
+  const far = bolts.filter((x) => x.depth <= G.dot3(ax(OUT.flange[1]), V));
+  parts.push(...far.map((x) => x.svg), body, ...near.map((x) => x.svg));
+  shapes.push(discShape(AX, OUT.flange[1], OUT.end, OUT.r, { name: "arbore.output-shaft", owner }));
+  // the end face: chamfer ring, the internal spline (turned live) and a mark
+  const markAt = at(ax(OUT.end, 19.5, 90));
+  parts.push(
+    Ln(G.circleOf(AX, OUT.end, OUT.r - 1.4, P), { tone: "faint" }) +
+      `<g data-spline transform="${splineMatrix(0)}"><path class="ym-void" d="${SPLINE_D}"/><path class="iso-line" data-tone="lo" vector-effect="non-scaling-stroke" d="${SPLINE_D}"/></g>` +
+      `<circle class="ym-mark" data-mark cx="${markAt[0].toFixed(1)}" cy="${markAt[1].toFixed(1)}" r="1.5"/>`,
+  );
+  put("arbore", ax(YOKE1 + 2), parts.join(""), { ride: "rotorF", name: owner, shapes });
+}
+
+// ---------------------------------------------------------------- front cover with the seal boss
+const COVER_R = 161;
+const SH0 = 46; // the shoulder starts here
+const SH_DROP = 7;
+const SH_L = GEOM.frontFace - SH0;
+const FACE_R = COVER_R - SH_DROP; // 154
+const BOSS_R = 46;
+const shoulder = (s) => (s <= SH0 ? COVER_R : COVER_R - SH_DROP * ((s - SH0) / SH_L) ** 2);
+const shoulderSlope = (s) => (s <= SH0 || s >= GEOM.frontFace ? (s >= GEOM.frontFace ? (-2 * SH_DROP) / SH_L : 0) : (-2 * SH_DROP * (s - SH0)) / (SH_L * SH_L));
+const SHOULDER_PTS = Array.from({ length: 16 }, (_, i) => {
+  const s = SH0 + (SH_L * i) / 15;
+  return [s, shoulder(s), i < 15 ? 1 : 0];
 });
 {
   const owner = "capacF.cup";
-  const profile = [[S1, 166.5], [31, 166.5], [31, COVER_R], ...SHOULDER_PTS.slice(0, -1), [GEOM.frontFace, COVER_R - SHOULDER], [GEOM.frontFace, 46], [GEOM.boss, 46]];
-  const cup = G.solidOf(profile, AX, P, { smooth: { slope: (s) => (s > ell() && s < GEOM.frontFace ? shoulderSlope(s) : 0), rows: 5 } });
+  // the cup up to the flat face, open in the middle where the boss stands
+  const meridian = [[S1, 0], [S1, 166.5], [31, 166.5], [31, COVER_R], ...SHOULDER_PTS, [GEOM.frontFace, BOSS_R]];
+  const cup = G.lathe(meridian, AX, P, { hole: [GEOM.frontFace, BOSS_R], smooth: { slope: (s) => (s > 31 && s < GEOM.frontFace ? shoulderSlope(s) : 0), rows: 6 } });
+  const shapes = [record(A.body(AX, [[S1, GEOM.boreR], [S1, 166.5], [31, 166.5], [31, COVER_R], ...SHOULDER_PTS.map(([s, r]) => [s, r]), [GEOM.frontFace, BOSS_R], [GEOM.boss, BOSS_R], [GEOM.boss, GEOM.sealR], [GEOM.coverIn, GEOM.sealR], [GEOM.coverIn, GEOM.boreR]], { name: owner, owner }))];
   const screws = [];
-  const shapes = [record(A.body(AX, [[S1, 157.5], [S1, 166.5], [31, 166.5], [31, COVER_R], ...SHOULDER_PTS.map(([s, r]) => [s, r]), [GEOM.frontFace, 46], [GEOM.boss, 46], [GEOM.boss, 0], [53.5, 0], [53.5, 157.5]], { name: owner, owner }))];
+  // a screw on the far half of the rim step is behind the cup's body: its line of sight passes
+  // within the body's radius before it clears the face, so only the near ones are drawn
+  const clear = (t) => {
+    let least = Infinity;
+    for (let tau = 0; tau <= (GEOM.frontFace - 31) / V[0]; tau += 0.5) {
+      const p = G.add3(ax(31, 163.8, t / DEG), G.mul3(V, tau));
+      least = Math.min(least, Math.hypot(p[1], p[2] - ZC));
+    }
+    return least;
+  };
   for (let i = 0; i < 16; i++) {
-    const head = screwHead(AX, 31, 163.8, i * (TAU / 16) + TAU / 32, 1.9, 1.6);
-    screws.push({ depth: G.dot3(ax(31, 163.8, (i * 360) / 16 + 11.25), V), svg: head.svg });
+    const t = i * (TAU / 16) + TAU / 32;
+    const head = screwHead(AX, 31, 163.8, t, 1.9, 1.6);
+    if (clear(t) > COVER_R + 2.1) screws.push({ depth: G.dot3(ax(31, 163.8, t / DEG), V), svg: head.svg });
     shapes.push(head.shape({ name: "capacF.screw", owner }));
   }
   screws.sort((a, b) => a.depth - b.depth);
-  // eight cast radial ribs on the front face
-  const ribs = [];
+  // the flat face takes a lighter tone than its facet bucket, so the subject's largest face reads in dark
+  const faceTone = `<path class="iso-shade" data-shade="2" fill-rule="evenodd" d="${G.circleOf(AX, GEOM.frontFace, FACE_R, P, 160) + G.circleOf(AX, GEOM.frontFace, BOSS_R, P, 80)}"/>`;
+  // eight cast radial ribs and the boss, painted far to near
+  const stack = [];
   for (let i = 0; i < 8; i++) {
     const t = i * (TAU / 8) + TAU / 16;
     const c = Math.cos(t);
     const sn = Math.sin(t);
     const w = 3;
     const poly = [[52 * c - w * sn, 52 * sn + w * c], [138 * c - w * sn, 138 * sn + w * c], [140 * c, 140 * sn], [138 * c + w * sn, 138 * sn - w * c], [52 * c + w * sn, 52 * sn - w * c]];
-    ribs.push({ depth: G.dot3(ax(GEOM.frontFace, 95, t / DEG), V), svg: S(G.prismOf(AX, poly, GEOM.frontFace, GEOM.frontFace + 3, P), { tone: "mid" }) });
+    stack.push({ depth: G.dot3(ax(GEOM.frontFace, 95, t / DEG), V), svg: S(G.prismOf(AX, poly, GEOM.frontFace, GEOM.frontFace + 3, P), { tone: "mid" }) });
     shapes.push(record(A.prism(AX, poly, GEOM.frontFace, GEOM.frontFace + 3, { name: "capacF.rib", owner })));
   }
-  ribs.sort((a, b) => a.depth - b.depth);
-  const face = Ln(G.circleOf(AX, GEOM.frontFace, 50, P) + G.circleOf(AX, GEOM.boss, 31, P), { tone: "faint" });
-  const svg = S(cup, { tone: "hi", inner: Ln(G.arcOf(AX, 40, COVER_R, P), { tone: "faint" }) }) + screws.map((x) => x.svg).join("") + face + ribs.map((x) => x.svg).join("") + Ln(G.circleOf(AX, GEOM.boss, 26, P), { tone: "lo" });
-  put("capacF", ax(48), svg, { name: owner, shapes });
-}
-// the splined output end: 24 splines, a chamfer, a centre hole and a mark that turns
-const STUB_F = AX;
-const SPLINES = 24;
-const SPLINE_FRAMES = 32;
-const SPL = [74, 100.5];
-const stubProfile = [[GEOM.boss, GEOM.stubR], [72, GEOM.stubR], [72, 23], [102.5, 23], [GEOM.stubEnd, 20]];
-const splineFrame = (phase) => Faded(G.ribsOf(STUB_F, SPL[0], SPL[1], 23, SPLINES, P, { phase, fade: [0.08, 0.5], seams: true }), { tone: "lo" });
-const SPLINE_SVG = Array.from({ length: SPLINE_FRAMES }, (_, i) => splineFrame((i / SPLINE_FRAMES) * (TAU / SPLINES)));
-{
-  const paths = G.solidOf(stubProfile, AX, P);
-  const end = voidFill(G.circleOf(AX, GEOM.stubEnd, 6, P)) + Ln(G.circleOf(AX, GEOM.stubEnd, 6, P), { tone: "lo" });
-  const markAt = at(ax(GEOM.stubEnd, 13, 90));
-  const svg = S(paths, { tone: "hi", lit: true, inner: Ln(G.arcOf(AX, 72, 23, P), { tone: "faint" }) }) + `<g data-spline>${SPLINE_SVG[0]}</g>` + end + `<circle class="ym-mark" data-mark cx="${markAt[0].toFixed(1)}" cy="${markAt[1].toFixed(1)}" r="1.5"/>`;
-  put("capacF", ax(85), svg, { name: "capacF.stub", bias: 0.2, shapes: [record(A.solid(AX, stubProfile, { name: "capacF.stub", owner: "capacF.stub" }))] });
+  const boss = SR(G.ringBand(GEOM.frontFace, GEOM.boss, GEOM.sealR, BOSS_R, AX, P, { hole: [GEOM.boss, GEOM.sealR], bevel: 0.4 }), { tone: "hi" });
+  const bossFace = `<path class="iso-shade" data-shade="2" fill-rule="evenodd" d="${G.circleOf(AX, GEOM.boss, BOSS_R - 0.4, P, 80) + G.circleOf(AX, GEOM.boss, GEOM.sealR, P, 60)}"/>`;
+  // the seal lip and its retaining ring on the boss face
+  const seal = Ln(G.circleOf(AX, GEOM.boss, GEOM.sealR + 2.2, P, 60) + G.circleOf(AX, GEOM.boss, 34, P, 60), { tone: "faint" }) + Ln(G.circleOf(AX, GEOM.boss, GEOM.sealR, P, 60), { tone: "lo" });
+  stack.push({ depth: G.dot3(ax(GEOM.frontFace), V) + 0.01, svg: boss + bossFace + seal });
+  stack.sort((a, b) => a.depth - b.depth);
+  const svg = SR(cup, { tone: "hi", inner: Ln(G.arcOf(AX, 40, COVER_R, P), { tone: "faint" }) }) + screws.map((x) => x.svg).join("") + faceTone + Ln(G.circleOf(AX, GEOM.frontFace, FACE_R - 0.3, P, 160), { tone: "lo" }) + stack.map((x) => x.svg).join("");
+  put("capacF", ax(56), svg, { name: owner, shapes });
 }
 
 // ---------------------------------------------------------------- rear cover with the resolver stator
@@ -482,7 +595,9 @@ const SPLINE_SVG = Array.from({ length: SPLINE_FRAMES }, (_, i) => splineFrame((
   put("capacS", ax(-55), parts.join(""), { name: owner, shapes });
 }
 
-// ---------------------------------------------------------------- terminal box: block, busbars, lid
+// ---------------------------------------------------------------- terminal box: block, busbars, leads, lid
+// The stator's three phase leads come up through the block onto the inner studs (y −17); each bar's
+// outer end sits on a lead that drops into an insulated bushing over the HV connector on the socket wall.
 {
   const block = { x: -42, y: -29, w: 30, d: 58, r: 1.5 };
   const z0 = BOX_Z[1];
@@ -490,10 +605,14 @@ const SPLINE_SVG = Array.from({ length: SPLINE_FRAMES }, (_, i) => splineFrame((
   const shapes = [record(A.slab(block, z0, 8, { name: "borne.block", owner: "borne.block" }, 3))];
   const grooves = Ln([-12, 12].map((y) => k.lineOnTop([block.x, y], [block.x + block.w, y], z1, P)).join(""), { tone: "faint" });
   const parts = [S(k.slabOf(block, z0, 8, P, 3, 0.4), { tone: "lo" }) + grooves];
+  const LEAD_Y = 33.5;
   const bars = [-37, -27, -17].map((x, i) => {
-    const plan = { x: x - 3, y: -24, w: 6, d: 48, r: 0.8 };
+    const plan = { x: x - 3, y: -24, w: 6, d: LEAD_Y + 1.5 + 24, r: 0.8 };
+    // bushing on the socket top and the lead up to the bar's end
+    let svg = `<g data-g="${"UVW"[i]}">` + S(k.cylinder(x, LEAD_Y, 2.4, z0, 3, P, 18), { tone: "lo" }) + S(k.cylinder(x, LEAD_Y, 1.3, z0 + 3, z1 - z0 - 3, P, 14), { tone: "hi" });
+    shapes.push(record(A.cylinder(x, LEAD_Y, 2.4, z0, 3, { name: "borne.bushing", owner: "borne.block" })), record(A.cylinder(x, LEAD_Y, 1.3, z0 + 3, z1 - z0 - 3, { name: "borne.lead", owner: "borne.block" })));
     shapes.push(record(A.slab(plan, z1, 2, { name: "borne.bar", owner: "borne.block" }, 2)));
-    let svg = `<g data-g="${"UVW"[i]}">` + S(k.slabOf(plan, z1, 2, P, 2, 0.2), { tone: "hi" });
+    svg += S(k.slabOf(plan, z1, 2, P, 2, 0.2), { tone: "hi" });
     for (const y of [-17, 17]) {
       const hex = hexagon(3.6).map(([u, v]) => [x + u, y + v]);
       svg += S(k.extrude(hex, z1 + 2, 3, P, { bevel: 0.2 }), { tone: "mid" }) + S(k.cylinder(x, y, 1.8, z1 + 5, 2.4, P, 14), { tone: "hi" });
@@ -515,13 +634,7 @@ const SPLINE_SVG = Array.from({ length: SPLINE_FRAMES }, (_, i) => splineFrame((
   ];
   const top = lz + LID_H;
   const lidScrews = k.corners(BOX, 4.2);
-  let svg = lid + Ln(k.planOutline(k.insetPlan(BOX, 7), top, P, 3), { tone: "faint" }) + Ln(lidScrews.map(([x, y]) => k.ring(x, y, 1.9, top, P, 12)).join(""), { tone: "lo" }) + Dots(lidScrews.map(([x, y]) => at([x, y, top])), { size: 0.45 });
-  // HV connector on the lid's +y wall: shell, bayonet ring, three pins
-  const HF = G.frameOf([-27, BOX.y + BOX.d, lz + 12.5], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
-  svg += S(G.disc(0, 4, 10, HF, P, { bevel: 0.3 }), { tone: "mid" }) + S(G.disc(4, 9, 8.4, HF, P), { tone: "hi" }) + Faded(G.ribsOf(HF, 4.6, 8.4, 8.4, 22, P, { fade: [0.1, 0.55], seams: true }), { tone: "lo" });
-  const pins = [0, 1, 2].map((i) => G.circleOf(G.frameOf(G.pointOf(HF, 9, 3.6, (i * TAU) / 3 + Math.PI / 2), HF.a, HF.u, HF.v), 0, 1.2, P, 12)).join("");
-  svg += voidFill(pins) + Ln(pins + G.circleOf(HF, 9, 6.4, P, 32), { tone: "lo" });
-  lidShapes.push(discShape(HF, 0, 4, 10, { name: "borne.hv", owner: "borne.lid" }), discShape(HF, 4, 9, 8.4, { name: "borne.hv", owner: "borne.lid" }));
+  const svg = lid + Ln(k.planOutline(k.insetPlan(BOX, 7), top, P, 3), { tone: "faint" }) + Ln(lidScrews.map(([x, y]) => k.ring(x, y, 1.9, top, P, 12)).join(""), { tone: "lo" }) + Dots(lidScrews.map(([x, y]) => at([x, y, top])), { size: 0.45 });
   put("borne", [-27, 0, top - 4], svg, { ride: "lid", name: "borne.lid", shapes: lidShapes });
 }
 
@@ -590,7 +703,7 @@ const unit = (vector) => {
   return [p[0] - o[0], p[1] - o[1]];
 };
 const peak = envelope(baseRpm("peak"), "peak");
-const LABEL = `Motorul cu flux axial YASA YM720 pe un banc de montaj: carcasa turnată cu flanșa de montaj de Ø${YM720.diameter} mm stă pe două tălpi; în ea, statorul din 18 segmente de material magnetic moale, fiecare cu bobina lui, între două discuri rotorice cu câte ${MODEL.magnetsPerRotor} de magneți; capacul din față cu capătul canelat de ieșire, capacul din spate cu rezolverul, cutia de borne U/V/W deasupra și două furtunuri de ulei spre blocul distribuitor de pe banc.`;
+const LABEL = `Motorul cu flux axial YASA YM720 pe un banc de montaj, prins de flanșa de montaj de Ø${YM720.diameter} mm cu două console; în carcasă, statorul din 18 segmente de material magnetic moale, fiecare cu talpa polară și bobina lui, între două discuri rotorice cu câte ${MODEL.magnetsPerRotor} de magneți; arborele de ieșire cu canelură interioară e înșurubat prin rotorul din față în flanșa arborelui central și iese prin simeringul capacului din față; capacul din spate poartă rezolverul, cutia de borne U/V/W cu conectorul HV stă deasupra, iar două furtunuri de ulei merg spre blocul distribuitor de pe banc.`;
 const backSvg = k.figureSvg({ width: W, height: H, label: LABEL, body: back, className: "ym-back" });
 const frontSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="iso-svg ym-front" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g class="ym-motor">${groupsSvg.join("")}</g></svg>`;
 const DATA = {
@@ -605,9 +718,8 @@ const DATA = {
   spring: SPRING,
   order: ORDER,
   names: PIECES,
-  spline: SPLINE_SVG,
-  splineStep: TAU / SPLINES / SPLINE_FRAMES,
-  mark: { c: at(ax(GEOM.stubEnd)), r: 13 },
+  end: { c: END_C, u: EYv, v: EZv },
+  mark: { c: END_C, r: 19.5 },
 };
 
 const PARTS = ORDER.map((id, index) => `<button type="button" class="ym-part" data-part="${id}"><span class="ym-num">${String(index + 1).padStart(2, "0")}</span>${PIECES[id]}</button>`).join("");
@@ -619,7 +731,9 @@ const caption =
   `Date YASA: ${ro(YM720.peakPower / 1000)} kW și ${ro(YM720.peakTorque)} N·m vârf (${YM720.peakSeconds} s), ${ro(YM720.contPower / 1000)} kW și ${ro(YM720.contTorque)} N·m continuu, ${ro(YM720.maxRpm)} rot/min, clasa ${YM720.voltage[0]}–${YM720.voltage[1]} V, ${YM720.mass} kg, Ø${YM720.diameter} × ${YM720.length} mm, răcit cu ulei dielectric. ` +
   `Cititorul urmează anvelopa T = min(Tmax, Pmax/ω): cuplul de vârf ține până la ${ro(Math.round(baseRpm("peak")))} rot/min, apoi puterea rămâne ${ro(peak.power / 1000)} kW. ` +
   `Ipotezele proiectului: p = ${MODEL.p} perechi de poli (${MODEL.magnetsPerRotor} de magneți pe disc, nepublicat), Rs = ${ro(MODEL.Rs * 1000, 1)} mΩ, Ld = Lq = ${ro(MODEL.Ld * 1e6)} µH, ψ = ${ro(MODEL.psi, 3)} Wb, Kt = 1,5·p·ψ = ${ro(MODEL.Kt, 2)} N·m/A, deci ${ro(YM720.peakTorque)} N·m cer Iq = ${ro(MODEL.Imax)} A. ` +
-  `Numărul de segmente (18), cotele interioare, rulmenții în butucul statorului, rezolverul de tip disc și capătul canelat sunt alese plauzibil, nepublicate; capătul canelat nu intră în cei ${YM720.length} mm.`;
+  `Cuplul ambelor rotoare ajunge la ieșire prin flanșa arborelui central: cele 6 șuruburi strâng jugul rotorului din față între ea și flanșa arborelui de ieșire, care trece prin simeringul capacului și poartă canelura interioară la fața bosajului. ` +
+  `Alese plauzibil, nepublicate: numărul de segmente (18), cotele interioare, rulmenții în butucul statorului, rezolverul de tip disc, arborele de ieșire cu canelură interioară, cutia de borne cu conectorul HV pe soclu și consolele de banc (YASA se montează pe flanșă). ` +
+  `${YM720.length} mm măsoară de la fața capacului din spate la fața bosajului din față, cu arborele la nivel cu ea; radial, cutia de borne (până la ${ro(BOX_Z[1] + LID_H - ZC)} mm de axă), racordurile de ulei (${ro(184)} mm) și urechea de ridicare (${ro(188)} mm) ies din anvelopa de Ø${YM720.diameter} mm.`;
 const body = `<figure class="iso-figure ym"><div class="iso-plate">${corners}${stage}${controls}</div><figcaption class="iso-legend"><span class="ym-parts">${PARTS}</span><span class="iso-caption">${caption}</span></figcaption></figure>`;
 
 const strip = (text) => text.replace(/^export /gm, "");
@@ -635,4 +749,6 @@ for (const theme of ["dark", "light"]) {
   console.log("wrote", name, `${(page.length / 1024).toFixed(0)} KB`, `${R.items.length} items`, `${R.solids.length} solids`);
 }
 
-A.auditOrExit(R, P, { crowd: [] });
+// The output shaft is seen through the seal bore of the front cover: the cover is drawn over it with
+// a real hole (evenodd), which no single painter's key can express, so the pair is excused by name.
+A.auditOrExit(R, P, { crowd: [], allow: [["arbore.output*", "capacF.cup*"]] });

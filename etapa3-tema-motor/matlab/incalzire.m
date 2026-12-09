@@ -1,37 +1,39 @@
-function H = incalzire(S, M, T, Z)
-%INCALZIRE Căldura produsă de pierderi și creșterea de temperatură (curs C3, VIII): Q = m*c*dT.
-%   Calcul adiabatic (fără răcire) pentru UN motor, în patru regimuri, și puterea de răcire necesară
-%   în regim permanent (egală cu pierderile).
-r = S.C2.r;  k_rd = T.k_rd;  N = T.N;  mc = M.masa * M.c;   % [J/K] capacitatea termică
+function H = incalzire(S, Mc, P, T, B)
+%INCALZIRE Căldura produsă de pierderile PMSM și creșterea de temperatură (curs C3, VIII): Q = m*c*dT.
+%   Calcul adiabatic (fără răcire) pentru UN motor, cu temperatura considerată uniformă în toată masa lui,
+%   în patru regimuri. Pierderile din cupru (în înfășurare) sunt date separat de cele din fier și mecanice.
+%   B – simularea accelerării (SIMULARE_ACCELERARE), cu pierderile pe eșantioane.
+r = S.C2.r;  k_rd = T.k_rd;  N = T.N;  mc = Mc.masa * Mc.c;   % [J/K] capacitatea termică
 
-% 1) accelerarea din simularea B, până la 100 km/h
-B = Z.B;  m100 = B.v <= 100 / 3.6;
-W = B.W(m100);  I = B.I(m100);  t = B.t(m100);
-P = M.R_a * I.^2 + M.dU_p * abs(I) + M.K_H * W + M.K_F * W.^2 + M.T_m0 * W + M.F_m * W.^2;
-H.acc.Q  = trapz(t, P);
-H.acc.dT = H.acc.Q / mc;
+% 1) accelerarea 0–100 km/h din simularea B
+m100 = B.v <= 100 / 3.6;
+t = B.t(m100);
 H.acc.durata = t(end);
+H.acc.Q_Cu = trapz(t, B.P_Cu(m100));
+H.acc.Q_Fe = trapz(t, B.P_Fe(m100));
+H.acc.Q_fv = trapz(t, B.P_fv(m100));
+H.acc.Q  = H.acc.Q_Cu + H.acc.Q_Fe + H.acc.Q_fv;
 H.acc.P_med = H.acc.Q / t(end);
+H.acc.dT = H.acc.Q / mc;
 
-% 2) 30 s (durata de vârf din catalog) la cuplul maxim și la cea mai mare viteză la care catalogul
-%    mai permite cuplul maxim (W = P_max/M_max, dacă aceasta este sub viteza de bază)
-W = min(M.W_b, M.P_max / M.M_max);
-L = punct_functionare(M, W, M.M_max);
-H.varf.n = W * 60 / (2*pi);
-H.varf.SP = L.SP;  H.varf.durata = S.mot.durata_varf_s;
-H.varf.Q = L.SP * H.varf.durata;  H.varf.dT = H.varf.Q / mc;  H.varf.eta = L.eta;
-
-% 3) rulare continuă cu v_max (cuplul împărțit egal pe motoare)
+% 2) cuplul maxim la viteza de colț, durata de vârf din catalog
+H.varf = regim(punct_pmsm(Mc, P, Mc.W_c, Mc.M_max), Mc.W_c, Mc.M_max, S.mot.durata_varf_s, mc);
+% 3) rulare continuă cu v_max (cuplul împărțit egal pe motoare); durata: 1 minut
 W = T.n_m_vmax * 2*pi / 60;
-L = punct_functionare(M, W, T.M_nec_n / N);
-H.vmax.SP = L.SP;  H.vmax.eta = L.eta;  H.vmax.T = T.M_nec_n / N;  H.vmax.n = T.n_m_vmax;
-H.vmax.dT_min = L.SP * 60 / mc;                   % creșterea de temperatură într-un minut fără răcire
-
-% 4) ciclul P3: rulare cu 50 km/h
+H.vmax = regim(punct_pmsm(Mc, P, W, T.M_nec_n / N), W, T.M_nec_n / N, 60, mc);
+% 4) ciclul P3: rulare cu 50 km/h pe toată durata palierului
 W = S.R3.V1 / r * k_rd;
 Tm = S.R3.Ft1p * r / (N * k_rd * T.eta_rd);
-L = punct_functionare(M, W, Tm);
-H.p3.SP = L.SP;  H.p3.eta = L.eta;  H.p3.T = Tm;  H.p3.n = W * 60 / (2*pi);
-H.p3.Q  = L.SP * S.R3.t12;  H.p3.dT = H.p3.Q / mc;
+H.p3 = regim(punct_pmsm(Mc, P, W, Tm), W, Tm, S.R3.t12, mc);
 H.mc = mc;
+end
+
+function R = regim(L, W, Tq, durata, mc)
+R.n = W * 60 / (2*pi);  R.T = Tq;  R.durata = durata;
+R.id = L.id;  R.I = L.I;
+R.P_Cu = L.P_Cu;  R.P_Fe = L.P_Fe;  R.P_fv = L.P_fv;  R.SP = L.SP;  R.eta = L.eta;
+R.cota_Cu = L.P_Cu / L.SP;
+R.Q = L.SP * durata;  R.Q_Cu = L.P_Cu * durata;
+R.dT = R.Q / mc;                 % creșterea medie de temperatură pe durata regimului, fără răcire
+R.dT_min = L.SP * 60 / mc;       % creșterea de temperatură într-un minut, fără răcire
 end

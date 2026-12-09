@@ -120,6 +120,10 @@ const date = {
 		raport_vmax_50: FraVmax && Fra50 ? FraVmax / Fra50 : null,
 		P_aer_vmax: mul(FraVmax, vmax),
 		k_aer: mul(0.5, rho, S, Cx),
+		// pas intermediar 200 km/h (aceeași formulă ½·ρ·S·Cx·v², cu datele de mai sus)
+		v200_kmh: 200,
+		Fra_200: mul(0.5, rho, S, Cx, 200 / 3.6, 200 / 3.6),
+		raport_200_50: Fra50 ? mul(0.5, rho, S, Cx, 200 / 3.6, 200 / 3.6) / Fra50 : null,
 	},
 	aderenta: {
 		mu_a: e2('constante.mu_a'),
@@ -164,6 +168,7 @@ const date = {
 		Np,
 		Np_energie: e2(`${V}.baterie.Np_energie`),
 		Np_curent: e2(`${V}.baterie.Np_curent`),
+		N_min: e2(`${V}.baterie.N_min`),
 		N: e2(`${V}.baterie.N`),
 		U_max: e2(`${V}.baterie.U_max`),
 		U_nom: e2(`${V}.baterie.U_nom`),

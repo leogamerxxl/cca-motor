@@ -1,6 +1,6 @@
 {
 	"_info": {
-		"generat": "2026-12-09T17:41:49.164Z",
+		"generat": "2026-12-09T17:50:04.815Z",
 		"surse": [
 			"etapa2-calcule/rezultate/rezultate_python.json",
 			"etapa3-tema-motor/rezultate/rezultate_python.json",
@@ -40,7 +40,10 @@
 		"raport_100_50": 4,
 		"raport_vmax_50": 39.917124,
 		"P_aer_vmax": 269892.9559158959,
-		"k_aer": 0.3994387320000001
+		"k_aer": 0.3994387320000001,
+		"v200_kmh": 200,
+		"Fra_200": 1232.835592592593,
+		"raport_200_50": 16.000000000000004
 	},
 	"aderenta": {
 		"mu_a": 0.8,
@@ -85,6 +88,7 @@
 		"Np": 31,
 		"Np_energie": 31,
 		"Np_curent": 23,
+		"N_min": 5799,
 		"N": 5890,
 		"U_max": 798,
 		"U_nom": 684,

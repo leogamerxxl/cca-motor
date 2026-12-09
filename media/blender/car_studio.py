@@ -70,9 +70,9 @@ TRACK_R_HALF = 0.810
 TYRE_W_F = 0.275
 TYRE_W_R = 0.295
 
-XF0, XR0 = 2.155, -2.345       # where the main loft ends and the nose / tail caps begin
-CAP_F = dict(x0=XF0, sign=+1, L=0.300, zc=0.50, n=2.8, nz=3.2)   # nose -> x = 2.455
-CAP_R = dict(x0=XR0, sign=-1, L=0.250, zc=0.68, n=3.0, nz=4.5)   # tail -> x = -2.595
+XF0, XR0 = 1.950, -2.200       # where the main loft ends and the nose / tail caps begin
+CAP_F = dict(x0=XF0, sign=+1, L=0.505, zc=0.50, n=3.0, nz=2.4)   # nose -> x = 2.455
+CAP_R = dict(x0=XR0, sign=-1, L=0.395, zc=0.66, n=3.2, nz=4.0)   # tail -> x = -2.595
 
 # Battery floor-pack envelope (between the axles, under the cabin floor)
 PACK_X = (-1.040, 1.000)
@@ -119,27 +119,31 @@ class Profile:
 
 
 # --- body side / plan profiles (x in metres) --------------------------------
-ZT = Profile([(-2.345, 1.030), (-2.20, 1.036), (-2.00, 1.028), (-1.60, 1.005), (-1.00, 0.990),
-              (0.00, 0.985), (0.45, 0.962), (0.80, 0.925), (1.20, 0.866), (1.60, 0.808),
-              (1.90, 0.768), (2.155, 0.742)])                       # top centreline
-ZSH = Profile([(-2.345, 0.700), (-1.90, 0.690), (-1.475, 0.672), (-0.80, 0.632), (0.00, 0.620),
-               (0.80, 0.602), (1.475, 0.590), (2.155, 0.560)])     # height of max width
-ZB = Profile([(-2.345, 0.300), (-2.10, 0.262), (-1.80, 0.172), (-1.40, 0.145), (1.40, 0.145),
-              (1.80, 0.160), (2.155, 0.190)])                      # underbody
-WS = Profile([(-2.345, 0.885), (-2.10, 0.935), (-1.75, 0.968), (-1.475, 0.976), (-1.15, 0.965),
-              (-0.60, 0.937), (0.00, 0.932), (0.70, 0.938), (1.20, 0.952), (1.475, 0.958),
-              (1.80, 0.940), (2.155, 0.885)])                      # half width (haunches!)
-NU = Profile([(-2.345, 3.6), (-1.80, 3.6), (-1.20, 4.0), (0.40, 4.0), (1.00, 3.4), (2.155, 3.2)])
-NL = Profile([(-2.345, 4.2), (-1.60, 5.0), (1.60, 5.0), (2.155, 4.4)])
+ZT = Profile([(-2.200, 1.032), (-2.00, 1.030), (-1.60, 1.008), (-1.00, 0.992),
+              (0.00, 0.985), (0.45, 0.955), (0.80, 0.910), (1.20, 0.848), (1.60, 0.782),
+              (1.950, 0.735)])                                     # top (fender crown) height
+ZSH = Profile([(-2.200, 0.738), (-1.90, 0.735), (-1.475, 0.715), (-0.80, 0.680), (0.00, 0.665),
+               (0.80, 0.650), (1.475, 0.635), (1.950, 0.615)])     # shoulder crease height
+ZB = Profile([(-2.200, 0.270), (-2.00, 0.240), (-1.80, 0.172), (-1.40, 0.145), (1.40, 0.145),
+              (1.950, 0.175)])                                     # underbody
+WS = Profile([(-2.200, 0.912), (-1.95, 0.950), (-1.75, 0.968), (-1.475, 0.976), (-1.15, 0.962),
+              (-0.60, 0.930), (0.00, 0.924), (0.70, 0.934), (1.20, 0.950), (1.475, 0.957),
+              (1.75, 0.945), (1.950, 0.918)])                      # half width at the crease
+NU = Profile([(-2.200, 3.4), (-1.80, 3.4), (-1.20, 3.6), (0.40, 3.6), (1.00, 3.2), (1.950, 3.0)])
+NL = Profile([(-2.200, 4.0), (-1.60, 4.6), (1.60, 4.6), (1.950, 4.2)])
+TU = Profile([(-2.200, 0.32), (-1.80, 0.36), (-1.10, 0.40), (0.20, 0.40), (0.90, 0.30), (1.950, 0.26)])
+TL = Profile([(-2.200, 0.10), (-1.475, 0.08), (-0.70, 0.14), (0.60, 0.14), (1.475, 0.08), (1.950, 0.10)])
+DIP = Profile([(-2.200, 0.010), (-1.40, 0.004), (0.30, 0.004), (0.80, 0.016),
+               (1.60, 0.022), (1.950, 0.018)])                     # bonnet valley between fenders
 
 # --- glasshouse --------------------------------------------------------------
 XG_R, XG_F = -2.130, 0.570     # rear-glass end (trunk lip) .. windscreen base (cowl)
-ZG = Profile([(-2.130, 1.040), (-2.00, 1.085), (-1.70, 1.200), (-1.30, 1.330), (-0.90, 1.425),
-              (-0.55, 1.452), (-0.25, 1.425), (0.00, 1.330), (0.30, 1.160), (0.570, 0.975)])
-THB = Profile([(-2.130, 58.0), (-1.80, 52.0), (-1.20, 46.0), (0.00, 46.0), (0.40, 48.0),
-               (0.570, 52.0)])                                     # belt position on the body ring (deg)
-NG_EXP = 4.5                   # roof cross-section squareness
-TUMBLE = 0.22                  # side-glass inward lean
+ZG = Profile([(-2.130, 1.045), (-2.00, 1.110), (-1.70, 1.235), (-1.30, 1.360), (-0.90, 1.440),
+              (-0.55, 1.452), (-0.30, 1.420), (0.00, 1.300), (0.30, 1.130), (0.570, 0.968)])
+WB = Profile([(-2.130, 0.560), (-1.80, 0.650), (-1.30, 0.720), (-0.50, 0.745), (0.10, 0.735),
+              (0.570, 0.660)])                                     # belt (glass base) half width
+NG_EXP = 3.2                   # roof cross-section squareness
+TUMBLE = 0.30                  # side-glass inward lean
 
 
 def spow(v, e):
@@ -147,19 +151,30 @@ def spow(v, e):
 
 
 def body_params(x):
-    return (ZT(x), ZSH(x), ZB(x), WS(x), NU(x), NL(x))
+    return (ZT(x), ZSH(x), ZB(x), WS(x), NU(x), NL(x), TU(x), TL(x), DIP(x))
 
 
 def ring_yz(p, th):
-    """Body cross-section: two super-ellipse halves joined at the shoulder (max width).
-    th = 0 -> left side (+Y) at shoulder height, pi/2 -> top, pi -> right, 3pi/2 -> bottom."""
-    zt, zsh, zb, ws, nu, nl = p
+    """Body cross-section at one station.
+    Two super-ellipse halves meet at the shoulder; each half is sheared inward
+    (upper: tumblehome TU, lower: tuck-under TL) so the shoulder becomes a soft
+    character crease running the length of the car.  A gaussian 'valley' (DIP)
+    sinks the centre of the bonnet below the fender crowns.
+    th = 0 -> left side (+Y) at the crease, pi/2 -> top, pi -> right, 3pi/2 -> bottom."""
+    zt, zsh, zb, ws, nu, nl, tu, tl, dip = p
     c, s = math.cos(th), math.sin(th)
     if s >= 0.0:
-        n, b = nu, zt - zsh
+        b = zt - zsh
+        ys = ws * spow(c, 2.0 / nu)
+        z = zsh + b * s ** (2.0 / nu)
+        y = ys * (1.0 - tu * (z - zsh) / ws)
+        z -= dip * math.exp(-(y / 0.42) ** 2)
     else:
-        n, b = nl, zsh - zb
-    return ws * spow(c, 2.0 / n), zsh + b * spow(s, 2.0 / n)
+        b = zsh - zb
+        ys = ws * spow(c, 2.0 / nl)
+        z = zsh - b * (-s) ** (2.0 / nl)
+        y = ys * (1.0 - tl * (zsh - z) / ws)
+    return y, z
 
 
 def body_main(x, th):
@@ -178,13 +193,37 @@ def body_cap(cap, phi, th):
     return (x, y * ky, cap["zc"] + (z - cap["zc"]) * kz)
 
 
-def body_top_z(p, y):
+_UPPER_CACHE = {}
+
+
+def upper_table(x):
+    """(y ascending, z) samples of the upper half ring at station x (cached)."""
+    key = round(x, 6)
+    t = _UPPER_CACHE.get(key)
+    if t is None:
+        p = body_params(x)
+        pts = [ring_yz(p, (math.pi / 2) * k / 96) for k in range(97)]
+        pts.sort()
+        t = ([q[0] for q in pts], [q[1] for q in pts])
+        _UPPER_CACHE[key] = t
+    return t
+
+
+def interp_tab(tab, y):
+    ys, zs = tab
+    y = abs(y)
+    if y <= ys[0]:
+        return zs[0]
+    if y >= ys[-1]:
+        return zs[-1]
+    i = bisect.bisect_right(ys, y) - 1
+    f = (y - ys[i]) / (ys[i + 1] - ys[i])
+    return zs[i] + f * (zs[i + 1] - zs[i])
+
+
+def body_top_z(x, y):
     """Height of the upper body surface at lateral position y (for glass clamping)."""
-    zt, zsh, zb, ws, nu, nl = p
-    a = min(abs(y) / ws, 1.0)
-    c = a ** (nu / 2.0)
-    s = math.sqrt(max(1.0 - c * c, 0.0))
-    return zsh + (zt - zsh) * s ** (2.0 / nu)
+    return interp_tab(upper_table(x), y)
 
 
 def smax(a, b, k):
@@ -193,18 +232,19 @@ def smax(a, b, k):
 
 
 def glass_point(x, psi):
-    """Glasshouse cross-section: belt point taken ON the body ring, super-elliptic roof,
-    inward shear for tumblehome, smoothly clamped 4 mm above the body skin."""
-    p = body_params(x)
-    yb, zbelt = ring_yz(p, math.radians(THB(x)))
-    zbase = zbelt - 0.012
+    """Glasshouse cross-section: belt point ON the body skin at half-width WB(x),
+    super-elliptic roof, inward shear for tumblehome, smoothly clamped 4 mm above
+    the body skin so it always seats cleanly on the shoulders / bonnet."""
+    yb = WB(x)
+    zbelt = body_top_z(x, yb)
+    zbase = zbelt - 0.010
     zg = ZG(x)
     h = max(zg - zbase, 1e-4)
     c, s = math.cos(psi), math.sin(psi)
     f = abs(s) ** (2.0 / NG_EXP)
     y = yb * spow(c, 2.0 / NG_EXP) * (1.0 - TUMBLE * f)
     z = zbase + h * f
-    z = smax(z, body_top_z(p, y) + 0.004, 0.012)
+    z = smax(z, body_top_z(x, y) + 0.004, 0.012)
     return (x, y, z)
 
 
@@ -570,8 +610,8 @@ def mat_tyre():
     nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
     bump = nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value = 0.15
     nt.links.new(nz.outputs["Fac"], bump.inputs["Height"])
-    b = principled(nt, **{"Base Color": (0.016, 0.016, 0.017, 1), "Roughness": 0.62,
-                          "Sheen Weight": 0.15, "Specular IOR Level": 0.35})
+    b = principled(nt, **{"Base Color": (0.012, 0.012, 0.013, 1), "Roughness": 0.74,
+                          "Sheen Weight": 0.04, "Specular IOR Level": 0.35})
     nt.links.new(bump.outputs["Normal"], b.inputs["Normal"])
     out_node(nt, b)
     return m
@@ -616,9 +656,9 @@ def mat_floor():
     nz.inputs["Detail"].default_value = 6.0
     nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
     rr = nt.nodes.new("ShaderNodeMapRange")
-    rr.inputs["To Min"].default_value = 0.16; rr.inputs["To Max"].default_value = 0.30
+    rr.inputs["To Min"].default_value = 0.20; rr.inputs["To Max"].default_value = 0.34
     nt.links.new(nz.outputs["Fac"], rr.inputs["Value"])
-    b = principled(nt, **{"Base Color": (0.0055, 0.0058, 0.0065, 1), "Specular IOR Level": 0.45})
+    b = principled(nt, **{"Base Color": (0.006, 0.0062, 0.0068, 1), "Specular IOR Level": 0.40})
     nt.links.new(rr.outputs[0], b.inputs["Roughness"])
     out_node(nt, b)
     return m
@@ -751,7 +791,7 @@ def build_glasshouse(M, parent):
     rings = [[glass_point(x, ps) for ps in psis] for x in xs]
 
     D = math.degrees
-    WIN_TOP, RAIL_TOP, BELT = 27.0, 34.0, 2.5
+    WIN_TOP, RAIL_TOP, BELT = 40.0, 47.0, 2.0
     X_WS, X_RW, X_SAIL, X_AQ = -0.30, -1.20, -1.62, 0.30
     B0, B1 = -0.62, -0.52
 
@@ -832,6 +872,33 @@ def build_lights(M, parent):
                               20, 96, 0.0018, cr, [M["tail_lens"]], parent, 0))
     objs.append(surface_patch("CAR_taillight_bar", rear, r(33.5), r(38.5), r(7), r(173),
                               4, 120, 0.0034, cr, [M["tail"]], parent, 0))
+    return objs
+
+
+def build_mirrors(M, parent):
+    """Slim aero door mirrors on a single stalk (painted housing, piano-black stalk)."""
+    objs = []
+    xm = 0.26
+    yb = WB(xm)
+    zbelt = body_top_z(xm, yb)
+    for side, tag in ((+1, "L"), (-1, "R")):
+        y0, y1 = yb + 0.035, yb + 0.235
+        zc = zbelt + 0.105
+
+        def centre(t, y0=y0, y1=y1, zc=zc, side=side):
+            return Vector((xm - 0.025 * t, side * (y0 + (y1 - y0) * t), zc + 0.008 * t))
+
+        frame = lambda t: (Vector((1, 0, 0)), Vector((0, 0, 1)))
+        me = loft_along(f"CAR_mirror_{tag}", centre, frame,
+                        lambda t: 0.060 - 0.010 * t, lambda t: 0.040 - 0.004 * t, 40, 32, 2.8, 0.22)
+        objs.append(obj_from_mesh(f"CAR_mirror_{tag}", me, [M["paint"]], parent))
+
+        def stalk_c(t, side=side):
+            return Vector((xm + 0.01, side * (yb - 0.02 + 0.10 * t), zbelt - 0.005 + 0.09 * t))
+
+        me = loft_along(f"CAR_mirror_{tag}_stalk", stalk_c, frame,
+                        lambda t: 0.022, lambda t: 0.010, 16, 16, 2.5, 0.2)
+        objs.append(obj_from_mesh(f"CAR_mirror_{tag}_stalk", me, [M["piano"]], parent))
     return objs
 
 
@@ -1041,20 +1108,20 @@ def build_studio(M, parent):
 
     L = {}
     # overhead strip softboxes (long axis along X -> long highlight lines along the body)
-    L["strip_c"] = area("LIGHT_strip_top_C", (0.0, 0.0, 4.6), (0.0, 0.0, 0.0), 9.0, 0.40, 900, spread=70)
-    L["strip_l"] = area("LIGHT_strip_top_L", (0.0, 1.9, 4.2), (0.0, 0.8, 0.0), 9.0, 0.30, 650, spread=70)
-    L["strip_r"] = area("LIGHT_strip_top_R", (0.0, -1.9, 4.2), (0.0, -0.8, 0.0), 9.0, 0.30, 650, spread=70)
-    # large soft key, front-left high
-    L["key"] = area("LIGHT_key_soft", (4.8, 4.2, 3.4), (0.4, 0.0, 0.6), 4.0, 2.6, 1400,
-                    color=(1.0, 0.97, 0.94), spread=90)
-    # rim lights: low and behind, cool, to outline roof / haunches
-    L["rim_l"] = area("LIGHT_rim_rear_L", (-6.0, 3.8, 1.8), (-1.0, 0.6, 0.8), 0.8, 3.6, 1600,
-                      color=(0.80, 0.90, 1.0), spread=60)
-    L["rim_r"] = area("LIGHT_rim_rear_R", (-6.0, -3.8, 1.8), (-1.0, -0.6, 0.8), 0.8, 3.6, 1600,
-                      color=(0.80, 0.90, 1.0), spread=60)
-    # low side kicker strip for sills / wheels
-    L["kick"] = area("LIGHT_kick_side_L", (0.0, 5.5, 0.35), (0.0, 0.0, 0.35), 6.0, 0.25, 260,
-                     color=(0.95, 0.97, 1.0), spread=80)
+    L["strip_c"] = area("LIGHT_strip_top_C", (0.0, 0.0, 4.4), (0.0, 0.0, 0.0), 8.0, 0.35, 70, spread=50)
+    L["strip_l"] = area("LIGHT_strip_top_L", (0.0, 1.7, 4.0), (0.0, 0.9, 0.0), 8.0, 0.25, 50, spread=50)
+    L["strip_r"] = area("LIGHT_strip_top_R", (0.0, -1.7, 4.0), (0.0, -0.9, 0.0), 8.0, 0.25, 50, spread=50)
+    # large soft key, front-left high (flagged with spread so the cyc stays dark)
+    L["key"] = area("LIGHT_key_soft", (3.0, 3.2, 4.6), (0.3, 0.0, 0.4), 3.5, 2.2, 90,
+                    color=(1.0, 0.97, 0.94), spread=55)
+    # rim lights: behind the car, cool, to outline roof / haunches / tail
+    L["rim_l"] = area("LIGHT_rim_rear_L", (-6.0, 3.6, 1.6), (-1.0, 0.6, 0.8), 0.6, 3.0, 160,
+                      color=(0.80, 0.90, 1.0), spread=40)
+    L["rim_r"] = area("LIGHT_rim_rear_R", (-6.0, -3.6, 1.6), (-1.0, -0.6, 0.8), 0.6, 3.0, 160,
+                      color=(0.80, 0.90, 1.0), spread=40)
+    # low side kicker strip for sills / wheels / lower door
+    L["kick"] = area("LIGHT_kick_side_L", (0.3, 5.2, 0.45), (0.3, 0.0, 0.40), 6.0, 0.30, 12,
+                     color=(0.95, 0.97, 1.0), spread=60)
     return cyc, L
 
 
@@ -1095,7 +1162,7 @@ def build_cameras(parent):
         cams[name] = ob
         return ob
 
-    cam("CAM_hero_34", (5.55, 4.70, 0.80), (0.20, 0.05, 0.62), 42.0, 2.8, (1.90, 0.80, 0.60))
+    cam("CAM_hero_34", (5.30, 4.45, 0.72), (-0.15, 0.10, 0.62), 40.0, 2.8, (1.90, 0.80, 0.60))
     cam("CAM_side", (0.0, 12.6, 0.72), (0.0, 0.0, 0.66), 70.0, 5.6, (0.0, 0.95, 0.60))
     cam("CAM_top_xray", (5.4, 5.1, 5.4), (-0.15, 0.0, 0.40), 38.0, 4.0, (0.0, 0.0, 0.50))
     return cams
@@ -1203,7 +1270,8 @@ def build():
     build_glasshouse(M, shell)
     log("glasshouse ok")
     build_lights(M, shell)
-    log("lights ok")
+    build_mirrors(M, shell)
+    log("lights + mirrors ok")
 
     W = build_wheel_meshes()
     for name, x, front in (("WHEEL_FL", X_FA, True), ("WHEEL_RL", X_RA, False)):
@@ -1257,11 +1325,8 @@ def report():
     worst = 1e9
     for x in (PACK_X[0], 0.0, PACK_X[1]):
         p = body_params(x)
-        zt, zsh, zb, ws, nu, nl = p
-        a = min(abs(PACK_Y[1]) / ws, 1.0)
-        c = a ** (nl / 2.0)
-        s = math.sqrt(max(1 - c * c, 0))
-        zlow = zsh - (zsh - zb) * s ** (2.0 / nl)
+        pts = sorted(ring_yz(p, 1.5 * math.pi + (math.pi / 2) * k / 400) for k in range(401))
+        zlow = interp_tab(([q[0] for q in pts], [q[1] for q in pts]), PACK_Y[1])
         worst = min(worst, PACK_Z[0] - zlow)
     log(f"pack-to-underbody clearance at outer bottom edge: {worst * 1000:.1f} mm")
 

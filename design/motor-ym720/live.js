@@ -33,7 +33,6 @@ const springs = Object.fromEntries(RIDE_IDS.map((id) => [id, { x: 0, v: 0, targe
 const speed = { x: 0, v: 0, target: 0 };
 let regime = "peak";
 let angle = 0;
-let splineShown = 0;
 
 let clock = 0;
 let apart = false;
@@ -184,20 +183,22 @@ function place() {
   }
 }
 
-// the splined end turns slowed down: 0.45 turns a second at 10 000 rot/min
+// the output shaft turns slowed down: 0.45 turns a second at 10 000 rot/min. The internal spline is
+// one outline in the end face's own millimetres, so turning it is one matrix per frame.
 function spin(dt, calm) {
   if (calm || speed.x <= 0) return;
-  angle = (angle + ((speed.x / 10000) * 0.45 * Math.PI * 2 * dt)) % (Math.PI * 2);
-  const pitch = D.splineStep * D.spline.length;
-  const index = Math.floor(((((-angle % pitch) + pitch) % pitch) / D.splineStep)) % D.spline.length;
-  if (index !== splineShown && spline) {
-    spline.innerHTML = D.spline[index];
-    splineShown = index;
+  angle = (angle + (speed.x / 10000) * 0.45 * Math.PI * 2 * dt) % (Math.PI * 2);
+  const c = Math.cos(angle);
+  const n = Math.sin(angle);
+  const { u, v } = D.end;
+  if (spline) {
+    const m = [c * u[0] + n * v[0], c * u[1] + n * v[1], -n * u[0] + c * v[0], -n * u[1] + c * v[1], D.end.c[0], D.end.c[1]];
+    spline.setAttribute("transform", `matrix(${m.map((x) => x.toFixed(4)).join(" ")})`);
   }
   if (mark) {
     const t = Math.PI / 2 + angle;
-    mark.setAttribute("cx", (D.mark.c[0] + D.mark.r * (Math.cos(t) * D.EY[0] + Math.sin(t) * D.EZ[0])).toFixed(2));
-    mark.setAttribute("cy", (D.mark.c[1] + D.mark.r * (Math.cos(t) * D.EY[1] + Math.sin(t) * D.EZ[1])).toFixed(2));
+    mark.setAttribute("cx", (D.mark.c[0] + D.mark.r * (Math.cos(t) * u[0] + Math.sin(t) * v[0])).toFixed(2));
+    mark.setAttribute("cy", (D.mark.c[1] + D.mark.r * (Math.cos(t) * u[1] + Math.sin(t) * v[1])).toFixed(2));
   }
 }
 

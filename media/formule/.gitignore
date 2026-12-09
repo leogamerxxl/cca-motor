@@ -2,6 +2,6 @@ node_modules
 dist
 .DS_Store
 .env
-
-# Ignore the output video from Git but not videos you import into src/.
-out
+# cadre de verificare (randate cu `npx remotion still`)
+stills/
+# clipurile finale din out/*.mp4 SUNT păstrate în git (sunt mici, < 8 MB)
