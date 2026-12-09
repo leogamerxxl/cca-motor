@@ -66,7 +66,12 @@ switch kind
         gain('Unghi electric','p.pp','Theta'); gain('Viteza electrica','p.pp','Omega');
         tr = 'ee_sl_lib/Mathematical Transforms/';
         blk('Park abc->dq0',[tr 'Park Transform'],'AxisAlignment','D-axis');
-        wire('Iabc','Park abc->dq0/1'); wire('Unghi electric','Park abc->dq0/2');
+        % Curenții vin eșantionați cu o perioadă de întârziere (T_i): transformata Park folosește unghiul din
+        % momentul măsurării, θ − ω_e·T_i, altfel axele d și q măsurate sunt rotite cu ω_e·T_i (≈ 21° la 114 km/h).
+        gain('Intarziere masura','p.Ti','Viteza electrica');
+        blk('Unghi la masurare','simulink/Math Operations/Sum','Inputs','+-');
+        wire('Unghi electric','Unghi la masurare/1'); wire('Intarziere masura','Unghi la masurare/2');
+        wire('Iabc','Park abc->dq0/1'); wire('Unghi la masurare','Park abc->dq0/2');
         blk('Separare dq0','simulink/Signal Routing/Demux','Outputs','3'); wire('Park abc->dq0','Separare dq0/1');
         % Slăbirea câmpului (feed-forward din limita de tensiune) și protecția la supracurent:
         %   ψ_disp = k_V·(U_dc/√3)/|ω_e|,  i_d* = min(0, (√(ψ_disp² − (L_q i_q*)²) − ψ)/L_d) ∈ [−I_max, 0]

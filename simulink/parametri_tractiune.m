@@ -19,7 +19,7 @@ p.chargeBus=P.C.U_dc; p.chargeCC=P.C.I_CC; p.chargeCV=P.C.U_CV;
 p.chargeCut=P.C.I_taiere; p.chargeL=P.C.L; p.chargeFreq=s.cv.incarcator.f_s_max_Hz;
 p.chargeSOC=s.cv.incarcator.SOC_initial;
 p.bus = d.U_dc; p.nleg = d.N_faze; p.Ldc = d.L; p.Cdc = d.C;
-p.fdc = d.f_s; p.finv = s.cv.chopper.f_pwm_Hz;
+p.fdc = d.f_s; p.finv = s.cv.chopper.f_pwm_Hz;   % înlocuită mai jos pentru invertorul trifazat (după f_e,max)
 p.Ron = s.cv.dcdc.modul.R_DS_on_cald_mOhm*1e-3;
 p.Jrot = s.ip.J_rotor_kgm2; p.r = s.C2.r; p.gear = s.ip.k_rd;
 p.Jveh = s.V.M*(p.r/p.gear)^2;
@@ -61,6 +61,11 @@ p.kV = 0.95;       % rezerva de tensiune a slăbirii de câmp: |v_dq| ≤ 0,95·
 % Panta drumului [%] (0 = drum orizontal) și cuplul ei la arborele motoarelor pe unitatea de sin(α).
 p.panta = 0;
 p.Tpanta = s.V.M*P.S.C2.g*p.r/(p.gear*P.T.eta_rd);
+% Frecvența PWM a invertoarelor trifazate: 10 kHz (etapa 4) este a chopperului echivalent MCC din curs. Pentru PMSM
+% contează frecvența electrică: cu p = 10 perechi de poli, la 10 000 rot/min f_e = 1 667 Hz. Comanda vectorială
+% discretă cere cel puțin ~12 eșantioane pe perioada electrică, deci f_PWM ≥ 12·f_e = 20 kHz (uzual la SiC).
+fe_max = p.pp*s.mot.n_max_rpm/60;
+p.finv = max(p.finv, 1e3*ceil(12*fe_max/1e3));
 p.Ts = 1e-6; p.Ti = 1/p.finv; p.Tdc = 1/p.fdc;
 p.TsMediu = 1e-5;   % pasul variantei cu valori medii (fără comutație): de 10 ori mai mic decât perioada PWM
 p.stopPWM = 0.1;    % fereastra simulată de varianta cu comutație (pornirea, cu PWM și curenții de fază)
