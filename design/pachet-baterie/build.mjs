@@ -740,13 +740,14 @@ for (let n = 1; n < 19; n++) {
   const b = modByN(n + 1);
   const p0 = comFace(a, "H");
   const p1 = comFace(b, "L");
-  // cablurile spre modulul 2 rămân în conectorii modulelor 1 și 3; capătul lor de la modulul 2
-  // (o carcasă de conector) rămâne pe loc când placa BMS slave se ridică
-  const free = n === HERO ? [true, false] : n + 1 === HERO ? [false, true] : [false, false];
+  // cablurile modulului 2 rămân în conectorii plăcii BMS slave și se ridică odată cu ea;
+  // capetele de la modulele 1 și 3 (carcase de conector) se desprind
+  const hero = n === HERO || n + 1 === HERO;
+  const free = n === HERO ? [false, true] : n + 1 === HERO ? [true, false] : [false, false];
   if (n === 9) {
     const yLane = yBot(9) + 8;
     cable("links", [p0, [p0[0], yLane, Z_CABLE], [p1[0], yLane, Z_CABLE], p1], { name: "links.daisy-rear", bend: 3 });
-  } else cable("links", [p0, p1], { name: "links.daisy", free });
+  } else cable("links", [p0, p1], { name: "links.daisy", free, ride: hero ? "slave" : undefined });
 }
 
 // ================================================================== BMS master (+ BQ79600), în cutia BDU, lângă peretele din spate
