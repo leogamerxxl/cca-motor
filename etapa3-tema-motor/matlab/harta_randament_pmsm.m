@@ -1,5 +1,7 @@
 function H = harta_randament_pmsm(M, P, n_puncte)
-%HARTA_RANDAMENT_PMSM Harta de randament a PMSM YM720 pe grila n x T_ax (aceeași grilă ca harta MCC din C3).
+%HARTA_RANDAMENT_PMSM Harta de randament a PMSM YM720 pe grila n x T_ax (n_puncte x n_puncte).
+%   M – CALIBRARE_PIERDERI, P – IDENTIFICARE_PMSM. Punctele din afara anvelopei din catalog sau care nu se pot
+%   atinge cu U_dc și I_max rămân NaN.
 if nargin < 3, n_puncte = 120; end
 n = linspace(M.n_max / n_puncte, M.n_max, n_puncte);
 Tq = linspace(0, M.M_max, n_puncte);
@@ -7,7 +9,7 @@ Tq = linspace(0, M.M_max, n_puncte);
 L = punct_pmsm(M, P, NN * 2*pi / 60, TT);
 ok = L.in_anvelopa & L.fezabil;
 H.n = n;  H.T = Tq;  H.eta = L.eta;
-for k = {'id', 'I', 'U', 'P_Cu', 'P_Fe', 'P_fv', 'SP'}
+for k = {'id', 'I', 'U', 'P_Cu', 'P_Fe', 'P_fv', 'SP', 'cos_phi', 'psi_s'}
     v = L.(k{1});  v(~ok) = NaN;  H.(k{1}) = v;
 end
 H.anv_n = n;  H.anv_T = min(M.M_max, M.P_max ./ (n * 2*pi / 60));

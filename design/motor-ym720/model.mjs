@@ -14,7 +14,7 @@ export const YM720 = {
   voltage: [400, 800], // V, clasa tensiunii de c.c.
   mass: 33, // kg
   diameter: 345, // mm, anvelopa (aprox.)
-  length: 123, // mm, lungimea axială a carcasei, fără capătul canelat al arborelui (aprox.)
+  length: 123, // mm, lungimea axială a corpului (aprox.); arborele de ieșire se termină în fața bosajului
   coolant: "ulei dielectric",
 };
 
@@ -33,10 +33,19 @@ export const MODEL = {
 
 // ---------------------------------------------------------------- geometrie aleasă pentru figură (nepublicată)
 // Toate cotele sunt în mm, de-a lungul axei s (s = 0 în planul median al statorului).
-// Ales: 18 segmente statorice (Q = 2p − 2, înfășurare concentrată, câte o bobină pe dinte),
-// întrefier de 1 mm pe fiecare parte, magneți de 6 mm, jug rotoric de 8 mm, cei doi rulmenți
-// principali în butucul statorului, rezolver de tip disc pe capacul din spate, capăt de ieșire
-// canelat de 40 mm prins în capacul din față. Doar Ø345 și 123 mm sunt cote publicate.
+// Doar Ø345 și 123 mm sunt cote publicate; restul e ales plauzibil și ținut consecvent:
+// - 18 segmente statorice (Q = 2p − 2, înfășurare concentrată, câte o bobină pe dinte), fiecare
+//   cu talpa polară SMC ieșind 2 mm peste bobină și bobina 3 mm peste rășina de etanșare;
+// - întrefier de 1 mm pe fiecare parte, magneți de 6 mm, jug rotoric de 8 mm;
+// - cei doi rulmenți principali în butucul statorului (butucul static ține arborele);
+// - arborele de ieșire are flanșă și e prins cu cele 6 șuruburi prin jugul rotorului din față în
+//   flanșa arborelui central: cuplul celor două rotoare trece prin flanșă în arborele de ieșire;
+//   canelura de ieșire e interioară (24 de dinți), tăiată în capătul arborelui, la fața bosajului;
+// - capacul din față are doar simeringul (etanșarea) în jurul arborelui de ieșire;
+// - rezolver de tip disc pe capacul din spate;
+// - pe banc, motorul e prins de flanșa de montaj Ø345 cu două console (YASA se montează pe flanșă);
+// - cutia de borne, racordurile de ulei și urechea de ridicare ies radial din anvelopa Ø345.
+// Lungimea 123 mm = de la fața capacului din spate (−61,5) la fața bosajului din față (+61,5).
 export const GEOM = {
   slots: 18,
   envelopeR: 172.5, // flanșa de montaj = anvelopa Ø345
@@ -51,19 +60,25 @@ export const GEOM = {
   hubR: 100, // butucul statorului (suportul interior, cu rulmenții)
   shaftR: 30,
   flangeR: 50,
-  stubR: 24,
+  outR: 24, // arborele de ieșire
+  sealR: 24.6, // alezajul simeringului din capacul față
+  splineIn: 13, // canelura interioară: fundul și vârful dinților
+  splineOut: 15.5,
   // poziții axiale
   rearFace: -61.5, // fața din spate a capacului spate
   rearJoint: -53.5, // îmbinarea capac spate / carcasă
   stator: 27, // fețele tălpilor polare: ±27
+  coilTop: 25, // fața bobinelor
+  potting: 22, // fața rășinii între segmente
   gap: 1, // întrefier
   magnet: 6,
   yoke: 8,
-  frontJoint: 27.5, // îmbinarea carcasă / capac față
-  frontFace: 61.5, // fața capacului din față (61,5 + 61,5 = 123)
-  boss: 65.5,
-  stubEnd: 105.5,
+  frontJoint: 27, // îmbinarea carcasă / capac față
+  coverIn: 53.5, // fața interioară a capacului din față
+  frontFace: 58.5, // fața plană a capacului din față
+  boss: 61.5, // fața bosajului = capătul arborelui de ieșire (61,5 + 61,5 = 123)
   axisZ: 200, // înălțimea axei deasupra plăcii bancului
+  mountHole: 168.2, // cercul găurilor flanșei de montaj (12 găuri)
 };
 
 const TAU = Math.PI * 2;
@@ -120,16 +135,16 @@ export function sayings(motor = YM720, model = MODEL) {
     closing: "se asamblează",
     phase: (ph) => `faza ${ph} · 6 bobine din 18 · Iq ≤ ${ro(motor.peakTorque / model.Kt)} A`,
     pieces: {
-      capacF: `capac față · capăt canelat · ${ro(peak.torque)} N·m`,
+      capacF: "capac față · simering pe arborele de ieșire",
       rotorF: `rotor față · ${model.magnetsPerRotor} magneți spre stator`,
       stator: `stator · 18 segmente SMC · p = ${model.p}`,
       carcasa: `carcasă · Ø${motor.diameter} × ${motor.length} mm · ${motor.mass} kg`,
-      arbore: "arbore · 2 rulmenți în butucul statorului",
+      arbore: `arbore · ieșire canelată · ${ro(peak.torque)} N·m vârf`,
       rotorS: `rotor spate · ${model.magnetsPerRotor} magneți N/S`,
       capacS: "capac spate · rezolver de poziție",
       borne: `borne U/V/W · ${motor.voltage[0]}–${motor.voltage[1]} V c.c.`,
       racire: `ulei dielectric · ${ro(electrical(0, motor.peakTorque, model).copper / 1000, 1)} kW Cu la ${ro(model.Imax)} A`,
-      stand: "banc de montaj",
+      stand: "banc · console pe flanșa Ø345",
     },
   };
 }

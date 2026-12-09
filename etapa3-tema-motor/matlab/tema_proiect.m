@@ -1,9 +1,12 @@
 function T = tema_proiect(S, M)
 %TEMA_PROIECT Tema de proiect (suport P4, slide 3): cerințele vehiculului, mașina electrică, reductorul,
 %   bateria și verificările („confirmare”) ale alegerilor față de cerințe.
-%   S – datele (INCARCA_DATE), M – parametrii unui motor (IDENTIFICARE_MCC).
+%   S – datele (INCARCA_DATE), M – datele și pierderile unui motor (CALIBRARE_PIERDERI).
+%   Curenții mașinii sunt curenți de fază ai PMSM (valori de vârf, ca în modelul d-q; RMS = vârf/sqrt(2)),
+%   calculați cu PUNCT_PMSM.
 
 R2 = S.R2;  ip = S.ip;  mot = S.mot;  B = S.B;
+Pm = identificare_pmsm(M, ip);
 N  = mot.numar_motoare;
 rpm = 60 / (2*pi);
 
@@ -39,9 +42,11 @@ T.P_lim_motor = min(M.P_max, T.P_nec_max / N);
 % cerințele pe motor în cele două regimuri (pentru comparația cu datele de catalog)
 W_Va = T.n_m_Va / rpm;  W_vm = T.n_m_vmax / rpm;
 T.Mm_max_nec = T.P_nec_max / (N * W_Va);            % cuplul pe motor la P_max (100 km/h, cuplu egal)
-L = punct_functionare(M, [W_Va, W_vm], [T.Mm_max_nec, T.M_nec_n / N]);
+L = punct_pmsm(M, Pm, [W_Va, W_vm], [T.Mm_max_nec, T.M_nec_n / N]);
 T.Pm_max_nec = T.P_nec_max / N;   T.Im_max_nec = L.I(1);   T.nm_max_nec = T.n_m_Va;
 T.Pm_n_nec   = T.P_nec_n / N;     T.Im_n_nec   = L.I(2);   T.Mm_n_nec = T.M_nec_n / N;
+T.id_max_nec = L.id(1);  T.iq_max_nec = L.iq(1);   % la P_max (100 km/h): sub viteza de bază, i_d = 0
+T.id_n_nec   = L.id(2);  T.iq_n_nec   = L.iq(2);   % la v_max: slăbire de câmp, i_d < 0
 % frânarea recuperativă cu decelerația din P3 (simetrică accelerării): repartiția sarcinii pe punți
 % la frânare (transfer spre față) și limitele motoarelor și ale aderenței pe fiecare punte
 a_fr = S.R3.a;  FzMg = S.V.M * S.C2.g;
@@ -60,10 +65,15 @@ T.T_rec_max = T.F_rec_max * S.C2.r * T.eta_rd / (N * T.k_rd);   % cuplul recuper
 T.N = N;
 T.ME_P_n = M.P_n;       T.ME_P_max = M.P_max;
 T.ME_M_n = M.M_n;       T.ME_M_max = M.M_max;
-T.ME_n_n = M.n_n;       T.ME_n_max = M.n_max;   T.ME_n_b = M.n_b;
-T.ME_U_n = M.U_n;       T.ME_I_n = M.I_n;       T.ME_I_max = M.I_max;
+T.ME_n_n = M.n_n;       T.ME_n_max = M.n_max;   T.ME_n_c = M.n_c;
+T.ME_U_dc = M.U_dc;     T.ME_V_m = Pm.V_m;      % tensiunea DC și tensiunea de fază maximă (vârf)
+T.ME_I_n = Pm.iq_n;                             % curentul de fază nominal (vârf), i_d = 0, i_q = i_q,n
+T.ME_I_max = Pm.I_FOC;                          % limita de curent a comenzii vectoriale: M_max/K_t
+T.ME_I_max_harta = Pm.I_max;                    % M_max la arbore (cu frecările) la viteza de colț
+T.ME_I_n_rms = T.ME_I_n / sqrt(2);  T.ME_I_max_rms = T.ME_I_max / sqrt(2);
+T.Im_n_nec_rms = T.Im_n_nec / sqrt(2);  T.Im_max_nec_rms = T.Im_max_nec / sqrt(2);
 
-% --- verificări (confirmare MCC / reductor / baterie) ---
+% --- verificări (confirmare mașină electrică / reductor / baterie) ---
 T.ok_P_max   = N * M.P_max >= T.P_nec_max;
 T.ok_P_n     = N * M.P_n   >= T.P_nec_n;
 T.ok_M_fata  = M.M_max >= T.M_nec_fata;

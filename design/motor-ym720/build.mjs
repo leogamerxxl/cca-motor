@@ -3,26 +3,29 @@
 // node build.mjs --audit    → în plus, auditul geometriei (kit/audit.mjs)
 // node build.mjs --quick    → ordinea de adâncime doar pe stările de capăt (pentru iterații)
 //
-// Obiectul: motorul stă în carcasă pe banc; trecând cu mouse-ul, capacele, rotoarele și capacul
-// cutiei de borne ies pe direcția lor reală de demontare (de-a lungul axei, capacul de borne în sus),
-// iar statorul cu cele 18 segmente rămâne în carcasă. Asamblat, capătul canelat se rotește, iar
-// cititorul arată turația, cuplul și puterea din anvelopa T = min(Tmax, Pmax/ω) a modelului.
+// Obiectul: motorul e prins de flanșa de montaj Ø345 cu două console pe banc; trecând cu mouse-ul,
+// capacele, rotoarele și capacul cutiei de borne ies pe direcția lor reală de demontare (de-a lungul
+// axei, capacul de borne în sus), iar statorul cu cele 18 segmente rămâne în carcasă. Arborele de
+// ieșire e înșurubat prin jugul rotorului din față în flanșa arborelui central și pleacă cu rotorul;
+// capacul din față alunecă peste el. Asamblat, canelura interioară se rotește, iar cititorul arată
+// turația, cuplul și puterea din anvelopa T = min(Tmax, Pmax/ω) a modelului.
 //
 // Lista de piese (grupate):
-//  banc (stand): placă de bază 24 mm, 8 picioare (flanșă + picior), 3 canale T închise, rigla cu
-//    diviziuni, plăcuță de identificare, 4 șuruburi de colț, 2 tălpi de reazem cu câte 4 șuruburi,
-//  carcasă (static): manta turnată cu 4 nervuri, buza din spate, flanșa de montaj Ø345 cu 12 găuri,
-//    2 picioare turnate, soclul cutiei de borne, 2 bosaje (pad-uri) pentru ulei, 24 de duze de ulei
-//  stator (în carcasă): 18 bobine concentrate, 18 tălpi polare SMC, rășina de etanșare, butucul
-//  arbore: capac de rulment cu 6 șuruburi, rulmentul din față (fața etanșării), gâtul și flanșa
-//    din față cu 6 găuri filetate, flanșa din spate (ascunsă)
-//  rotor față: jug de oțel, 20 de magneți, bandaj, 6 șuruburi, 6 buzunare de ușurare, 10 găuri de echilibrare
+//  banc (stand): placă de bază 24 mm pe 6 picioare, 2 canale T închise, riglă pe muchia din față,
+//    plăcuță de identificare, 4 șuruburi de colț; 2 console de flanșă (talpă, inimă, 2 nervuri,
+//    2 șuruburi în canalele T), prinse cu câte un șurub în găurile flanșei
+//  carcasă (static): manta turnată cu 4 nervuri, flanșa de montaj Ø345 cu 12 găuri, soclul cutiei
+//    de borne cu conectorul HV (3 pini), 2 bosaje pentru ulei, urechea de ridicare
+//  stator (în carcasă): 18 segmente SMC, fiecare cu talpă polară și bobină concentrată (prisme),
+//    rășina de etanșare adâncită între ele, butucul
+//  arbore: capac de rulment cu 6 șuruburi, gâtul și flanșa cu 6 găuri filetate, flanșa din spate;
+//    arborele de ieșire (flanșă, 6 șuruburi, corp, canelura interioară cu 24 de dinți, semn)
+//  rotor față: jug de oțel, 20 de magneți, bandaj, 6 buzunare de ușurare, 10 găuri de echilibrare
 //  rotor spate: jug, 20 de magneți N/S, bandaj, rotorul rezolverului, 6 găuri, 6 buzunare
-//  capac față: cupă turnată cu umăr rotunjit, 8 nervuri radiale, 16 șuruburi, bosajul simeringului,
-//    capătul de ieșire canelat (24 de caneluri, teșitură, gaură de centrare, semn de rotație)
+//  capac față: cupă turnată cu umăr, 8 nervuri radiale, 16 șuruburi, bosajul cu simering
 //  capac spate: placă, prag de centrare, 16 găuri, statorul rezolverului cu 12 bobine, conector de semnal
-//  borne: bloc izolator cu 2 caneluri, 3 bare U/V/W, 6 piulițe pe prezoane, capac cu 4 șuruburi,
-//    conector HV cu 3 pini
+//  borne: bloc izolator cu 2 caneluri, 3 bare U/V/W, 6 piulițe pe prezoane, 3 treceri izolate cu
+//    conductoare spre conector, capac cu 4 șuruburi
 //  răcire: 2 racorduri hexagonale cu niplu, 2 furtunuri cu tresă și 4 manșoane, bloc distribuitor
 //    cu 2 bosaje și 4 șuruburi
 
@@ -44,24 +47,23 @@ const SAY = sayings();
 
 // ---------------------------------------------------------------- world (mm)
 const W = 960;
-const H = 660;
-const AZIMUTH = 50;
+const H = 800;
+const AZIMUTH = 40;
 const ELEVATION = 30;
 const ZC = GEOM.axisZ;
 const AX = G.frameOf([0, 0, ZC], [1, 0, 0], [0, 1, 0], [0, 0, 1]); // unghiul 0 spre +y, 90° spre +z
 const ax = (s, r = 0, deg = 0) => G.pointOf(AX, s, r, deg * DEG);
 const radial = (deg) => [0, Math.cos(deg * DEG), Math.sin(deg * DEG)];
 
-const S1 = GEOM.stator; // 27: fețele statorului și ale carcasei
+const S1 = GEOM.stator; // 27: fețele tălpilor polare și ale carcasei
 const MAG0 = S1 + GEOM.gap; // 28
 const MAG1 = MAG0 + GEOM.magnet; // 34
 const YOKE1 = MAG1 + GEOM.yoke; // 42
-const BED = { x: -400, y: -195, w: 750, d: 465, r: 10 };
+const BED = { x: -140, y: -200, w: 280, d: 455, r: 10 };
 const BED_H = 24;
 const FOOT_H = 8;
-const FEET_S = [-40, 8];
-const BOX = { x: -46, y: -34, w: 38, d: 68, r: 2 }; // cutia de borne, în plan
-const BOX_Z = [358, 376];
+const BOX = { x: -46, y: -40, w: 38, d: 80, r: 2 }; // soclul cutiei de borne, în plan
+const BOX_Z = [350, 382];
 const LID_H = 24;
 const OIL = [
   { name: "intrare", s: -21, deg: -5, reach: 223 },
@@ -70,30 +72,32 @@ const OIL = [
 const OIL_PAD = 11;
 const MANIFOLD = { x: -42, y: 204, w: 64, d: 36, r: 3 };
 const MAN_H = 40;
-const PORT_Y = 222;
+// mounting brackets: under the flange holes at 225° and 315° (12 holes at 15° + 30°·i)
+const MOUNT = [225, 315].map((deg) => ({ deg, y: GEOM.mountHole * Math.cos(deg * DEG), z: ZC + GEOM.mountHole * Math.sin(deg * DEG) }));
+const WEB = [9, 19]; // the bracket web stands behind the flange's rear face (s = 19)
 
 // Assemblies: `ride` names the spring that moves an item; `piece` the assembly it highlights with.
 const RIDES = {
-  lid: [0, 0, 90],
-  capacF: [215, 0, 0],
-  capacS: [-285, 0, 0],
-  rotorF: [116, 0, 0],
-  rotorS: [-168, 0, 0],
+  lid: [0, 0, 60],
+  capacF: [200, 0, 0],
+  capacS: [-230, 0, 0],
+  rotorF: [105, 0, 0],
+  rotorS: [-140, 0, 0],
   fix: [0, 0, 0],
 };
 const STAGGER = ["lid", "capacF", "capacS", "rotorF", "rotorS", "fix"];
 const SPRING = { stagger: 0.035, stiffness: 64, damping: 14.2, substeps: 4 };
 const PIECES = {
-  capacF: "Capac față și capăt canelat",
+  capacF: "Capac față cu simering",
   rotorF: "Rotor față",
   stator: "Stator: 18 segmente cu bobine",
   carcasa: "Carcasă și flanșă de montaj",
-  arbore: "Arbore și rulmenți",
+  arbore: "Arbore, rulmenți și ieșire canelată",
   rotorS: "Rotor spate",
   capacS: "Capac spate și rezolver",
   borne: "Cutie de borne U/V/W",
   racire: "Răcire cu ulei",
-  stand: "Banc de montaj",
+  stand: "Banc și console de flanșă",
 };
 const ORDER = ["capacF", "rotorF", "stator", "carcasa", "arbore", "rotorS", "capacS", "borne", "racire"];
 
@@ -103,13 +107,15 @@ const moved = (p, m) => [p[0] + m[0], p[1] + m[1], p[2] + m[2]];
 extent.push(...k.boxCorners(BED, -BED_H - FOOT_H, 0));
 for (const [s, r, m] of [
   [GEOM.rearFace, 172.5, RIDES.capacS],
-  [GEOM.stubEnd, 172.5, RIDES.capacF],
+  [GEOM.rearJoint, 172.5, RIDES.capacS],
+  [S1, 172.5, RIDES.capacF],
+  [GEOM.boss, 172.5, RIDES.capacF],
   [GEOM.rearFace, 172.5, [0, 0, 0]],
-  [GEOM.stubEnd, 172.5, [0, 0, 0]],
+  [GEOM.boss, 172.5, [0, 0, 0]],
 ])
-  for (let a = 0; a < 360; a += 15) extent.push(moved(ax(s, r, a), m));
-extent.push(moved([BOX.x, BOX.y, BOX_Z[1] + LID_H + 12], RIDES.lid), moved([BOX.x + BOX.w, BOX.y + BOX.d + 12, BOX_Z[1] + LID_H + 12], RIDES.lid));
-const P = k.fitProjection(extent, W, H, { pad: 18, azimuth: AZIMUTH, elevation: ELEVATION });
+  for (let a = 0; a < 360; a += 10) extent.push(moved(ax(s, r, a), m));
+extent.push(moved([BOX.x, BOX.y, BOX_Z[1] + LID_H], RIDES.lid), moved([BOX.x + BOX.w, BOX.y + BOX.d, BOX_Z[1] + LID_H], RIDES.lid));
+const P = k.fitProjection(extent, W, H, { pad: 14, azimuth: AZIMUTH, elevation: ELEVATION });
 const V = G.viewOf(P);
 const KS = G.scaleOf(P);
 const at = (p) => k.iso(p, P);
@@ -168,7 +174,7 @@ function screwHead(F, s, r, angle, head, height, dir = 1) {
 const back = [];
 back.push(`<path class="iso-halo" d="${k.haloOf(BED, -BED_H - FOOT_H, BED_H, P)}"/>`);
 const byDepth = (pts) => [...pts].sort((a, b) => k.depthOf([a[0], a[1], 0], P) - k.depthOf([b[0], b[1], 0], P));
-const BED_FEET = [...k.corners(BED, 30), [BED.x + BED.w / 2, BED.y + 30], [BED.x + BED.w / 2, BED.y + BED.d - 30], [BED.x + 30, BED.y + BED.d / 2], [BED.x + BED.w - 30, BED.y + BED.d / 2]];
+const BED_FEET = [...k.corners(BED, 28), [BED.x + 28, BED.y + BED.d / 2], [BED.x + BED.w - 28, BED.y + BED.d / 2]];
 for (const [x, y] of byDepth(BED_FEET)) {
   back.push(S(k.cylinder(x, y, 13, -BED_H - FOOT_H, 2.4, P, 36), { tone: "lo" }));
   back.push(S(k.cylinder(x, y, 10, -BED_H - FOOT_H + 2.4, FOOT_H - 2.4, P, 36), { tone: "mid" }));
@@ -180,36 +186,26 @@ record(A.slab(BED, -BED_H, BED_H, { name: "stand.bed" }, 8));
 back.push(Ln(k.planOutline(k.insetPlan(BED, 8), 0, P), { tone: "lo" }));
 const BED_SCREWS = k.corners(BED, 16);
 back.push(Ln(BED_SCREWS.map(([x, y]) => k.ring(x, y, 3.4, 0, P, 18)).join(""), { tone: "lo" }), Dots(BED_SCREWS.map(([x, y]) => at([x, y, 0])), { size: 0.55 }));
-// three T-slots along x, closed outlines
-for (const y of [-120, 0, 120]) {
-  const slot = { x: BED.x + 40, y: y - 5, w: BED.w - 80, d: 10, r: 4 };
+// two T-slots along the axis, under the bracket feet: closed outlines
+for (const { y } of MOUNT) {
+  const slot = { x: BED.x + 26, y: y - 5, w: BED.w - 70, d: 10, r: 4 };
   back.push(shadeFill(k.planOutline(slot, 0, P, 4), 0) + Ln(k.planOutline(slot, 0, P, 4), { tone: "lo" }) + Ln(k.planOutline(k.insetPlan(slot, 2.4), -0.01, P, 4), { tone: "faint" }));
 }
-// ruler strip along the front edge: 10 mm ticks, a major every 50
-const RULER = { x: BED.x + 40, y: BED.y + BED.d - 17, w: BED.w - 80, d: 8, r: 1 };
+// ruler strip along the front (+x) edge: 10 mm ticks, a major every 50
+const RULER = { x: BED.x + BED.w - 18, y: BED.y + 26, w: 8, d: BED.d - 52, r: 1 };
 back.push(S(k.slabOf(RULER, 0, 0.6, P, 3), { tone: "lo", crease: "none" }));
 record(A.slab(RULER, 0, 0.6, { name: "stand.ruler" }));
-const TICKS = k.topTicks(RULER.x + 5, RULER.x + RULER.w - 5, 10, 5, RULER.y + 0.8, 0.6, [2.4, 4.4], P);
+const TICKS = k.topTicks(RULER.y + 5, RULER.y + RULER.d - 5, 10, 5, RULER.x + 0.8, 0.6, [2.4, 4.4], P, "y");
 back.push(Ln(TICKS.minor, { tone: "lo" }), Ln(TICKS.major, { tone: "mid" }));
-back.push(Dots([at([RULER.x + 2.5, RULER.y + 4, 0.6]), at([RULER.x + RULER.w - 2.5, RULER.y + 4, 0.6])], { size: 0.45 }));
+back.push(Dots([at([RULER.x + 4, RULER.y + 2.5, 0.6]), at([RULER.x + 4, RULER.y + RULER.d - 2.5, 0.6])], { size: 0.45 }));
 // identification plate with the one engraved label
-const PLATE = { x: 222, y: 150, w: 96, d: 44, r: 2 };
+const PLATE = { x: 30, y: 176, w: 84, d: 40, r: 2 };
 back.push(S(k.slabOf(PLATE, 0, 1, P, 4), { tone: "lo" }));
 record(A.slab(PLATE, 0, 1, { name: "stand.plate" }));
 back.push(Ln(k.planOutline(k.insetPlan(PLATE, 2.2), 1, P, 4), { tone: "faint" }));
-back.push(k.faceTextSvg(k.topMatrix([PLATE.x + 8, PLATE.y + 15], 1, P, "x"), "YASA YM720", { size: 7.4, tone: "lo" }));
-back.push(Ln([0, 1, 2].map((i) => k.lineOnTop([PLATE.x + 8, PLATE.y + 23 + i * 6], [PLATE.x + PLATE.w - 10 - i * 16, PLATE.y + 23 + i * 6], 1, P)).join(""), { tone: "lo", free: true }));
+back.push(k.faceTextSvg(k.topMatrix([PLATE.x + 8, PLATE.y + 14], 1, P, "x"), "YASA YM720", { size: 7.4, tone: "lo" }));
+back.push(Ln([0, 1, 2].map((i) => k.lineOnTop([PLATE.x + 8, PLATE.y + 21 + i * 6], [PLATE.x + PLATE.w - 10 - i * 14, PLATE.y + 21 + i * 6], 1, P)).join(""), { tone: "lo", free: true }));
 back.push(Dots(k.corners(PLATE, 3.6).map(([x, y]) => at([x, y, 1])), { size: 0.45 }));
-// rest pads under the housing feet, bolted to the bed
-for (const s of FEET_S) {
-  const pad = { x: s - 18, y: -62, w: 36, d: 124, r: 2 };
-  back.push(S(k.slabOf(pad, 0, 14, P, 3, 0.6), { tone: "mid", inner: Ln(k.sideSeam(pad, 7, P, 3), { tone: "faint" }) }));
-  record(A.slab(pad, 0, 14, { name: "stand.pad" }, 3));
-  for (const [x, y] of byDepth([[s - 10, -50], [s + 10, -50], [s - 10, 50], [s + 10, 50]])) {
-    back.push(S(k.extrude(hexagon(4.2).map(([u, v]) => [x + u, y + v]), 14, 3.4, P, { bevel: 0.25 }), { tone: "hi" }) + Ln(k.ring(x, y, 2.2, 17.4, P, 12), { tone: "faint" }));
-    record(A.extruded(hexagon(4.2).map(([u, v]) => [x + u, y + v]), 14, 3.4, { name: "stand.pad-bolt" }));
-  }
-}
 
 // ---------------------------------------------------------------- housing, stator and hub: one static item
 // The stator is potted into the housing, so they are one rigid body: one drawn item with its own
