@@ -1,0 +1,15 @@
+{
+  "distanta_km": 557.20804870145071,
+  "energie_kWh": 92.741614718111876,
+  "consum_Wh_km": 166.43983326199648,
+  "energie_descarcare_kWh": 92.652792436463713,
+  "energie_recuperata_kWh": 0,
+  "recuperare_pct": 0,
+  "eroare_max_kmh": 0.0079770188255722015,
+  "energie_utila_kWh": 95.418,
+  "autonomie_estimata_km": 573.28824554756966,
+  "soc_final": 0.15199283123605961,
+  "soc_bloc_minus_numarare": -1.9428902930940239E-14,
+  "camp_soc": "BattSoc",
+  "rezerva_pct": 15.19928312360596
+}
