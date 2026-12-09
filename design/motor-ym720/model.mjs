@@ -1,0 +1,139 @@
+// YASA YM720: date adevărate și mărimi derivate, într-un modul pur (fără DOM, fără Node).
+// build.mjs îl importă, iar pagina îl include ca text, deci cititorul, mișcarea, legenda
+// și legenda de sub figură citesc aceleași numere.
+
+// ---------------------------------------------------------------- date publicate (yasa.com, motoare de serie)
+export const YM720 = {
+  name: "YASA YM720",
+  peakPower: 350e3, // W, vârf 30 s
+  contPower: 180e3, // W, continuu
+  peakTorque: 700, // N·m, vârf 30 s
+  contTorque: 350, // N·m, continuu
+  maxRpm: 10000, // rot/min
+  peakSeconds: 30, // s
+  voltage: [400, 800], // V, clasa tensiunii de c.c.
+  mass: 33, // kg
+  diameter: 345, // mm, anvelopa (aprox.)
+  length: 123, // mm, lungimea axială a carcasei, fără capătul canelat al arborelui (aprox.)
+  coolant: "ulei dielectric",
+};
+
+// ---------------------------------------------------------------- valorile modelului din proiect
+// Ipoteze ale proiectului: YASA nu publică numărul de poli și nici parametrii electrici.
+export const MODEL = {
+  p: 10, // perechi de poli (ipoteză) → 20 de magneți pe fiecare disc rotoric
+  magnetsPerRotor: 20,
+  Rs: 0.0225, // Ω, rezistența pe fază (derivată în proiect)
+  Ld: 65e-6, // H (ipoteză, Ld = Lq: magneți de suprafață)
+  Lq: 65e-6, // H
+  psi: 0.07, // Wb, fluxul magneților (ipoteză)
+  Kt: 1.05, // N·m/A = 1,5 · p · ψ
+  Imax: 667, // A, amplitudine (vârf) = 700 N·m / Kt
+};
+
+// ---------------------------------------------------------------- geometrie aleasă pentru figură (nepublicată)
+// Toate cotele sunt în mm, de-a lungul axei s (s = 0 în planul median al statorului).
+// Ales: 18 segmente statorice (Q = 2p − 2, înfășurare concentrată, câte o bobină pe dinte),
+// întrefier de 1 mm pe fiecare parte, magneți de 6 mm, jug rotoric de 8 mm, cei doi rulmenți
+// principali în butucul statorului, rezolver de tip disc pe capacul din spate, capăt de ieșire
+// canelat de 40 mm prins în capacul din față. Doar Ø345 și 123 mm sunt cote publicate.
+export const GEOM = {
+  slots: 18,
+  envelopeR: 172.5, // flanșa de montaj = anvelopa Ø345
+  shellR: 162, // mantaua carcasei
+  ribR: 165, // nervuri circumferențiale
+  boreR: 157.5, // alezajul carcasei
+  rotorR: 155,
+  magnetIn: 100,
+  magnetOut: 150,
+  shoeIn: 104,
+  shoeOut: 152,
+  hubR: 100, // butucul statorului (suportul interior, cu rulmenții)
+  shaftR: 30,
+  flangeR: 50,
+  stubR: 24,
+  // poziții axiale
+  rearFace: -61.5, // fața din spate a capacului spate
+  rearJoint: -53.5, // îmbinarea capac spate / carcasă
+  stator: 27, // fețele tălpilor polare: ±27
+  gap: 1, // întrefier
+  magnet: 6,
+  yoke: 8,
+  frontJoint: 27.5, // îmbinarea carcasă / capac față
+  frontFace: 61.5, // fața capacului din față (61,5 + 61,5 = 123)
+  boss: 65.5,
+  stubEnd: 105.5,
+  axisZ: 200, // înălțimea axei deasupra plăcii bancului
+};
+
+const TAU = Math.PI * 2;
+export const omegaOf = (rpm) => (rpm * TAU) / 60;
+
+// Anvelopa cuplu–turație: T = min(Tmax, Pmax / ω).
+export function envelope(rpm, regime = "peak", motor = YM720) {
+  const w = omegaOf(Math.max(0, rpm));
+  const tMax = regime === "peak" ? motor.peakTorque : motor.contTorque;
+  const pMax = regime === "peak" ? motor.peakPower : motor.contPower;
+  const torque = w > 0 ? Math.min(tMax, pMax / w) : tMax;
+  return { rpm, omega: w, torque, power: torque * w };
+}
+
+export const baseRpm = (regime = "peak", motor = YM720) =>
+  regime === "peak" ? ((motor.peakPower / motor.peakTorque) * 60) / TAU : ((motor.contPower / motor.contTorque) * 60) / TAU;
+
+// Mărimi electrice ale modelului (Ld = Lq, deci cuplul vine doar din Iq: T = Kt · Iq).
+export function electrical(rpm, torque, model = MODEL) {
+  const w = omegaOf(rpm);
+  const iq = torque / model.Kt; // A, amplitudine
+  return {
+    iq,
+    fe: (model.p * rpm) / 60, // Hz, frecvența electrică
+    emf: model.psi * model.p * w, // V, amplitudinea t.e.m. pe fază
+    copper: 1.5 * iq * iq * model.Rs, // W, pierderi în cupru (doar Iq)
+  };
+}
+
+// Fazele bobinelor: la 18 crestături / 20 de poli, câte trei bobine vecine pe fază,
+// cu sensuri alternate (A −A A), iar secvența se repetă de două ori pe circumferință.
+export const phaseOf = (k) => ["U", "V", "W"][Math.floor(k / 3) % 3];
+export const senseOf = (k) => (k % 2 === 0 ? 1 : -1);
+
+// Numere în scriere românească: virgulă zecimală, spațiu la mii.
+export const ro = (value, digits = 0) => {
+  const fixed = Math.abs(value).toFixed(digits);
+  const [whole, part] = fixed.split(".");
+  const grouped = whole.length > 4 ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ") : whole;
+  return (value < 0 ? "−" : "") + grouped + (part ? "," + part : "");
+};
+
+// Ce spune cititorul în fiecare stare.
+export function sayings(motor = YM720, model = MODEL) {
+  const peak = envelope(baseRpm("peak"), "peak");
+  return {
+    run: (rpm, regime) => {
+      const e = envelope(rpm, regime);
+      return `${regime === "peak" ? "vârf" : "continuu"} · ${ro(Math.round(rpm / 10) * 10)} rot/min · ${ro(e.torque)} N·m · ${ro(e.power / 1000)} kW`;
+    },
+    rest: `${ro(motor.peakPower / 1000)} kW · ${ro(motor.peakTorque)} N·m · ${motor.mass} kg`,
+    apart: "desfăcut · 7 subansambluri",
+    opening: "se desface",
+    closing: "se asamblează",
+    phase: (ph, rpm, regime) => {
+      const e = envelope(rpm, regime);
+      const el = electrical(rpm, e.torque, model);
+      return `faza ${ph} · 6 bobine · Iq ${ro(el.iq)} A · ${ro(el.fe)} Hz`;
+    },
+    pieces: {
+      capacF: `capac față · capăt canelat · ${ro(peak.torque)} N·m`,
+      rotorF: `rotor față · ${model.magnetsPerRotor} magneți spre stator`,
+      stator: `stator · 18 segmente SMC · p = ${model.p}`,
+      carcasa: `carcasă · Ø${motor.diameter} × ${motor.length} mm · ${motor.mass} kg`,
+      arbore: "arbore · 2 rulmenți în butucul statorului",
+      rotorS: `rotor spate · ${model.magnetsPerRotor} magneți N/S`,
+      capacS: "capac spate · rezolver de poziție",
+      borne: `borne U/V/W · ${motor.voltage[0]}–${motor.voltage[1]} V c.c.`,
+      racire: `ulei dielectric · ${ro(electrical(0, motor.peakTorque, model).copper / 1000, 1)} kW Cu la ${ro(model.Imax)} A`,
+      stand: "banc de montaj",
+    },
+  };
+}

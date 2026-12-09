@@ -540,4 +540,9 @@ for (const theme of ["dark", "light"]) {
   console.log("wrote", name, `${(page.length / 1024).toFixed(0)} KB`, `${R.items.length} items`, `${R.solids.length} solids`);
 }
 
-A.auditOrExit(R, P, { crowd: [] });
+// The harness rises from the FPC connector beside busbar 8's sense tab and drops over the side plate
+// to J1. The audit takes the thin busbar plate for a rod whose radius is half its width, so the
+// harness's bend over the module edge "lands" on it; at 8x the bend is clear of the plate's edge
+// and every crossing is on a straight (shots/zoom-harness.png), so this pair is excused.
+const CROWD_OK = [["senzori.harness", "bare.busbar-8"]];
+A.auditOrExit(R, P, { crowd: CROWD_OK });

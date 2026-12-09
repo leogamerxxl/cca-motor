@@ -64,7 +64,11 @@ p.Tpanta = s.V.M*P.S.C2.g*p.r/(p.gear*P.T.eta_rd);
 p.Ts = 1e-6; p.Ti = 1/p.finv; p.Tdc = 1/p.fdc;
 p.TsMediu = 1e-5;   % pasul variantei cu valori medii (fără comutație): de 10 ori mai mic decât perioada PWM
 p.stopPWM = 0.1;    % fereastra simulată de varianta cu comutație (pornirea, cu PWM și curenții de fază)
-p.wi = 2*pi*500; p.wdc = 2*pi*1000; p.wbus = 2*pi*50;
+p.wi = 2*pi*500; p.wdc = 2*pi*1000;
+% Bucla de tensiune a magistralei de 800 V: invertoarele la putere constantă sunt o rezistență negativă
+% (−U²/P) care pune un pol instabil la P/(U²·C) ≈ 455 rad/s la 519 kW; bucla trebuie să fie clar mai rapidă
+% (150 Hz = 942 rad/s, de 6,7 ori mai lentă decât bucla de curent a DC-DC-ului).
+p.wbus = 2*pi*150;
 p.ww = s.ip.simulare.C_wn_viteza;
 assert(all(diff(p.soc)>0) && all(diff(p.ocv)>0) && p.nleg==4);
 end

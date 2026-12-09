@@ -152,7 +152,11 @@
 
 @media (max-width: 480px) {
   .mb .iso-plate {
-    padding: 44px 10px 54px;
+    padding: 44px 10px 78px;
+  }
+  .mb-controls {
+    left: 20px;
+    bottom: 44px;
   }
   .mb-stage {
     margin: 0 -6%;

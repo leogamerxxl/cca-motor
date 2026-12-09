@@ -74,7 +74,9 @@ switch kind
         % Sub viteza de bază ψ_disp > ψ, deci i_d* = 0 (comanda clasică cu i_d = 0).
         blk('Abs we','simulink/Math Operations/Abs'); wire('Viteza electrica','Abs we/1');
         constant('we minim','p.pp'); minmax('we limitat','max',{'Abs we','we minim'});
-        constant('Tensiune limita','p.kV*p.bus/sqrt(3)');
+        % limita de tensiune din U_dc măsurat (nu nominal): dacă magistrala scade, slăbirea câmpului crește
+        constant('Udc minim FW','0.5*p.bus'); minmax('Udc pentru FW','max',{'Udc','Udc minim FW'});
+        gain('Tensiune limita','p.kV/sqrt(3)','Udc pentru FW');
         blk('psi disponibil','simulink/Math Operations/Divide','Inputs','*/');
         wire('Tensiune limita','psi disponibil/1'); wire('we limitat','psi disponibil/2');
         blk('psi disp^2','simulink/Math Operations/Math Function','Operator','square'); wire('psi disponibil','psi disp^2/1');
