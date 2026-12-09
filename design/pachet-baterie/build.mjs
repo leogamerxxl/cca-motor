@@ -1041,7 +1041,7 @@ const SAY = {
   lid: `capac secționat · ${LID_BOLTS.length} șuruburi vizibile · supapă de presiune`,
   bdu: `BDU · 2 contactoare ≥ ${M.BDU.contactorV} V/${M.BDU.contactorA} A · PSS-5 ≈ ${M.BDU.pyroMs} ms`,
   bms: `BMS master + ${M.BMS.bridge.replace("TI ", "")} · lanț prin ${M.BMS.slaves} plăci`,
-  modules: `${M.MODULES} × ${MOD.s}s${MOD.p}p · ${ro(MOD.vNom)} V · ${ro(MOD.kwh, 2)} kWh · ${ro(MOD_KG, 1)} kg`,
+  modules: `${M.MODULES} × ${MOD.s}s${MOD.p}p · ${ro(MOD.vNom)} V · ${ro(MOD.kwh, 2)} kWh · ${ro(MOD.cellsKg)} kg celule`,
   slave: `modulul 2 · ${MOD.s} × (${ro(CELL.vMin, 1)}–${ro(CELL.vMax, 1)} V) = ${ro(MOD.vMin)}–${ro(MOD.vMax)} V`,
   cell: `P50B · ${ro(CELL.vNom, 1)} V · ${ro(CELL.ah, 1)} Ah · ${ro(CELL.wh, 0)} Wh · ${CELL.mass} g`,
   links: `${M.MODULES - 1} + 2 bare HV · ${M.MODULES} × ${ro(MOD.vNom)} V = ${ro(PACK.vNom)} V`,
