@@ -67,7 +67,7 @@ p.Tpanta = s.V.M*P.S.C2.g*p.r/(p.gear*P.T.eta_rd);
 fe_max = p.pp*s.mot.n_max_rpm/60;
 p.finv = max(p.finv, 1e3*ceil(12*fe_max/1e3));
 p.Ts = 1e-6; p.Ti = 1/p.finv; p.Tdc = 1/p.fdc;
-p.TsMediu = 1e-5;   % pasul variantei cu valori medii (fără comutație): de 10 ori mai mic decât perioada PWM
+p.TsMediu = min(1e-5, 1/(10*p.finv));   % varianta medie: generatorul PWM nativ cere pas ≤ 1/(10·f_PWM) (5 µs la 20 kHz)
 p.stopPWM = 0.1;    % fereastra simulată de varianta cu comutație (pornirea, cu PWM și curenții de fază)
 p.wi = 2*pi*500; p.wdc = 2*pi*1000;
 % Bucla de tensiune a magistralei de 800 V: invertoarele la putere constantă sunt o rezistență negativă
