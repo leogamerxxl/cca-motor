@@ -676,15 +676,22 @@ const STANDOFFS = [
   const SHELL = 6;
   const cid = "bms.daisy";
   R.route(cid, route, r, { owner: cid, limp: true, gaps: [[0, SHELL], [total - SHELL, total]], rims: [4, 4], free: [false, true], piece: "bms", move: RIDES.bms, ride: "bms" });
-  tubePieces(route, r, P, { maxLength: 18, spacing: 1, gaps: [[0, SHELL], [total - SHELL, total]], rings: { pitch: 2.4, fade: [0.1, 0.55] } }).forEach((part, index) =>
-    put("bms", part.mid, tubeSvg(part, { tone: "mid" }), { name: `${cid}:${index}`, shapes: [A.tube(part.points, part.radii)] }),
-  );
-  for (const [s0, s1, tag] of [[0, SHELL, "a"], [total - SHELL, total, "b"]]) {
+  // the plug at the fixture end faces the viewer, so it is drawn in one item with the run's last
+  // piece (plug first, cable over it); the plug on the board's connector stands alone
+  const shell = (s0, s1, tag) => {
     const F = G.frameOf([start[0] - s0, DAISY.y, DAISY.z], [-1, 0, 0], [0, 1, 0], [0, 0, 1]);
     const sid = `${cid}.shell-${tag}`;
     const grip = G.ribsOf(F, 1, SHELL - 1, 4, 14, P, { fade: [0.1, 0.55], seams: true });
-    put("bms", G.pointOf(F, (s1 - s0) / 2, 0, 0), S(G.disc(0, s1 - s0, 4, F, P, { bevel: 0.2 }), { tone: "hi" }) + k.fadedSvg(grip, { tone: "lo" }), { name: sid, bias: 0.1, shapes: [record(A.disc(F, 0, s1 - s0, 4, { name: sid, owner: cid }))] });
-  }
+    return { F, sid, at: G.pointOf(F, (s1 - s0) / 2, 0, 0), svg: S(G.disc(0, s1 - s0, 4, F, P, { bevel: 0.2 }), { tone: "hi" }) + k.fadedSvg(grip, { tone: "lo" }), shape: record(A.disc(F, 0, s1 - s0, 4, { name: sid, owner: cid })) };
+  };
+  const plugA = shell(0, SHELL, "a");
+  const plugB = shell(total - SHELL, total, "b");
+  put("bms", plugA.at, plugA.svg, { name: plugA.sid, bias: 0.1, shapes: [plugA.shape] });
+  const parts = tubePieces(route, r, P, { maxLength: 18, spacing: 1, gaps: [[0, SHELL], [total - SHELL, total]], rings: { pitch: 2.4, fade: [0.1, 0.55] } });
+  parts.forEach((part, index) => {
+    const last = index === parts.length - 1;
+    put("bms", part.mid, (last ? plugB.svg : "") + tubeSvg(part, { tone: "mid" }), { name: `${cid}:${index}`, shapes: [A.tube(part.points, part.radii), ...(last ? [plugB.shape] : [])] });
+  });
 }
 
 // ---------------------------------------------------------------- settle, emit

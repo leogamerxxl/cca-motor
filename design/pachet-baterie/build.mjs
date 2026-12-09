@@ -963,7 +963,8 @@ const LID_BOLTS = [];
   const heads = LID_BOLTS.map(([x, y]) => cyl(x, y, 1.5, 25, 25.25, { tone: "lo" }, { steps: 14 }) + cyl(x, y, 1.05, 25.25, 25.9, { tone: "hi" }, { steps: 6, bevel: 0.15 })).join("");
   // plăcuța de identificare + plăcuța de avertizare HV
   const label = { x: 40, y: -230, w: 26, d: 60, r: 1 };
-  const labelLines = [12, 24, 36].map((dy, i) => k.lineOnTop([label.x + 6, label.y + dy], [label.x + 6 + [14, 10, 12][i], label.y + dy], top + 0.5, P));
+  // rânduri de text mărunt, paralele cu inscripția (care se citește spre −y)
+  const labelLines = [10.5, 15, 19.5].map((dx, i) => k.lineOnTop([label.x + dx, label.y + 52], [label.x + dx, label.y + 52 - [30, 22, 26][i]], top + 0.5, P));
   const warn = { x: -90, y: -140, w: 30, d: 30, r: 1.5 };
   const tri = [
     [-75, -136],
@@ -1004,7 +1005,7 @@ const LID_BOLTS = [];
     slab(label, top, top + 0.5, { tone: "hi" }, { steps: 2, bevel: 0.2 }) +
     Ln(k.planOutline(k.insetPlan(label, 1.5), top + 0.5, P, 2), { tone: "faint" }) +
     labelLines.map((d) => Ln(d, { tone: "lo", free: true })).join("") +
-    k.faceTextSvg(k.topMatrix([label.x + 3.5, label.y + 52], top + 0.5, P, "y"), `${PACK.s}s${PACK.p}p · ${ro(PACK.kwh, 0)} kWh`, { size: 3.2, tone: "mid", anchor: "start" }) +
+    k.faceTextSvg(k.topMatrix([label.x + 5.2, label.y + 52], top + 0.5, P, "y"), `${PACK.s}s${PACK.p}p · ${ro(PACK.kwh, 0)} kWh`, { size: 3.2, tone: "mid", anchor: "start" }) +
     slab(warn, top, top + 0.5, { tone: "hi" }, { steps: 2, bevel: 0.2 }) +
     Ln(warnArt, { tone: "lo" }) +
     ventSvg;
