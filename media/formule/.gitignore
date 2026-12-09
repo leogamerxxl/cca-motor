@@ -7,3 +7,6 @@ stills/
 # clipurile finale din out/*.mp4 SUNT păstrate în git (sunt mici, < 8 MB)
 # Toate.mp4 (toate cele 10 scene, ~134 s, ~26 MB la CRF 24) depășește limita de 8 MB: se regenerează local
 out/Toate.mp4
+
+# clipul combinat (45 MB) se regenerează: npx remotion render Toate out/Toate.mp4
+out/Toate.mp4

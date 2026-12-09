@@ -298,7 +298,7 @@ export const Autonomie: React.FC = () => {
 				{ro(s * 100, 1)} %
 			</Eticheta>
 			<Eticheta x={1600} y={barY0 - 50} size={28} weight={700} color={C.textSlab} opacity={fin}>
-				SOC baterie
+				energie rămasă
 			</Eticheta>
 			{f >= T_RUN1 && !regen ? (
 				<Eticheta x={BX} y={330} size={34} weight={800} color={C.text}>

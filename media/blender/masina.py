@@ -605,12 +605,24 @@ def mat_paint(preset):
 
 
 def mat_thin_glass(name, tint, refl=1.0, rough=0.0, shadow_tint=None):
-    """Sticlă subțire (fără refracție): Transparent(tint) + reflexie Fresnel (IOR 1.52).
-    Robustă pentru geamurile auto modelate ca o singură suprafață / două suprafețe."""
+    """Sticlă subțire (fără refracție): Transparent(tint) + reflexie Fresnel.
+    Fresnel-ul e calculat cu aproximarea Schlick pe |N·I| (F0 = 0.04, sticlă n = 1.52), deci
+    NU depinde de orientarea normalelor: nodul Fresnel standard trece pe 1/IOR pe fețele
+    văzute din spate (multe geamuri din FBX au normalele spre interior) și dă reflexie totală
+    (geamuri albe ca o oglindă a cerului)."""
     m = new_mat(name)
     nt = NT(m)
-    fr = nt.node("ShaderNodeFresnel", -400, 250)
-    fr.inputs["IOR"].default_value = 1.52
+    geo = nt.node("ShaderNodeNewGeometry", -1100, 300)
+    dot = nt.node("ShaderNodeVectorMath", -900, 300, operation="DOT_PRODUCT")
+    nt.link(geo.outputs["Normal"], dot.inputs[0])
+    nt.link(geo.outputs["Incoming"], dot.inputs[1])
+    c = nt.math("ABSOLUTE", dot.outputs["Value"], None, -750, 300)
+    k = nt.math("POWER", nt.math("SUBTRACT", 1.0, c, -650, 300, clamp=True), 5.0, -550, 300)
+    f = nt.math("MULTIPLY_ADD", k, 0.96, -450, 300)      # 0.04 + 0.96 (1 - cos)^5
+    f.node.inputs[2].default_value = 0.04
+    fr = nt.node("ShaderNodeMath", -350, 300, operation="MINIMUM")
+    nt.link(f, fr.inputs[0])
+    fr.inputs[1].default_value = 1.0
     tr = nt.node("ShaderNodeBsdfTransparent", -400, 50)
     tr.inputs["Color"].default_value = (*tint, 1)
     gl = nt.node("ShaderNodeBsdfGlossy", -400, -100)
@@ -1327,7 +1339,7 @@ def build_world():
     cr.color_ramp.elements[0].position = 0.0
     cr.color_ramp.elements[0].color = (0.30, 0.30, 0.30, 1)     # sub orizont (sol difuz)
     cr.color_ramp.elements[1].position = 1.0
-    cr.color_ramp.elements[1].color = (0.42, 0.50, 0.62, 1)     # zenit
+    cr.color_ramp.elements[1].color = (0.30, 0.36, 0.46, 1)     # zenit
     e = cr.color_ramp.elements.new(0.52)
     e.color = (0.95, 0.93, 0.88, 1)                             # orizont luminos
     e2 = cr.color_ramp.elements.new(0.50)
@@ -1350,7 +1362,7 @@ CAMS = {
     # (botul spre stânga cadrului => se vede flancul STÂNG al mașinii, +Y)
     "erou_34": ((4.30, 3.40, 0.52), (0.25, 0.05, 0.66), 30.0, 2.8, (1.70, 0.95, 0.45)),
     # sus: 3/4 spate, de sus, ca 2.webp (spatele spre stânga-jos => flancul DREPT, -Y)
-    "sus_34": ((-5.10, -4.55, 4.05), (0.15, 0.05, 0.42), 42.0, 4.0, (-0.6, -0.7, 0.7)),
+    "sus_34": ((-4.85, -4.30, 3.85), (0.25, 0.10, 0.40), 46.0, 4.0, (-0.6, -0.7, 0.7)),
     # profil: lateral dreapta, botul spre dreapta cadrului
     "profil": ((0.0, -8.6, 0.74), (0.0, 0.0, 0.66), 50.0, 5.6, (0.0, -1.0, 0.6)),
     # x-ray: 3/4 față, de sus
