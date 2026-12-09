@@ -138,9 +138,9 @@
   .pb .iso-plate {
     padding: 48px 8px 84px;
   }
-  .pb-stage > svg {
-    width: 118%;
-    margin: 0 -9%;
+  .pb .pb-stage > svg {
+    width: 108%;
+    margin: 0 1% 0 -9%;
   }
   .pb .iso-plate-corner[data-corner="readout"] {
     bottom: 0;

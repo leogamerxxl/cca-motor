@@ -819,7 +819,7 @@ bullets([
   `Șoferul: PI (K_{p} = ${f(PV.Kp, 1)}, K_{i} = ${f(PV.Ki, 1)}) cu ieșirea între −1 (frânare / generator) și +1 (motor), ca în cursul C4.`,
   'Forța la roți = comanda × min(cuplul la aderență, puterea sistemului/v, µ·M·g·cos α) × limita n_{max}; la frânare motoarele preiau cât permit T_{rec} și puterea, restul frâna mecanică.',
   `Vehiculul: M_{ech}·dv/dt = F_{motoare} + F_{frână} − F_{rulare} − F_{aer} − M·g·sin α, cu M_{ech} = M + N·J_{rot}·(k_{rd}/r)^{2} = ${f(n(D, 'date.M') + n(P, 'N') * n(P, 'Jrot') * (n(P, 'gear') / n(P, 'r')) ** 2, 1)} kg.`,
-  `Motoarele: pierderile din tabelul 2-D cuplu × turație calculat cu modelul C3 → puterea electrică × randamentul invertor · DC-DC (${f(PV.eta_inv, 3)} · ${v(DC, 'eta_calc', 3)}) + ${f(PV.Paux, 0)} W auxiliare prin DC-DC 12 V (${f(PV.eta_ldc * 100, 0)} %).`,
+  `Motoarele: pierderile din tabelul 2-D cuplu × turație calculat cu harta PMSM (model d-q cu slăbire de câmp, § 5.4) → puterea electrică × randamentul invertor · DC-DC (${f(PV.eta_inv, 3)} · ${v(DC, 'eta_calc', 3)}) + ${f(PV.Paux, 0)} W auxiliare prin DC-DC 12 V (${f(PV.eta_ldc * 100, 0)} %).`,
   'Bateria: Datasheet Battery; SOC-ul blocului este comparat cu o numărare independentă a sarcinii (diferență de ordinul 10^{−14}).',
 ]);
 
@@ -940,7 +940,7 @@ table('Rezultatele simulării comparate cu calculele', ['Mărime', 'Calcul (etap
   ['Slăbirea câmpului (220 km/h)', `i_{d} < 0 peste ≈ 190 km/h; |i| ≤ ${f(IMAX, 0)} A`, SLAB ? 'vezi § 7.2' : '—', SLAB ? '' : 'pmsm_slabire_camp.json lipsește'],
 ], { widths: [1.5, 1.9, 1.5, 1.6], align: ['l', 'c', 'c', 'l'], size: 16 });
 if (LIPSA.length) p(`**Fișiere lipsă la generarea raportului** (valorile lor apar ca „—”): ${[...new Set(LIPSA)].join('; ')}.`, { align: AlignmentType.LEFT });
-p('Încrederea în rezultate: accelerația și viteza maximă sunt sigure în cadrul ipotezei µ = 0,8 (sunt limitate de aderență, respectiv de turația din catalog); cuplul, curenții și tensiunile din modelul PMSM au încredere medie, pentru că p, L_{d}, L_{q} și ψ nu sunt publicate; consumul și autonomia au o incertitudine de ±10–15 % (randamentul invertoarelor și consumul auxiliar sunt ipoteze, temperatura bateriei nu este modelată). Rezultatul calitativ privind rezerva bateriei este robust: modelul MATLAB din etapa 3 și modelul Simulink dau aceeași concluzie. Nu sunt modelate: temperatura componentelor, pierderile de comutație și în fier în modelul PMSM (sunt incluse în modelul de vehicul prin harta C3), saturația magnetică, alunecarea anvelopelor și transferul de sarcină în modelul de vehicul.');
+p('Încrederea în rezultate: accelerația și viteza maximă sunt sigure în cadrul ipotezei µ = 0,8 (sunt limitate de aderență, respectiv de turația din catalog); cuplul, curenții și tensiunile din modelul PMSM au încredere medie, pentru că p, L_{d}, L_{q} și ψ nu sunt publicate; consumul și autonomia au o incertitudine de ±10–15 % (randamentul invertoarelor și consumul auxiliar sunt ipoteze, temperatura bateriei nu este modelată). Rezultatul calitativ privind rezerva bateriei este robust: modelul MATLAB din etapa 3 și modelul Simulink dau aceeași concluzie. Nu sunt modelate: temperatura componentelor, pierderile de comutație și în fier în modelul Simscape cu PMSM (sunt incluse în modelul de vehicul prin harta PMSM și randamente), saturația magnetică, alunecarea anvelopelor și transferul de sarcină în modelul de vehicul.');
 
 // ------------------------------------------------------------------------ 8. Optimizări și concluzii
 h1('Optimizări posibile și concluzii');

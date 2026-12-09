@@ -20,7 +20,7 @@ structura prezentării), notele de cercetare cu fișele tehnice din
 | Componentele există și datele lor sunt corecte? | **Da** pentru YASA YM720 (350/180 kW, 700/350 N·m, 10 000 rot/min, 33 kg), Molicel P50B și Wolfspeed CAB760M12HM3. Câteva premise din text erau greșite (secțiunea 6). |
 | Simularea folosește PMSM, comanda lui și blocuri Simulink/Simscape? | **Da**: bloc `PMSM`, invertor trifazat, comandă vectorială (Park, PI d/q, decuplare, SVM), baterie tabelară, DC-DC, `Drive Cycle Source`, `Datasheet Battery`. Fără funcții matematice care să înlocuiască componentele. |
 | Ce lipsea față de cerințe și s-a adăugat acum | slăbirea câmpului, protecția explicită la supracurent, panta drumului, viteza maximă / accelerația maximă / performanța pe pante din simulare, un ciclu standard (FTP75), autonomia pe ciclul P3 complet, consumul sistemelor auxiliare de 12 V. |
-| Ce rezultat de proiectare **nu** este îndeplinit | Rezerva de 30 % a bateriei pe ciclul P3 complet: cu toate cele 3 motoare cuplate rămân **15,2 %** (simulat). Cu motoarele nefolosite decuplate (un singur motor activ la viteză constantă) rămân **32,2 %**: cerința este îndeplinită numai cu decuplare. |
+| Ce rezultat de proiectare **nu** este îndeplinit | Rezerva de 30 % a bateriei pe ciclul P3 complet: cu toate cele 3 motoare cuplate rămân **17,1 %** (simulat). Cu motoarele nefolosite decuplate (un singur motor activ la viteză constantă) rămân **32,8 %**: cerința este îndeplinită numai cu decuplare. |
 
 ---
 
@@ -91,6 +91,9 @@ sistemului, T_rec, n_max, harta de pierderi a PMSM-ului, randamentele convertoar
 
 ## 4. Rezultatele măsurate (MATLAB R2023b, GitHub Actions)
 
+Consumul și autonomia de mai jos sunt calculate cu harta de pierderi PMSM (din `1ce45fd`). Cu harta MCC
+folosită înainte erau 205,1 Wh/km pe FTP75 și o rezervă de 15,2 % / 32,2 % pe P3; concluzia de proiectare nu se schimbă.
+
 | Mărime | Simulare | Calcul / țintă | Comentariu |
 |---|---|---|---|
 | 0–100 km/h (drum orizontal) | **3,74 s** | 3,66 s (P2) | diferența = inerția rotoarelor (neglijată în P2) |
@@ -99,8 +102,8 @@ sistemului, T_rec, n_max, harta de pierderi a PMSM-ului, randamentele convertoar
 | Accelerația maximă | **7,60 m/s²** | 7,59 m/s² (aderența, µ = 0,8) | limitată de aderență, nu de motor |
 | Pante 5 / 10 / 20 / 30 % | 0–100 în 4,00 / 4,31 / 5,13 / 6,34 s; v_max 322,8 / 297,6 / 251,7 / 213,4 km/h | — | `vehicul_performanta.json` |
 | Panta maximă la pornire | **78,7 %** | — | limitată de aderență (µ = 0,8) |
-| FTP75 (17,8 km) | **205 Wh/km** la baterie; 23,6 % din energie recuperată; eroare viteză ≤ 1,19 km/h | GT 63 real: 179–210 Wh/km (WLTP) | plauzibil |
-| Ciclul P3 complet (557 km, 50 km/h) | 3 motoare cuplate: **166,4 Wh/km**, SOC final **15,2 %**; un motor activ: **136,7 Wh/km**, SOC final **32,2 %** | rezerva cerută 30 % (P3 cu η = 0,8) | îndeplinit **numai cu decuplarea** motoarelor nefolosite |
+| FTP75 (17,8 km) | **201,5 Wh/km** la baterie; 24,1 % din energie recuperată; eroare viteză ≤ 1,19 km/h | GT 63 real: 179–210 Wh/km (WLTP) | plauzibil |
+| Ciclul P3 complet (557 km, 50 km/h) | 3 motoare cuplate: **163,3 Wh/km**, SOC final **17,1 %**; un motor activ: **135,6 Wh/km**, SOC final **32,8 %** | rezerva cerută 30 % (P3 cu η = 0,8) | îndeplinit **numai cu decuplarea** motoarelor nefolosite |
 | Pornirea cu PWM | i_q urmărește referința (< 10 %), i_d ≈ 0, Σi_abc ≈ 0, cuplul măsurat ≈ cel comandat | — | `pmsm_pornire.json` |
 | Ciclul P3 scurtat (model PMSM) | v_max 50,33 km/h, v final 0,00, U_dc 796,8…830,2 V, celulă −8,3…13,7 A, 42,4 Wh recuperați net | 50 km/h, 800 V, ≤ 60 A | `pmsm_ciclu.json` |
 | Încărcătorul | CC la 26,77 A (calcul 26,75 A), CV la 797,8 V (798 V), oprire sub 1,55 A | — | `incarcator.json` |
@@ -172,8 +175,8 @@ Ipotezele cursului rămân cele din curs (cerute de suport), dar sunt comentate:
 
 1. **Rezerva bateriei.** Cu toate cele 3 motoare cuplate la 50 km/h, pierderile de mers în gol ale motoarelor
    (fier + frecare, ≈ 0,7 kW fiecare) sunt comparabile cu puterea la roți (5,2 kW): consumul real este 166 Wh/km, nu
-   cel cu η = 0,8. Rămân 15,2 %, sub cei 30 % ceruți. Soluția AMG — decuplarea motoarelor nefolosite — este simulată
-   (un singur motor activ la viteză constantă): consumul scade la 136,7 Wh/km (−18 %) și rămân 32,2 %.
+   cel cu η = 0,8. Rămân 17,1 %, sub cei 30 % ceruți. Soluția AMG — decuplarea motoarelor nefolosite — este simulată
+   (un singur motor activ la viteză constantă): consumul scade la 135,6 Wh/km (−17 %) și rămân 32,8 %.
 2. **Pierderile în baterie la putere maximă.** La 571 kW din baterie: 835 A la 684 V → I²R = 55 kW (≈ 10 %), cădere de
    65 V; la U_bat = 475 V: 1 202 A, 113 kW și 39 A/celulă, cu tensiunea pe celulă coborând spre 2,5 V. Puterea maximă
    nu este disponibilă la SOC mic — o limită reală, comună tuturor bateriilor de mare putere.
