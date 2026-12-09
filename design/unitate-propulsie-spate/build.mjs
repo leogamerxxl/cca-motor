@@ -158,7 +158,7 @@ function phys(piece, name, shape, ride = piece) {
 function discOn(piece, name, s0, s1, r, opts = {}) {
   const { F = MF, rIn = 0, hole = false } = opts;
   const id = R.nameFor(name);
-  const paths = hole ? G.ringBand(s0, s1, rIn, r, F, P, { bevel: opts.bevel ?? 0 }) : G.disc(s0, s1, r, F, P, { bevel: opts.bevel ?? 0 });
+  const paths = hole ? G.ringBand(s0, s1, rIn, r, F, P, { bevel: opts.bevel ?? 0, ...(opts.open ? { hole: [s1, rIn] } : {}) }) : G.disc(s0, s1, r, F, P, { bevel: opts.bevel ?? 0 });
   const ride = opts.ride ?? piece;
   const shapes = (opts.shapes ?? [rIn ? A.ring(F, s0, s1, rIn, r) : A.disc(F, s0, s1, r)]).map((shape) => record({ ...shape, ...meta(piece, id, opts.meta), move: PIECES[ride].move, ride, piece }));
   const see = opts.see ? opts.see.map((shape) => ({ ...shape, name: id, owner: piece })) : shapes;
@@ -504,12 +504,13 @@ phys("capacS", "capacS.bearing", A.ring(MF, -72, -59, BR.d / 2 + 0.05, BR.D / 2)
 discOn("capacS", "capacS.resolver", GM.rearJoint, -47, 54, {
   rIn: 38,
   hole: true,
+  open: true,
   see: [A.ring(MF, GM.rearJoint, -47, 38, 54)],
   tone: "mid",
   bevel: 0.3,
   extra: Ln(G.circleOf(MF, -47, 38, P) + G.circleOf(MF, -47, 44, P), { tone: "lo" }) + Ln(G.spokesOf(MF, -47, 38, 44, 16, P), { tone: "lo" }) + Dots(G.dotsOf(MF, -47, 49, 16, P, { all: true, phase: TAU / 32 }), { size: 1.1, tone: "lo" }),
 });
-for (const deg of [30, 90, 150, 210, 270, 330]) prismOn("capacS", "capacS.web", rectPoly(deg, 60, 148, 4), GM.rearJoint, -50, { tone: "mid" });
+for (const deg of [30, 90, 150, 210, 270, 330]) prismOn("capacS", "capacS.web", rectPoly(deg, 54.2, 153, 4), GM.rearJoint, -50, { tone: "mid" });
 for (const deg of [60, 240]) {
   const F = G.frameOf(polar(0, 110, deg), [1, 0, 0], [0, 1, 0], [0, 0, 1]);
   discOn("capacS", "capacS.gallery", GM.rearJoint, -51, 8, { F, tone: "mid", bevel: 0.3, extra: voidOf(F, -51, 3.5) + Ln(G.circleOf(F, -51, 3.5, P), { tone: "lo" }) });

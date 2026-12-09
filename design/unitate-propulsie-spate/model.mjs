@@ -168,7 +168,7 @@ export function sayings() {
       putere: `${INVERTER.modules} × ${m.name} · ${ro(m.v)} V · ${m.a} A la ${m.tc} °C · ${INVERTER.sensor.replace("LEM ", "")} ${INVERTER.sensorA} A · Iq vârf ${ro(MOTOR_MODEL.Imax)} A`,
       carcasaInv: `cuvă + placă rece lichidă · conector HV ${ro(INVERTER.bus)} V c.c. cu cablurile lui · 2 furtune de lichid`,
       capacS: `capac spate · rulment ${BEARING.name} (ales) · statorul rezolverului · nervuri, galerii de ulei`,
-      rotorS: `rotor spate · ${MOTOR_MODEL.magnets} magneți N/S · p = ${MOTOR_MODEL.p} (ipoteză) · rotorul rezolverului`,
+      rotorS: `rotor spate · ${MOTOR_MODEL.magnets} magneți N/S · p = ${MOTOR_MODEL.p} (ipoteză)`,
       carcasa: `stator YASA · ${MOTOR_MODEL.slots} segmente SMC (număr ales), fără jug · Ø${YM720.diameter} × ${YM720.length} mm · ${YM720.mass} kg`,
       segment: `un segment: miez SMC + bobină concentrată · Kt ${ro(MOTOR_MODEL.Kt, 2)} N·m/A`,
       rotorF: `rotor față + arbore canelat · ${ro(YM720.peakTorque)} N·m vârf · ${ro(YM720.maxRpm)} rot/min max`,
