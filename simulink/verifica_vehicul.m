@@ -93,11 +93,18 @@ c=rezumat(out,pv);
 r=c; r.soc_final=out.soc.Data(end); r.rezerva_pct=100*r.soc_final;
 fprintf('Ciclul P3 complet: %.1f km, energie din baterie %.2f kWh, SOC final %.1f %%, consum %.1f Wh/km\n', ...
     c.distanta_km,c.energie_kWh,r.rezerva_pct,c.consum_Wh_km);
+% Optimizare: la viteză constantă mică un singur motor ajunge (5,2 kW la roți la 50 km/h); celelalte două se
+% decuplează (ca unitatea de decuplare DCU a AMG), deci pierderile lor de mers în gol dispar.
+pv1=pv; pv1.N=1;
+out1=simuleaza(mdl,pv1); c1=rezumat(out1,pv1);
+r.un_motor=c1; r.un_motor.rezerva_pct=100*out1.soc.Data(end);
+fprintf('Ciclul P3 complet cu un singur motor activ: SOC final %.1f %%, consum %.1f Wh/km\n',r.un_motor.rezerva_pct,c1.consum_Wh_km);
+assert(r.un_motor.rezerva_pct>r.rezerva_pct,'Decuplarea motoarelor trebuie să reducă consumul.');
 assert(c.distanta_km>550 && c.distanta_km<565,'Distanța ciclului P3: %.1f km.',c.distanta_km);
 assert(r.soc_final>0,'Bateria se descarcă înainte de sfârșitul ciclului P3.');
 figura=figure('Visible','off','Color','white','Position',[50 50 990 500]);
-yyaxis left; plot(out.distanta.Data/1e3,out.soc.Data*100); ylabel('SOC [%]');
-yyaxis right; plot(out.distanta.Data/1e3,out.P_bat.Data/1e3); ylabel('P baterie [kW]');
+plot(out.distanta.Data/1e3,out.soc.Data*100,out1.distanta.Data/1e3,out1.soc.Data*100); ylabel('SOC [%]');
+yline(30,'--','rezerva cerută 30 %'); legend('3 motoare cuplate','un motor activ (2 decuplate)','Location','southwest');
 xlabel('distanța [km]'); title('Ciclul P3 complet (50 km/h pe toată autonomia)'); grid on;
 exportgraphics(figura,fullfile(folder,'vehicul_autonomie_p3.png'),'Resolution',150); close(figura);
 scrie(folder,'vehicul_autonomie.json',r);

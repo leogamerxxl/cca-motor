@@ -1,0 +1,59 @@
+name: Vehicle-level model
+# Modelul la nivel de vehicul (Drive Cycle Source, Datasheet Battery, harta de pierderi C3): cicluri, performanțe pe
+# pante, autonomie. Separat de simscape.yml, ca o modificare aici să nu repornească testele lungi cu PMSM.
+on:
+  push:
+    paths:
+      - 'simulink/*vehicul*.m'
+      - 'simulink/parametri_tractiune.m'
+      - 'simulink/parametri_simulink.m'
+      - 'etapa*/matlab/**'
+      - 'etapa*/date/**'
+      - '.github/workflows/vehicul.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  vehicul:
+    # Modelul la nivel de vehicul, în job separat: rulează în paralel cu modelele PMSM și își publică jurnalul repede.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2023b
+          products: Simulink Simscape Simscape_Electrical Powertrain_Blockset
+      - name: Build the vehicle-level model (Drive Cycle Source, Datasheet Battery)
+        id: vbuild
+        if: ${{ !cancelled() }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_vehicul('construire')
+      - name: Vehicle model - FTP75 / WLTP drive cycles, consumption
+        if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_vehicul('cicluri')
+      - name: Vehicle model - full-throttle performance on 0-30 % slopes
+        if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_vehicul('performanta')
+      - name: Vehicle model - range on the complete P3 cycle (557 km)
+        if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_vehicul('autonomie')
+      - name: Commit the vehicle model and its results to the branch
+        if: ${{ !cancelled() && steps.vbuild.outcome == 'success' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          shopt -s nullglob
+          git add -f simulink/modele/cca_vehicul_YM720.slx
+          for f in simulink/rezultate/vehicul_*.json simulink/rezultate/vehicul_*.png; do git add -f "$f"; done
+          if ! git diff --cached --quiet; then
+            git commit -m "Vehicle model and results (MATLAB R2023b) from ${GITHUB_SHA::7}"
+            for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 10; done
+          fi
