@@ -113,7 +113,13 @@ switch kind
         blk('Vector dq0','simulink/Signal Routing/Mux','Inputs','3');
         wire('v_d','Vector dq0/1'); wire('v_q','Vector dq0/2'); wire('v_0','Vector dq0/3');
         blk('Park invers dq0->abc',[tr 'Inverse Park Transform'],'AxisAlignment','D-axis');
-        wire('Vector dq0','Park invers dq0->abc/1'); wire('Unghi electric','Park invers dq0->abc/2');
+        % Compensarea întârzierii digitale: tensiunea calculată acum se aplică în medie peste 1,5 perioade de
+        % eșantionare, când rotorul s-a rotit cu 1,5·ω_e·T_s (≈ 20° la 80 km/h) — fără compensare, axele d și q
+        % se cuplează și bucla de curent își pierde stabilitatea la viteză mare.
+        gain('Avans unghi','1.5*p.Ti','Viteza electrica');
+        blk('Unghi pentru PWM','simulink/Math Operations/Sum','Inputs','++');
+        wire('Unghi electric','Unghi pentru PWM/1'); wire('Avans unghi','Unghi pentru PWM/2');
+        wire('Vector dq0','Park invers dq0->abc/1'); wire('Unghi pentru PWM','Park invers dq0->abc/2');
         % Generatorul PWM nativ: tensiunile de referință abc [V] și Udc -> 6 porți (0/1) și unda de modulație.
         blk('Generator PWM trifazat','ee_sl_lib/Pulse Width Modulation/PWM Generator (Three-phase, Two-level)', ...
             'CPWMMode','SVM: space vector modulation','fsw','p.finv','Ts','p.Ts');
@@ -177,7 +183,7 @@ switch kind
         constant('Udc minim','1'); minmax('Udc pentru umplere','max',{'Udc','Udc minim'});
         blk('Raportare la Udc','simulink/Math Operations/Divide','Inputs','*/');
         wire('Ubat - u','Raportare la Udc/1'); wire('Udc pentru umplere','Raportare la Udc/2');
-        blk('Factori de umplere','simulink/Discontinuities/Saturation','UpperLimit','1','LowerLimit','0');
+        blk('Factori de umplere','simulink/Discontinuities/Saturation','UpperLimit','0.99','LowerLimit','0');   % domeniul blocului mediu
         wire('Raportare la Udc','Factori de umplere/1');
         if strcmp(varianta,'mediu')
             outputs({'D_sus'},{'Factori de umplere'});
