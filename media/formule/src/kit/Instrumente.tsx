@@ -89,10 +89,10 @@ export const Cadran: React.FC<{
 			})}
 			<line x1={0} y1={0} x2={ac.x} y2={ac.y} stroke={C.alb} strokeWidth={6} strokeLinecap="round" style={{filter: `drop-shadow(0 0 6px ${color})`}} />
 			<circle r={12} fill={color} />
-			<text y={r * 0.5} textAnchor="middle" fill={C.text} fontSize={54} fontFamily={FONT_TEXT} fontWeight={800} style={{fontVariantNumeric: 'tabular-nums'}}>
+			<text y={r * 0.74} textAnchor="middle" fill={C.text} fontSize={r * 0.34} fontFamily={FONT_TEXT} fontWeight={800} style={{fontVariantNumeric: 'tabular-nums'}}>
 				{afisaj ?? ro(value, zecimale)}
 			</text>
-			<text y={r * 0.5 + 34} textAnchor="middle" fill={C.textSlab} fontSize={26} fontFamily={FONT_TEXT} fontWeight={600}>
+			<text y={r * 0.74 + 30} textAnchor="middle" fill={C.textSlab} fontSize={24} fontFamily={FONT_TEXT} fontWeight={600}>
 				{unit}
 			</text>
 			{titlu ? (

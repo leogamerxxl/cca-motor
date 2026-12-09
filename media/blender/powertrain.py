@@ -716,7 +716,7 @@ def build_motor(M, root):
     obj("YM720_FrontCover", bm_finish(bm, "ME_YM720_FrontCover", [M["alu_dark"]]), s_fc, bevel_mm=0.7)
     for k in range(8):
         a = TAU * k / 8 + TAU / 16
-        obj(f"YM720_FrontFlange_Bolt_{k + 1:02d}", BOLT_M8, s_fc,
+        obj(f"YM720_FrontFlange_Bolt_{k + 1:02d}", BOLT_M6, s_fc,
             loc_mm=(167.0 * math.cos(a), 167.0 * math.sin(a), 35.0))
     bm = bmesh.new()
     bm_lathe(bm, [(24.4, g["boss"] - 0.2), (29.5, g["boss"] - 0.2), (29.5, g["boss"] + 2.5), (25.5, g["boss"] + 3.2),
@@ -794,9 +794,9 @@ def build_gearbox(M, root):
             (134.0, 128.0), (128.0, 140.0), (80.0, 142.0), (74.0, 146.0), (74.0, 152.0), (64.0, 152.0),
             (64.0, 136.0), (124.0, 132.0), (124.0, 79.0), (70.0, 79.0)]
     bm = bmesh.new(); bm_lathe(bm, prof, 160)
-    for k in range(12):
-        vs, _ = bm_box(bm, (0, 0, 0), (10.0, 5.0, 50.0))
-        xform(bm, vs, Rz(TAU * k / 12 + TAU / 24) @ T(136.0, 0, 101.0))
+    for k in range(8):  # axial stiffening fins on the bell
+        vs, _ = bm_box(bm, (0, 0, 0), (12.0, 7.0, 52.0))
+        xform(bm, vs, Rz(TAU * k / 8 + TAU / 16) @ T(137.0, 0, 101.0))
     obj("GB_Housing", bm_finish(bm, "ME_GB_Housing", [M["alu_dark"]]), s_h, bevel_mm=0.8)
     for k in range(8):
         a = TAU * k / 8
@@ -861,7 +861,7 @@ def build_gearbox(M, root):
             bevel_mm=0.4)
     for k in range(6):
         a = TAU * k / 6
-        obj(f"GB_OutputFlange_Bolt_{k + 1}", BOLT_M8, s_c, loc_mm=(62.0 * math.cos(a), 62.0 * math.sin(a), 164.0))
+        obj(f"GB_OutputFlange_Bolt_{k + 1}", BOLT_SMALL, s_c, loc_mm=(62.0 * math.cos(a), 62.0 * math.sin(a), 164.0))
     return asm
 
 
@@ -1558,7 +1558,7 @@ def build_studio(sc):
     me.transform(Matrix.Diagonal((1000.0, 1000.0, 1.0, 1.0)))
     fl = bpy.data.objects.new("Studio_InfiniteFloor", me)
     col.objects.link(fl)
-    m = mat("M_StudioFloor", (0.010, 0.010, 0.011), 0.0, 0.26, spec=0.45)
+    m = mat("M_StudioFloor", (0.006, 0.006, 0.007), 0.0, 0.30, spec=0.30)
     add_noise_bump(m, scale=3.0, strength=0.0, rough_var=0.06)
     # fade the floor colour into the black far away so the horizon disappears
     nt = m.node_tree; p = _p(m)
@@ -1659,7 +1659,7 @@ def build_lights_and_cameras(sc):
         area_light(col, "L_El_Fill", (0.2, -1.6, 0.5), etgt, 1.0, 1.0, 90.0, (1.0, 1.0, 1.0), 180),
     ]
     cams = {
-        "motor": look_cam(col, "CAM_Motor_Hero", (0.95, -1.05, 0.52), (0.07, 0.0, 0.19), 70.0, 5.6, (0.10, -0.12, 0.22)),
+        "motor": look_cam(col, "CAM_Motor_Hero", (0.78, -1.36, 0.70), (0.05, 0.0, 0.205), 60.0, 4.0, (0.05, -0.17, 0.22)),
         "motor_exploded": look_cam(col, "CAM_Motor_Exploded", (0.75, -2.25, 0.95), (0.13, 0.0, 0.2), 45.0, 8.0,
                                    (0.10, 0.0, 0.2)),
         "battery": look_cam(col, "CAM_Battery_Lineup", (1.45, 0.25, 0.62), (0.05, 2.75, 0.12), 40.0, 5.6,

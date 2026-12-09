@@ -71,8 +71,8 @@ TYRE_W_F = 0.275
 TYRE_W_R = 0.295
 
 XF0, XR0 = 1.950, -2.200       # where the main loft ends and the nose / tail caps begin
-CAP_F = dict(x0=XF0, sign=+1, L=0.505, zc=0.50, n=3.0, nz=2.4)   # nose -> x = 2.455
-CAP_R = dict(x0=XR0, sign=-1, L=0.395, zc=0.66, n=3.2, nz=4.0)   # tail -> x = -2.595
+CAP_F = dict(x0=XF0, sign=+1, L=0.505, zc=0.44, n=3.0, nz=2.3, nzl=6.0)   # nose -> x = 2.455
+CAP_R = dict(x0=XR0, sign=-1, L=0.395, zc=0.62, n=3.2, nz=4.0, nzl=6.0)   # tail -> x = -2.595
 
 # Battery floor-pack envelope (between the axles, under the cabin floor)
 PACK_X = (-1.040, 1.000)
@@ -184,12 +184,18 @@ def body_main(x, th):
 
 def body_cap(cap, phi, th):
     """Nose / tail cap: the end ring is swept along x and shrunk towards (0, zc)
-    with super-elliptic laws -> rounded plan corners and a crisp-ish leading edge."""
+    with super-elliptic laws -> rounded plan corners.  The upper half rolls over
+    softly (exponent nz) while the lower half keeps a crisp, near-vertical fascia
+    down to the splitter / diffuser edge (exponent nzl); the exponent is blended
+    smoothly across zc so the surface stays C1."""
     y, z = ring_yz(body_params(cap["x0"]), th)
     s, c = math.sin(phi), max(math.cos(phi), 0.0)
     x = cap["x0"] + cap["sign"] * cap["L"] * s ** (2.0 / cap["n"])
     ky = c ** (2.0 / cap["n"])
-    kz = c ** (2.0 / cap["nz"])
+    w = min(max((z - cap["zc"] + 0.09) / 0.18, 0.0), 1.0)
+    w = w * w * (3 - 2 * w)
+    nz = cap["nzl"] * (1 - w) + cap["nz"] * w
+    kz = c ** (2.0 / nz)
     return (x, y * ky, cap["zc"] + (z - cap["zc"]) * kz)
 
 
@@ -287,8 +293,11 @@ def ring_thetas(nq=48):
 # =============================================================================
 # 4. MESH / OBJECT HELPERS
 # =============================================================================
+COLL = {"cur": None}       # collection new objects go to (set per assembly in build())
+
+
 def link(obj, parent=None, coll=None):
-    (coll or bpy.context.scene.collection).objects.link(obj)
+    (coll or COLL["cur"] or bpy.context.scene.collection).objects.link(obj)
     if parent is not None:
         obj.parent = parent
     return obj
@@ -1250,7 +1259,7 @@ def clear_scene():
     for ob in list(bpy.data.objects):
         bpy.data.objects.remove(ob, do_unlink=True)
     for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras,
-                 bpy.data.node_groups, bpy.data.worlds, bpy.data.images):
+                 bpy.data.node_groups, bpy.data.worlds, bpy.data.images, bpy.data.collections):
         for d in list(coll):
             coll.remove(d)
 
@@ -1261,6 +1270,13 @@ def build():
     M = build_materials()
     log("materials ok")
 
+    def mkcoll(name):
+        c = bpy.data.collections.new(name)
+        bpy.context.scene.collection.children.link(c)
+        return c
+
+    car_coll, studio_coll, cam_coll = mkcoll("CAR"), mkcoll("STUDIO"), mkcoll("CAMERAS")
+    COLL["cur"] = car_coll
     root = new_empty("CAR_ROOT", (0, 0, 0), kind="ARROWS", size=1.0)
     shell = new_empty("CAR_SHELL_ASM", (0, 0, 0), root)
     wheels = new_empty("CAR_WHEELS_ASM", (0, 0, 0), root)
@@ -1297,13 +1313,20 @@ def build():
     root["wheelbase_m"] = WHEELBASE
     root["tyre_radius_m"] = TYRE_R
 
+    COLL["cur"] = studio_coll
     studio = new_empty("STUDIO_ASM", (0, 0, 0))
-    build_studio(M, studio)
+    _, lights = build_studio(M, studio)
+    # light linking: rim + kicker lights only touch the car (no floor hot-spots / reflections);
+    # strips and key also light the floor -> soft pool under the car
+    for k in ("rim_l", "rim_r", "kick"):
+        lights[k].light_linking.receiver_collection = car_coll
     build_world()
+    COLL["cur"] = cam_coll
     camroot = new_empty("CAMERAS_ASM", (0, 0, 0))
     cams = build_cameras(camroot)
     bpy.context.scene.camera = cams["CAM_hero_34"]
     wire_xray_drivers(root)
+    COLL["cur"] = None
     log("studio + cameras ok")
     return root
 

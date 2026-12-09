@@ -122,25 +122,30 @@ export const Aer: React.FC = () => {
 	const zoom = track(f, [
 		[0, 1],
 		[TMAX, 1.03],
-		[T_ZBOR + 4, 1.08, E.out],
+		[T_ZBOR + 4, 1.05, E.out],
 		[359, 1.0, E.inOut],
 	]);
 
 	// —— Volt: împinge mașina, apoi e suflat înapoi ——
-	const mana = {x: CAR_X - 252 * CAR_S + 4, y: SOL - 70 * CAR_S};
-	const lean = f < T_START ? track(f, [[0, 22], [T_START - 14, 22], [T_START - 4, 8, E.out], [T_START, 30, E.out]]) : 30 + 7 * Math.log2(Math.max(1, r));
+	const mana = {x: CAR_X - 252 * CAR_S + 6, y: SOL - 64 * CAR_S};
+	const lean = f < T_START
+		? track(f, [[0, 34], [T_START - 16, 34], [T_START - 6, 20, E.out], [T_START, 46, E.out]])
+		: Math.min(64, 46 + 4.5 * Math.log2(Math.max(1, r)));
 	const tremur = f > T200 && f < T_ZBOR ? (random(`tr${f}`) - 0.5) * 6 : 0;
 	const tr = (lean * Math.PI) / 180;
-	const umar = {x: mana.x - 60, y: mana.y - 6};
-	const hipImp = {x: umar.x - 83 * Math.sin(tr) + tremur, y: umar.y + 83 * Math.cos(tr) + (f < T_START ? squashAt(f, T_START - 10, 14, 10) : 0)};
-	const picioare = f >= T_START ? picioareImpingere(faza, hipImp.x, SOL, 150, 30, 26) : {lFoot: {x: hipImp.x - 40, y: SOL}, rFoot: {x: hipImp.x + 10, y: SOL}};
+	const umar = {x: mana.x - 70, y: mana.y - 40};
+	const hipImp = {x: umar.x - 83 * Math.sin(tr) + tremur, y: umar.y + 83 * Math.cos(tr)};
+	const picioare =
+		f >= T_START
+			? picioareImpingere(faza, hipImp.x, SOL, 150, 30, 20)
+			: {lFoot: {x: hipImp.x - 70, y: SOL}, rFoot: {x: hipImp.x + 14, y: SOL}};
 
 	const voltZbor = (ff: number) => {
 		// traiectorie balistică de la poziția de împingere până la aterizare
 		const t = Math.min(1, Math.max(0, (ff - T_ZBOR) / (T_ATERIZARE - T_ZBOR)));
 		const x0 = hipImp.x;
 		const x = x0 + (190 - x0) * E.out(t);
-		const y = (umar.y + 60) * (1 - t) + (SOL - 38) * t - Math.sin(t * Math.PI) * 260;
+		const y = (umar.y + 60) * (1 - t) + (SOL - 38) * t - Math.sin(t * Math.PI) * 120;
 		const rot = -560 * E.out(t);
 		return {x, y, rot};
 	};
@@ -176,8 +181,8 @@ export const Aer: React.FC = () => {
 		]);
 		const scutura = ff > T_ATERIZARE + 30 && ff < T_ATERIZARE + 48 ? Math.sin((ff - T_ATERIZARE) * 1.6) * 16 : 0;
 		const p = trackObj(ridicare, [
-			[0, {x: 190, y: SOL - 22, torso: -88, head: 0, lua: -150, lla: 20, rua: -120, rla: -30, lul: 70, lll: 20, rul: 95, rll: -10}],
-			[1, {x: 190, y: SOL - 20, torso: -12, head: scutura, lua: -40, lla: 40, rua: 30, rla: -30, lul: 84, lll: -60, rul: 96, rll: -40}],
+			[0, {x: 190, y: SOL - 14, torso: -84, head: 10, lua: -150, lla: 30, rua: -120, rla: -40, lul: 150, lll: -30, rul: 125, rll: -20}],
+			[1, {x: 190, y: SOL - 12, torso: -16, head: scutura, lua: -30, lla: 0, rua: 30, rla: 40, lul: 82, lll: -6, rul: 86, rll: -28}],
 		]);
 		return <Omulet p={p} scale={1.3} spark frame={ff} squash={squashAt(ff, T_ATERIZARE, 0.4, 8)} />;
 	};
@@ -205,7 +210,7 @@ export const Aer: React.FC = () => {
 	return (
 		<AbsoluteFill>
 			<Fundal dx={-d * 0.15} />
-			<Camera x={cam.x} y={cam.y} rot={cam.r} zoom={zoom} cx={700} cy={760}>
+			<Camera x={cam.x} y={cam.y} rot={cam.r} zoom={zoom} cx={900} cy={720}>
 				<Lume>
 					{/* drumul */}
 					<line x1={-200} y1={SOL} x2={2200} y2={SOL} stroke={C.gri} strokeWidth={4} />
@@ -221,7 +226,7 @@ export const Aer: React.FC = () => {
 					{renderVolt(f)}
 					<Impact frame={f} la={TMAX} x={nas} y={SOL - 90} r={150} color={C.alb} n={14} />
 					<Impact frame={f} la={T_ATERIZARE} x={190} y={SOL - 10} r={90} color={C.cyan} />
-					<Cadran x={1640} y={420} r={150} value={v} max={340} pas={20} etichetePas={80} unit="km/h" color={C.cyan} />
+					<Cadran x={1712} y={486} r={124} value={v} max={340} pas={20} etichetePas={80} unit="km/h" color={C.cyan} />
 				</Lume>
 			</Camera>
 
@@ -243,7 +248,7 @@ export const Aer: React.FC = () => {
 				}}
 			/>
 			{/* Ce înseamnă fiecare simbol */}
-			<div style={{position: 'absolute', left: 0, right: 0, top: 268, display: 'flex', justifyContent: 'center', gap: 46, fontSize: 36, fontFamily: 'Inter', fontWeight: 600, color: C.textSlab}}>
+			<div style={{position: 'absolute', left: 0, right: 0, top: 268, display: 'flex', justifyContent: 'center', gap: 40, fontSize: 33, fontFamily: 'Inter', fontWeight: 600, color: C.textSlab}}>
 				{[
 					{k: 'rho', el: <><Mv color={C.text}>ρ</Mv> densitatea aerului {ro(date.constante.rho, 3)} kg/m³</>, t: 50},
 					{k: 'S', el: <><Mv color={C.text}>S</Mv> aria frontală {ro(date.vehicul.S, 2)} m²</>, t: 60},
@@ -264,7 +269,7 @@ export const Aer: React.FC = () => {
 				const a = aparitie(f, p.t);
 				const stamp = aparitie(f, p.t + 4);
 				return (
-					<div key={i} style={{position: 'absolute', left: 90, top: 360 + i * 62, display: 'flex', alignItems: 'center', gap: 18, opacity: a.o, scale: `${a.s}`, transformOrigin: 'left center'}}>
+					<div key={i} style={{position: 'absolute', left: 90, top: 338 + i * 58, display: 'flex', alignItems: 'center', gap: 18, opacity: a.o, scale: `${a.s}`, transformOrigin: 'left center'}}>
 						<span style={{fontFamily: 'Inter', fontWeight: 600, fontSize: 38, color: C.textSlab, width: 190, textAlign: 'right', fontVariantNumeric: 'tabular-nums'}}>
 							{ro(p.v, 0)} km/h
 						</span>
@@ -298,7 +303,7 @@ export const Aer: React.FC = () => {
 			<FlashEcran frame={f} la={[TMAX]} />
 			<Titlu frame={f} nr={1} text="Rezistența aerului" />
 			<Concluzie frame={f} la={T_ATERIZARE + 12} size={40}>
-				La <b style={{color: C.cyan}}>{ro(A.vmax_kmh, 0)} km/h</b> aerul cere <b style={{color: C.amber}}>{ro(A.Fra_vmax, 0)} N</b> ⇒ <Vi b="F" s="ra" />⋅<Mv>v</Mv> ≈{' '}
+				La <b style={{color: C.cyan}}>{ro(A.vmax_kmh, 0)} km/h</b> aerul cere <b style={{color: C.amber}}>{ro(A.Fra_vmax, 0)} N</b> ⇒ <Vi b="F" s="ra" /> <Mn>⋅</Mn> <Mv>v</Mv> ≈{' '}
 				<b style={{color: C.magenta}}>{ro((A.P_aer_vmax ?? 0) / 1000, 0)} kW</b> doar pentru aer.
 				<br />
 				De aceea <Vi b="v" s="max" /> dimensionează puterea nominală <b style={{color: C.amber}}>P<sub>n</sub> = {ro(date.tractiune.P_n / 1000, 0)} kW</b>.

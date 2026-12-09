@@ -63,7 +63,7 @@ const BED = { x: -140, y: -200, w: 280, d: 455, r: 10 };
 const BED_H = 24;
 const FOOT_H = 8;
 const BOX = { x: -46, y: -40, w: 38, d: 80, r: 2 }; // soclul cutiei de borne, în plan
-const BOX_Z = [350, 382];
+const BOX_Z = [356, 382];
 const LID_H = 24;
 const OIL = [
   { name: "intrare", s: -21, deg: -5, reach: 223 },
