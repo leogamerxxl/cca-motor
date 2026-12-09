@@ -61,7 +61,7 @@ const BED_H = 24;
 const FOOT_H = 8;
 const FEET_S = [-40, 8];
 const BOX = { x: -46, y: -34, w: 38, d: 68, r: 2 }; // cutia de borne, în plan
-const BOX_Z = [350, 372];
+const BOX_Z = [358, 376];
 const LID_H = 24;
 const OIL = [
   { name: "intrare", s: -21, deg: -5, reach: 223 },
@@ -117,6 +117,8 @@ const S = (paths, style) => k.solidSvg(paths, style);
 const Ln = (d, style) => k.lineSvg(d, style);
 const Dots = (points, style) => k.dotsSvg(points, style);
 const Faded = (list, style) => k.fadedSvg(list, style);
+// a ring band whose fill keeps its hole (the hole circle is part of the fill path)
+const SR = (paths, style) => S(paths, style).replace('class="iso-fill"', 'class="iso-fill" fill-rule="evenodd"');
 const FADE = [0.04, 0.42];
 const shadeFill = (d, shade = 1) => (d ? `<path class="iso-shade" data-shade="${shade}" d="${d}"/>` : "");
 const voidFill = (d) => (d ? `<path class="ym-void" d="${d}"/>` : "");
@@ -200,10 +202,10 @@ back.push(Ln([0, 1, 2].map((i) => k.lineOnTop([PLATE.x + 8, PLATE.y + 23 + i * 6
 back.push(Dots(k.corners(PLATE, 3.6).map(([x, y]) => at([x, y, 1])), { size: 0.45 }));
 // rest pads under the housing feet, bolted to the bed
 for (const s of FEET_S) {
-  const pad = { x: s - 18, y: -84, w: 36, d: 168, r: 2 };
+  const pad = { x: s - 18, y: -62, w: 36, d: 124, r: 2 };
   back.push(S(k.slabOf(pad, 0, 14, P, 3, 0.6), { tone: "mid", inner: Ln(k.sideSeam(pad, 7, P, 3), { tone: "faint" }) }));
   record(A.slab(pad, 0, 14, { name: "stand.pad" }, 3));
-  for (const [x, y] of byDepth([[s - 10, -74], [s + 10, -74], [s - 10, 74], [s + 10, 74]])) {
+  for (const [x, y] of byDepth([[s - 10, -50], [s + 10, -50], [s - 10, 50], [s + 10, 50]])) {
     back.push(S(k.extrude(hexagon(4.2).map(([u, v]) => [x + u, y + v]), 14, 3.4, P, { bevel: 0.25 }), { tone: "hi" }) + Ln(k.ring(x, y, 2.2, 17.4, P, 12), { tone: "faint" }));
     record(A.extruded(hexagon(4.2).map(([u, v]) => [x + u, y + v]), 14, 3.4, { name: "stand.pad-bolt" }));
   }
@@ -219,6 +221,7 @@ const OUTER = [
   [-49.5, GEOM.shellR],
   [-47, GEOM.shellR], [-47, GEOM.ribR], [-43, GEOM.ribR], [-43, GEOM.shellR],
   [-40, GEOM.shellR], [-40, GEOM.ribR], [-36, GEOM.ribR], [-36, GEOM.shellR],
+  [-9.5, GEOM.shellR], [-9.5, GEOM.ribR], [-7.5, GEOM.ribR], [-7.5, GEOM.shellR],
   [19, GEOM.shellR],
   [19, GEOM.envelopeR],
   [S1, GEOM.envelopeR],
@@ -235,15 +238,15 @@ const toothAt = (kk) => Math.PI / 2 - kk * SLOT;
   const owner = "carcasa.body";
   // feet: cast into the shell, their tops buried in it
   for (const s of FEET_S) {
-    const foot = { x: s - 12, y: -70, w: 24, d: 140, r: 2 };
-    parts.carcasa.push(S(k.slabOf(foot, 14, 42, P, 3, 0.5), { tone: "mid" }));
-    shapes.push(record(A.slab(foot, 14, 42, { name: "carcasa.foot", owner }, 3)));
+    const foot = { x: s - 12, y: -35, w: 24, d: 70, r: 2 };
+    parts.carcasa.push(S(k.slabOf(foot, 14, 28.2, P, 3, 0.5), { tone: "mid" }));
+    shapes.push(record(A.slab(foot, 14, 28.2, { name: "carcasa.foot", owner }, 3)));
   }
   // the shell: outer profile closed to the axis (its cavity opens away from the viewer)
   const shell = G.solidOf(OUTER, AX, P, { bevel: 0 });
   const mountHoles = Array.from({ length: 12 }, (_, i) => G.circleOf(G.frameOf(ax(S1, 168.2, i * 30 + 15), AX.a, AX.u, AX.v), 0, 2.9, P, 16)).join("");
   const mountHoleRim = Ln(mountHoles, { tone: "lo" });
-  parts.carcasa.push(S(shell, { tone: "mid", inner: Ln(G.arcOf(AX, 0, GEOM.shellR, P), { tone: "faint" }) }) + shadeFill(mountHoles, 0) + mountHoleRim);
+  parts.carcasa.push(S(shell, { tone: "mid" }) + shadeFill(mountHoles, 0) + mountHoleRim);
   shapes.push(record(A.body(AX, HOUSING, { name: "carcasa.body", owner })));
   // front face of the stator: potting, 18 coils, 18 SMC pole shoes, the hub, the oil spray ring
   const potting = G.circleOf(AX, S1, GEOM.boreR, P) + G.circleOf(AX, S1, GEOM.hubR, P);
@@ -275,6 +278,15 @@ const toothAt = (kk) => Math.PI / 2 - kk * SLOT;
     shapes.push(record(A.disc(F, GEOM.shellR - 2, 171, OIL_PAD, { name: "carcasa.oil-pad", owner, seated: true })));
     oil.F = F;
   }
+  // lifting eye on top: a saddle pad and a ring standing across the axis
+  {
+    const F = G.frameAlong([10, 0, ZC], [0, 0, 1]);
+    parts.carcasa.push(S(G.saddleOf(F, 7, GEOM.shellR, 167, P), { tone: "mid" }));
+    shapes.push(record(A.disc(F, GEOM.shellR - 1, 167, 7, { name: "carcasa.eye-pad", owner, seated: true })));
+    const EF = G.frameOf([10, 0, ZC + 177], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
+    parts.carcasa.push(SR(G.ringBand(-3, 3, 6, 11, EF, P, { hole: [3, 6], bevel: 0.3 }), { tone: "mid" }));
+    shapes.push(ringShape(EF, -3, 3, 6, 11, { name: "carcasa.eye", owner }));
+  }
   const svg =
     `<g data-part="carcasa">${parts.carcasa.slice(0, 2).join("")}${parts.carcasa[2]}</g>` +
     `<g data-part="stator">${parts.stator.join("")}</g>` +
@@ -289,7 +301,7 @@ const toothAt = (kk) => Math.PI / 2 - kk * SLOT;
   const items = [];
   const shapes = [];
   const cap = G.ringBand(S1, S1 + 3, 36, 64, AX, P, { bevel: 0.4, hole: [S1 + 3, 36] });
-  items.push(S(cap, { tone: "hi", inner: Ln(G.circleOf(AX, S1 + 3, 40, P), { tone: "faint" }) }));
+  items.push(SR(cap, { tone: "hi", inner: Ln(G.circleOf(AX, S1 + 3, 40, P), { tone: "faint" }) }));
   shapes.push(ringShape(AX, S1, S1 + 3, 36, 64, { name: "arbore.cap" }));
   // bearing seal lips seen in the gap between the neck and the cap
   items.push(Ln(G.circleOf(AX, S1, 33, P), { tone: "faint" }));
@@ -359,7 +371,7 @@ function rotor(piece, sign) {
     parts.push(S(rr, { tone: "mid" }));
     shapes.push(ringShape(AX, -YOKE1 - 5, -YOKE1, 20, 40, { name: `${piece}.resolver-rotor`, owner: id }));
     parts.push(S(yoke, { tone: "mid" }));
-    parts.push(S(bandPaths, { tone: "mid" }));
+    parts.push(SR(bandPaths, { tone: "mid" }));
     const clip = `ym-clip-${piece}`;
     parts.push(`<clipPath id="${clip}"><path d="${G.circleOf(AX, sm0, 150.6, P, 96)}"/></clipPath><g clip-path="url(#${clip})">${magnets.map((m) => m.svg).join("")}</g>`);
     parts.push(shadeFill(pockets, 1) + Ln(pockets, { tone: "lo" }) + shadeFill(holes, 0) + Ln(holes, { tone: "lo" }) + Ln(G.circleOf(AX, sm1, GEOM.flangeR, P), { tone: "faint" }));
@@ -448,14 +460,14 @@ const SPLINE_SVG = Array.from({ length: SPLINE_FRAMES }, (_, i) => splineFrame((
     shapes.push(record(A.prism(AX, poly, GEOM.rearJoint, -50.5, { name: "capacS.rib", owner })));
   }
   ribList.sort((a, b) => a.depth - b.depth);
-  parts.push(...ribList.map((r) => r.svg), S(ring, { tone: "mid" }));
+  parts.push(...ribList.map((r) => r.svg), SR(ring, { tone: "mid" }));
   shapes.push(ringShape(AX, GEOM.rearJoint, -50.5, 112, 118, { name: "capacS.ring", owner }));
   parts.push(Ln(G.circleOf(AX, GEOM.rearJoint, 140, P), { tone: "faint" }));
   // centring spigot that enters the housing bore
-  parts.push(S(G.ringBand(GEOM.rearJoint, -50, 153, 157.2, AX, P, { hole: [-50, 153] }), { tone: "mid" }));
+  parts.push(SR(G.ringBand(GEOM.rearJoint, -50, 153, 157.2, AX, P, { hole: [-50, 153] }), { tone: "mid" }));
   shapes.push(ringShape(AX, GEOM.rearJoint, -50, 153, 157.2, { name: "capacS.spigot", owner }));
   // resolver stator: a ring with 12 coils facing the resolver rotor on the rear rotor
-  parts.push(S(G.ringBand(GEOM.rearJoint, -49.6, 26, 46, AX, P, { hole: [-49.6, 26], bevel: 0.3 }), { tone: "hi" }));
+  parts.push(SR(G.ringBand(GEOM.rearJoint, -49.6, 26, 46, AX, P, { hole: [-49.6, 26], bevel: 0.3 }), { tone: "hi" }));
   shapes.push(ringShape(AX, GEOM.rearJoint, -49.6, 26, 46, { name: "capacS.resolver", owner }));
   const resolverCoils = [];
   for (let i = 0; i < 12; i++) {
