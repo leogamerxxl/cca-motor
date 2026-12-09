@@ -111,7 +111,7 @@ MOD = dict(L=760.0, W=212.0, H=82.0, rows=10, perRow=31, pitch=22.4, rowPitch=22
            topBar=82.0, endPlate=10.0)
 # design/pachet-baterie/model.mjs (GEOM × 4 mm) + design/grup-propulsie (PACK.size 2340 × 1712 × 140)
 PACK = dict(L=2340.0, W=1712.0, H=140.0, rows=10, slot=216.0, cross=12.0, lane=40.0, channel=64.0,
-            endGap=4.0, wall=16.0, floor=12.0, sillH=96.0, lidH=32.0)
+            endGap=4.0, wall=16.0, floor=12.0, sillH=96.0, lidH=32.0, ground=130.0)
 # design/grup-propulsie/model.mjs (CAR, TYRE): ampatament 3040, ecartamente 1680 / 1650, 265/35 R21, 305/30 R21
 CAR = dict(wheelbase=3040.0, trackF=1680.0, trackR=1650.0, rim=21 * 25.4 / 2,
            tyreF=dict(w=265.0, r=(21 * 25.4 + 2 * 265 * 0.35) / 2), tyreR=dict(w=305.0, r=(21 * 25.4 + 2 * 305 * 0.30) / 2),

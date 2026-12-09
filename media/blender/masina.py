@@ -1453,7 +1453,7 @@ def render_verificare(root, m):
     sc.render.resolution_x, sc.render.resolution_y = 960, 540
     sc.cycles.samples = 16
     sc.use_nodes = False
-    views = [("fata", Vector((1, 0, 0)), 2.3), ("profil", Vector((0, -1, 0)), 5.5),
+    views = [("fata", Vector((1, 0, 0)), 3.0), ("profil", Vector((0, -1, 0)), 5.5),
              ("sus", Vector((0, 0, 1)), 5.5), ("34", Vector((1, -1.1, 0.7)).normalized(), 5.8)]
     c = Vector((0.5 * (m["x_min"] + m["x_max"]), 0, 0.72))
     tiles = []
