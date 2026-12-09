@@ -860,7 +860,8 @@ def build_materials():
     M["far_interior"] = S("MAT_far_interior", (0.10, 0.10, 0.11), 0.18, 0.9)
     M["stop_aprins"] = mat_lamp("MAT_stop_aprins", (1.0, 0.012, 0.008), 4.0, lens=(0.25, 0.0, 0.0))
     M["stop_drl"] = mat_lamp("MAT_stop_drl", (1.0, 0.02, 0.012), 7.0, lens=(0.3, 0.0, 0.0))
-    M["stop_frana"] = mat_lamp("MAT_stop_frana", (1.0, 0.015, 0.01), 1.5, lens=(0.2, 0.0, 0.0))
+    # frâna + stopul central (CHMSL) sunt stinse (mașina stă pe loc): doar lentilă roșie închisă
+    M["stop_frana"] = mat_lamp("MAT_stop_frana", (1.0, 0.015, 0.01), 0.0, lens=(0.12, 0.004, 0.003))
     M["rosu_lentila"] = S("MAT_rosu_lentila", (0.30, 0.005, 0.004), 0.08, coat=1.0)
     M["rosu_inchis"] = S("MAT_rosu_inchis", (0.05, 0.003, 0.003), 0.15, coat=1.0)
     M["chihlimbar_stins"] = S("MAT_chihlimbar_stins", (0.30, 0.10, 0.01), 0.12, coat=1.0)
@@ -1181,8 +1182,8 @@ def build_studio_tunel():
     # Lămpi liniare suspendate în stânga-sus a cadrului CAM_erou_34, care se pierd în adâncime
     ang = math.atan2(right.y, right.x)
     for i in range(7):
-        p = cl + d * (4.6 + 3.2 * i) - right * (2.3 + 0.45 * i)
-        area("STRIP_%d" % i, coll, (p.x, p.y, 3.1), (0, 0, ang), 1.7, 0.06, 14.0,
+        p = cl + d * (5.4 + 3.2 * i) - right * (2.4 + 0.45 * i)
+        area("STRIP_%d" % i, coll, (p.x, p.y, 3.0), (0, 0, ang), 1.7, 0.06, 14.0,
              color=(1.0, 0.98, 0.95), spread=180.0, camera=True)
     # benzi lungi deasupra mașinii (invizibile în cameră): liniile de reflexie pe capotă / plafon
     for i, y in enumerate((-0.55, 0.55)):
@@ -1241,6 +1242,19 @@ def build_studio_negru():
     o = area("N_KICK_fata", coll, (5.4, 0.0, 0.5), (0, 0, 0), 2.0, 0.5, 10.0, spread=60.0,
              only_car=True)
     aim(o, (1.6, 0, 0.4))
+    # Doar pentru X-ray: două lumini de contur legate (light linking) EXCLUSIV de roți, frâne și
+    # suspensie -> jantele / anvelopele capătă reflexii fără ca învelișul transparent să le vadă.
+    rx = bpy.data.collections.new("RX_roti_suspensie")
+    for o in bpy.data.collections["MASINA"].objects:
+        if o.type == "MESH" and (o.get("fbx") in SUSPENSIE or
+                                 o.name.startswith(("janta_", "anvelopa_", "disc_", "etrier_"))):
+            rx.objects.link(o)
+    for sgn in (+1, -1):
+        o = area("X_RIM_%s" % ("st" if sgn > 0 else "dr"), coll, (1.5, sgn * 4.0, 1.2), (0, 0, 0),
+                 4.5, 1.2, 60.0, spread=80.0)
+        aim(o, (0.0, 0, 0.35))
+        o.light_linking.receiver_collection = rx
+        o["doar_xray"] = 1
     return coll
 
 
@@ -1362,7 +1376,7 @@ CAMS = {
     # (botul spre stânga cadrului => se vede flancul STÂNG al mașinii, +Y)
     "erou_34": ((4.30, 3.40, 0.52), (0.25, 0.05, 0.66), 30.0, 2.8, (1.70, 0.95, 0.45)),
     # sus: 3/4 spate, de sus, ca 2.webp (spatele spre stânga-jos => flancul DREPT, -Y)
-    "sus_34": ((-4.85, -4.30, 3.85), (0.25, 0.10, 0.40), 46.0, 4.0, (-0.6, -0.7, 0.7)),
+    "sus_34": ((-4.85, -4.30, 3.85), (0.05, 0.05, 0.36), 43.0, 4.0, (-0.6, -0.7, 0.7)),
     # profil: lateral dreapta, botul spre dreapta cadrului
     "profil": ((0.0, -8.6, 0.74), (0.0, 0.0, 0.66), 50.0, 5.6, (0.0, -1.0, 0.6)),
     # x-ray: 3/4 față, de sus
@@ -1514,6 +1528,9 @@ def render_view(cam, look, studio, M, paints, xr, glare):
     for c in ("STUDIO_" + s for s in STUDIOS):
         for o in bpy.data.collections[c].objects:
             if o.type == "LIGHT":
+                if o.get("doar_xray"):
+                    o.hide_render = not is_x
+                    continue
                 o.visible_glossy = (not is_x) and o.get("glossy_ok", True)
     g1, g2 = glare
     g1.mix = -1.0 + (0.35 if is_x else 0.30)
