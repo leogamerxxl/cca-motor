@@ -23,7 +23,7 @@ const ro = M.ro;
 // ------------------------------------------------------------------ layout (1 unitate = 4 mm)
 const GM = M.GEOM;
 const W = 1000;
-const H = 840;
+const H = 860;
 const AZ = 30;
 const EL = 38;
 const X_IN = 200; // fața interioară a longeronului
@@ -102,20 +102,19 @@ function mapper(side, row) {
 
 // ------------------------------------------------------------------ explode
 const PIECES = {
-  lid: { name: "Capac", move: [-330, -280, 40] },
-  bdu: { name: "BDU: contactoare, siguranță, pirosiguranță", move: [0, 0, 30] },
-  bducover: { name: "", move: [0, 0, 62] },
+  lid: { name: "Capac", move: [-440, -150, 40] },
+  bdu: { name: "BDU: contactoare, siguranță, pirosiguranță", move: [0, 0, 0] },
   bms: { name: "BMS master + punte BQ79600", move: [0, 0, 0] },
   modules: { name: "19 module 10s31p", move: [0, 0, 0] },
-  slave: { name: "Bare de celule + BMS slave (modulul 2)", move: [0, 0, 44] },
-  cell: { name: "Celula Molicel P50B", move: [0, 0, 24] },
+  slave: { name: "Bare de celule + BMS slave (modulul 2)", move: [0, 0, 86] },
+  cell: { name: "Celula Molicel P50B", move: [0, 0, 30] },
   links: { name: "Bare HV între module + lanț daisy", move: [0, 0, 0] },
   cooling: { name: "Răcire cu ulei dielectric", move: [0, 0, 0] },
   tray: { name: "Cuvă + cadru anti-impact", move: [0, 0, 0] },
 };
 const WAIT = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8"];
 for (const id of WAIT) PIECES[id] = { name: "", move: [0, 0, 0] };
-const STAGGER = ["lid", ...WAIT, "bducover", "bdu", "slave", "cell", "bms", "modules", "links", "cooling", "tray"];
+const STAGGER = ["lid", ...WAIT, "bdu", "slave", "cell", "bms", "modules", "links", "cooling", "tray"];
 const SPRING = { stagger: 0.05, stiffness: 64, damping: 14.2, substeps: 4 };
 const ORDER = ["lid", "bdu", "bms", "modules", "slave", "cell", "links", "cooling", "tray"];
 
@@ -645,7 +644,9 @@ const BDU_Y0 = BDU.y;
 const BDU_Y1 = BDU.y + BDU.d;
 const BDU_H = 21.5;
 const L1 = [19.5, 20.3];
-const AXIS_Y = 273;
+const AXIS_Y = 250;
+const CONT_Y = 268;
+const IN_Y = 278.925;
 const AXIS_Z = 6;
 {
   const piece = "bdu";
@@ -661,15 +662,16 @@ const AXIS_Z = 6;
   for (const [nm, plan] of walls) block(piece, nm, plan, 0, BDU_H, { tone: "mid" }, { steps: 2, bevel: 0.25 });
 
   // bornele de intrare: + (de la modulul 19) pe peretele stâng, − (de la modulul 1) pe peretele din spate
-  block(piece, "bdu.in-pos", { x: 5.5, y: AXIS_Y + 5.9 - 2, w: 3.5, d: 4, r: 0.4 }, 12, Z_POST, { tone: "hi" }, { steps: 2, bevel: 0.2 });
+  block(piece, "bdu.in-pos", { x: 5.5, y: IN_Y - 2, w: 3.5, d: 4, r: 0.4 }, 12, Z_POST, { tone: "hi" }, { steps: 2, bevel: 0.2 });
   block(piece, "bdu.in-neg", { x: 188.7, y: BDU_Y0 - 3.5, w: 7, d: 3.5, r: 0.4 }, 12, Z_POST, { tone: "hi" }, { steps: 2, bevel: 0.2 });
 
   // MSD (deconectare de service) cu mâner
-  block(piece, "bdu.msd", { x: 12, y: 265, w: 20, d: 16, r: 1 }, 1, 12, { tone: "mid" }, { steps: 3, bevel: 0.4, extra: Ln(k.planOutline({ x: 13.5, y: 266.5, w: 17, d: 13, r: 0.8 }, 12, P, 2), { tone: "faint" }) });
-  block(piece, "bdu.msd-plug", { x: 15, y: 268, w: 14, d: 10, r: 1.2 }, 12, 15.5, { tone: "hi" }, { steps: 3, bevel: 0.3 });
-  block(piece, "bdu.msd-grip", { x: 20, y: 269.5, w: 4, d: 7, r: 1.2 }, 15.5, 19, { tone: "hi" }, { steps: 3, bevel: 0.3 });
+  block(piece, "bdu.msd", { x: 12, y: 243, w: 20, d: 14, r: 1 }, 1, 12, { tone: "mid" }, { steps: 3, bevel: 0.4, extra: Ln(k.planOutline({ x: 13.5, y: 244.5, w: 17, d: 11, r: 0.8 }, 12, P, 2), { tone: "faint" }) });
+  block(piece, "bdu.msd-plug", { x: 15, y: 245, w: 14, d: 10, r: 1.2 }, 12, 15.5, { tone: "hi" }, { steps: 3, bevel: 0.3 });
+  block(piece, "bdu.msd-grip", { x: 18, y: 247, w: 8, d: 3, r: 1.2 }, 15.5, 18.5, { tone: "hi" }, { steps: 3, bevel: 0.3 });
+  post(piece, "bdu.msd-stud", 22, 256, 0.9, 12, L1[0], { tone: "hi" }, { steps: 12 });
 
-  // linia + : MSD → pirosiguranță → siguranță (axa la y = 273, z = 6)
+  // linia + : MSD → pirosiguranță → siguranță (axa la y = AXIS_Y, z = 6)
   const AX = (x) => G.frameOf([x, AXIS_Y, AXIS_Z], [1, 0, 0], [0, 1, 0], [0, 0, 1]);
   block(piece, "bdu.blade", { x: 32, y: AXIS_Y - 1.4, w: 2, d: 2.8, r: 0.2 }, AXIS_Z - 0.6, AXIS_Z + 0.6, { tone: "hi" }, { steps: 2 });
   // Autoliv PSS: corp cilindric + conector de aprindere
@@ -706,20 +708,19 @@ const AXIS_Z = 6;
     block(piece, "bdu.fuse-saddle", { x: 79.5, y: AXIS_Y - 2.4, w: 1.5, d: 4.8, r: 0.3 }, 1, AXIS_Z - 3.4 + 0.05, { tone: "lo" }, { steps: 2 });
   }
   block(piece, "bdu.blade", { x: 82, y: AXIS_Y - 1.4, w: 10, d: 2.8, r: 0.2 }, AXIS_Z - 0.6, AXIS_Z + 0.6, { tone: "hi" }, { steps: 2 });
-  block(piece, "bdu.riser", { x: 92, y: AXIS_Y - 1.4, w: 2, d: 2.8, r: 0.2 }, AXIS_Z - 0.6, L1[1], { tone: "hi" }, { steps: 2 });
+  block(piece, "bdu.riser", { x: 92, y: AXIS_Y - 1.4, w: 2, d: 2.8, r: 0.2 }, AXIS_Z - 0.6, L1[0], { tone: "hi" }, { steps: 2 });
 
   // contactoare principale (clasa Gigavac HX460)
-  const STUDS = {};
   for (const [cx, nm] of [
     [106, "bdu.contactor-pos"],
     [150, "bdu.contactor-neg"],
   ]) {
-    const cy = AXIS_Y;
+    const cy = CONT_Y;
     const flange = { x: cx - 11, y: cy - 3.5, w: 22, d: 7, r: 1.5 };
     const id = R.nameFor(nm);
     const svg =
       slab(flange, 1, 2.4, { tone: "lo" }, { steps: 4, bevel: 0.3 }) +
-      Dots([at([cx - 9, cy, 2.4]), at([cx + 9, cy, 2.4])], { size: 0.45, tone: "mid" }) +
+      Dots([at([cx - 9.5, cy, 2.4]), at([cx + 9.5, cy, 2.4])], { size: 0.45, tone: "mid" }) +
       cyl(cx, cy, 8, 2.4, 15, { tone: "hi" }, { steps: 56, bevel: 0.4, inner: Ln(k.sideArc(cx, cy, 8, 6, P, 40) + k.sideArc(cx, cy, 8, 13, P, 40), { tone: "faint" }) }) +
       cyl(cx, cy, 6.6, 15, 17, { tone: "mid" }, { steps: 48, bevel: 0.3 });
     const shapes = [recSlab(id, flange, 1, 2.4), recCyl(id, cx, cy, 8, 2.4, 15), recCyl(id, cx, cy, 6.6, 15, 17)];
@@ -729,60 +730,50 @@ const AXIS_Z = 6;
     for (const dx of [-4, 4]) {
       const sid = R.nameFor(`${nm}-stud`);
       put(piece, [cx + dx, cy, 18.25], cyl(cx + dx, cy, 1.3, 17, L1[0], { tone: "hi" }, { steps: 16 }), [recCyl(sid, cx + dx, cy, 1.3, 17, L1[0])], { name: sid });
-      STUDS[`${nm}${dx}`] = [cx + dx, cy];
     }
   }
   // releu și rezistor de preîncărcare (50 Ω), în serie, în paralel cu contactorul +
-  block(piece, "bdu.relay", { x: 99, y: 243, w: 14, d: 9, r: 1 }, 1, 16, { tone: "mid" }, { steps: 3, bevel: 0.3, extra: Ln(k.sideSeam({ x: 99, y: 243, w: 14, d: 9, r: 1 }, 13, P, 3), { tone: "faint" }) });
+  const RELAY = { x: 98, y: 243, w: 14, d: 9, r: 1 };
+  block(piece, "bdu.relay", RELAY, 1, 16, { tone: "mid" }, { steps: 3, bevel: 0.3, inner: Ln(k.sideSeam(RELAY, 13, P, 3), { tone: "faint" }) });
   for (const x of [102, 110]) post(piece, "bdu.relay-stud", x, 247.5, 0.9, 16, L1[0], { tone: "hi" }, { steps: 12 });
-  block(piece, "bdu.res-pedestal", { x: 107, y: 255, w: 6, d: 8, r: 0.4 }, 1, 12, { tone: "lo" }, { steps: 2 });
   {
-    const rp = { x: 105.5, y: 253.5, w: 9, d: 10, r: 0.6 };
+    const rp = { x: 114, y: 243.5, w: 20, d: 8, r: 0.6 };
     const fins = [];
-    for (let x = 106.8; x <= 112.8; x += 1.5) fins.push(k.planOutline({ x, y: 255.2, w: 0.7, d: 6.6, r: 0.3 }, 16, P, 2));
-    block(piece, "bdu.resistor", rp, 12, 16, { tone: "hi" }, { steps: 2, bevel: 0.3, extra: Ln(fins.join(""), { tone: "faint" }) });
+    for (let x = 120; x <= 128; x += 2) fins.push(k.planOutline({ x, y: 244.6, w: 0.9, d: 5.8, r: 0.4 }, 6, P, 2));
+    block(piece, "bdu.resistor", rp, 1, 6, { tone: "hi" }, { steps: 2, bevel: 0.3, extra: Ln(fins.join(""), { tone: "faint" }) });
   }
-  for (const y of [254.6, 262.4]) post(piece, "bdu.res-post", 110, y, 0.7, 16, L1[0], { tone: "hi" }, { steps: 12 });
+  for (const x of [117, 131]) post(piece, "bdu.res-post", x, 247.5, 0.8, 6, L1[0], { tone: "hi" }, { steps: 12 });
   // șunt Isabellenhütte IVT-S pe linia −
-  block(piece, "bdu.shunt", { x: 141, y: 247, w: 10, d: 14, r: 1 }, 1, L1[0], { tone: "mid" }, { steps: 3, bevel: 0.4, extra: Ln(k.sideSeam({ x: 141, y: 247, w: 10, d: 14, r: 1 }, 14, P, 3), { tone: "faint" }) });
-  block(piece, "bdu.shunt-conn", { x: 151, y: 250, w: 3.5, d: 6, r: 0.4 }, 9, 15, { tone: "mid" }, { steps: 2, bevel: 0.2 });
+  const SH = { x: 141, y: 244, w: 10, d: 13, r: 1 };
+  block(piece, "bdu.shunt", SH, 1, L1[0], { tone: "mid" }, { steps: 3, bevel: 0.4, inner: Ln(k.sideSeam(SH, 14, P, 3), { tone: "faint" }) });
+  block(piece, "bdu.shunt-conn", { x: 151, y: 248, w: 3.5, d: 6, r: 0.4 }, 9, 15, { tone: "mid" }, { steps: 2, bevel: 0.2 });
 
   // bare la nivelul L1
   const bar = (nm, x0, y0, x1, y1, w = 2.8) => block(piece, nm, planOf([Math.min(x0, x1) - (x0 === x1 ? w / 2 : 0), Math.min(y0, y1) - (y0 === y1 ? w / 2 : 0)], [Math.max(x0, x1) + (x0 === x1 ? w / 2 : 0), Math.max(y0, y1) + (y0 === y1 ? w / 2 : 0)], 0.3), L1[0], L1[1], { tone: "hi" }, { steps: 2, bevel: 0.15, meta: { owner: "bdu.bus" } });
-  bar("bdu.bar-fuse", 92, AXIS_Y, 103.4, AXIS_Y);
-  bar("bdu.bar-pre", 102, 246.1, 102, 274.4);
-  bar("bdu.bar-rel-res", 110, 246.1, 110, 256);
-  bar("bdu.bar-res-cont", 110, 261, 110, 274.4);
-  bar("bdu.bar-out-pos", 110, 271.6, 110, BDU_Y1 - 1);
+  bar("bdu.bar-in", 10, IN_Y, 23.4, IN_Y);
+  bar("bdu.bar-msd", 22, 254.6, 22, IN_Y + 1.4);
+  bar("bdu.bar-riser", 93, AXIS_Y - 1.4, 93, CONT_Y + 1.4);
+  bar("bdu.bar-fuse", 91.6, CONT_Y, 103.4, CONT_Y);
+  bar("bdu.bar-pre", 102, 246.1, 102, CONT_Y + 1.4);
+  bar("bdu.bar-rel-res", 108.6, 247.5, 118.4, 247.5);
+  bar("bdu.bar-res-up", 131, 246.1, 131, CONT_Y + 1.4);
+  bar("bdu.bar-res-cont", 108.6, CONT_Y, 132.4, CONT_Y);
+  bar("bdu.bar-out-pos", 110, CONT_Y - 1.4, 110, BDU_Y1 - 1);
   bar("bdu.bar-neg-in", 144.6, BDU_Y0 + 2.4, 195.7, BDU_Y0 + 2.4, 2.8);
-  bar("bdu.bar-shunt", 146, BDU_Y0 + 1, 146, 274.4);
-  bar("bdu.bar-out-neg", 154, 271.6, 154, BDU_Y1 - 1);
+  bar("bdu.bar-shunt", 146, BDU_Y0 + 1, 146, CONT_Y + 1.4);
+  bar("bdu.bar-out-neg", 154, CONT_Y - 1.4, 154, BDU_Y1 - 1);
   for (const [x, y] of [
-    [102, AXIS_Y],
-    [110, AXIS_Y],
-    [146, AXIS_Y],
-    [154, AXIS_Y],
+    [102, CONT_Y],
+    [110, CONT_Y],
+    [146, CONT_Y],
+    [154, CONT_Y],
     [102, 247.5],
     [110, 247.5],
-    [110, 254.6],
-    [110, 262.4],
+    [117, 247.5],
+    [131, 247.5],
+    [22, 256],
   ])
     post(piece, "bdu.nut", x, y, 1.1, L1[1], L1[1] + 0.9, { tone: "hi" }, { steps: 6, bevel: 0.15 });
-}
-// capacul BDU
-{
-  const plan = { ...BDU };
-  const panel = k.insetPlan(plan, 5);
-  const screws = [];
-  for (const sx of [BDU.x + 2.2, BDU.x + BDU.w / 2, BDU.x + BDU.w - 2.2]) for (const sy of [BDU_Y0 + 2.2, BDU_Y1 - 2.2]) screws.push([sx, sy]);
-  const id = "bdu.cover";
-  put(
-    "bdu",
-    centre(plan, BDU_H, BDU_H + 1.5),
-    slab(plan, BDU_H, BDU_H + 1.2, { tone: "mid" }, { steps: 3, bevel: 0.4 }) + slab(panel, BDU_H + 1.2, BDU_H + 1.7, { tone: "mid" }, { steps: 3, bevel: 0.3 }) + Ln(screws.map(([x, y]) => k.ring(x, y, 0.9, BDU_H + 1.2, P, 10)).join(""), { tone: "lo" }) + Dots(screws.map(([x, y]) => at([x, y, BDU_H + 1.2])), { size: 0.3, tone: "mid" }),
-    [recSlab(id, plan, BDU_H, BDU_H + 1.2), recSlab(id, panel, BDU_H + 1.2, BDU_H + 1.7)],
-    { ride: "bducover", name: id },
-  );
 }
 // legăturile HV spre BDU
 {
