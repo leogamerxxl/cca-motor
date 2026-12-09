@@ -166,7 +166,12 @@ Ipotezele cursului rămân cele din curs (cerute de suport), dar sunt comentate:
    nu este disponibilă la SOC mic — o limită reală, comună tuturor bateriilor de mare putere.
 3. **Curentul celulei.** 60 A continuu are o limită de temperatură de 80 °C în fișă; curbele de 50–60 A se opresc
    la ≈ 2,2–2,6 Ah (limita termică): fără răcire intensă, vârfurile se pot ține doar câteva secunde.
-4. **Raportul 1:4** este corect pentru un motor de 10 000 rot/min; vehiculele de referință folosesc 7–9:1 cu motoare
+4. **Protecțiile bateriei trebuie dimensionate pentru curentul de vârf.** Comutatorul pirotehnic Autoliv PSS-5 și
+   siguranța Mersen MEV100J500-4 propuse sunt de 500 A, dar bateria dă 835 A la tensiunea nominală și până la 1 202 A
+   la U_bat = 475 V (P_max din DC-DC). Variante: siguranță de 1 000 V / ≥ 1 250 A (sau două ramuri în paralel),
+   comutator pirotehnic pentru ≥ 1 200 A, sau limitarea puterii maxime la SOC mic (care oricum scade din cauza
+   căderii de tensiune pe celule, punctul 2).
+5. **Raportul 1:4** este corect pentru un motor de 10 000 rot/min; vehiculele de referință folosesc 7–9:1 cu motoare
    de 13 000–27 000 rot/min.
 
 ---

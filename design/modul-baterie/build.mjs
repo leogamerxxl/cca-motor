@@ -44,7 +44,9 @@ const PALLET_H = 14;
 const FOOT_H = 8;
 const POST = [284, 0];
 const BOARD = { x: -20, y: 210.8, w: 190, d: 1.6, r: 0.3 };
-const BOARD_Z = [18, 76];
+const BDZ = -10; // the board sits 10 mm lower than its local layout, so its J1 plug stays clear of the busbar edge on screen
+const BOARD_Z = [18 + BDZ, 76 + BDZ];
+const BOARD_HOLES = [[-14, 24 + BDZ], [164, 24 + BDZ], [-14, 70 + BDZ], [164, 70 + BDZ]];
 const BUS_Y = 185;
 const TAB_Y = 197;
 const STRAP_Y = 199;
@@ -52,7 +54,7 @@ const STRAP_Y = 199;
 // Assemblies. `ride` names the spring that moves an item; `piece` the assembly it highlights with.
 const RIDES = {
   legatura: [0, 0, 150],
-  senzori: [0, 0, 175],
+  senzori: [0, 70, 150],
   bms: [0, 95, 0],
   bare: [0, 0, 112],
   latP: [0, 52, 0],
@@ -84,8 +86,9 @@ const boxPts = (x0, y0, z0, x1, y1, z1, move = [0, 0, 0]) => {
   for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) extent.push([x + move[0], y + move[1], z + move[2]]);
 };
 boxPts(PALLET.x, PALLET.y, -PALLET_H - FOOT_H, PALLET.x + PALLET.w, PALLET.y + PALLET.d, 0);
-boxPts(-HX, -190, 0, HX, 203, 110, RIDES.senzori);
-boxPts(-20, 205, 18, 170, 222, 80, RIDES.bms);
+boxPts(-HX, 185, 70, HX, 225, 110, RIDES.senzori);
+boxPts(-HX, -190, 80, HX, 200, 100, RIDES.bare);
+boxPts(-20, 205, 8, 170, 222, 70, RIDES.bms);
 boxPts(203, -190, 10, 221, 200, 90, RIDES.capP);
 boxPts(-221, -190, 10, -203, 200, 90, RIDES.capM);
 boxPts(-217, -190, 10, 217, -187, 86, RIDES.latM);
@@ -340,7 +343,7 @@ const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
     slabItem("laterale", plan, Z.cp, Z.top - Z.cp, { ride, tone: "mid", steps: 2, bevel: 0.4, name: `laterale.plate-${ride}`, extra });
   }
   // stand-offs that carry the BMS board, screwed to the +y side plate
-  for (const [x, z] of [[-14, 24], [164, 24], [-14, 70], [164, 70]]) {
+  for (const [x, z] of BOARD_HOLES) {
     const F = G.frameOf([x, SIDE_P.y + SIDE_P.d, z], [0, 1, 0], [1, 0, 0], [0, 0, 1]);
     const id = nameFor("laterale.standoff");
     put("laterale", G.pointOf(F, 4, 0, 0), S(G.disc(0, BOARD.y - (SIDE_P.y + SIDE_P.d), 3, F, P), { tone: "mid" }), { ride: "latP", name: id, bias: 0.1, shapes: [record(A.disc(F, 0, BOARD.y - (SIDE_P.y + SIDE_P.d), 3, { name: id }))] });
@@ -355,15 +358,17 @@ const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
   const parts = [];
   const shapes = [];
   const id = "bms.board";
-  const comp = (x0, z0, x1, z1, h, tone = "mid", bevel = 0) => {
+  const comp = (x0, za, x1, zb, h, tone = "mid", bevel = 0) => {
+    const z0 = za + BDZ;
+    const z1 = zb + BDZ;
     parts.push({ key: x0 + z0 * 0.001, svg: boxSvg(x0, y1, z0, x1, y1 + h, z1, { tone }, bevel) });
     shapes.push(record(A.box([x0, y1, z0], [x1, y1 + h, z1], { name: id, owner: id })));
   };
   const board = boxSvg(BOARD.x, y0, bz0, BOARD.x + BOARD.w, y1, bz1, { tone: "mid" }, 0.3);
   shapes.push(record(A.box([BOARD.x, y0, bz0], [BOARD.x + BOARD.w, y1, bz1], { name: id, owner: id })));
-  const face = (x, z) => [x, y1, z];
+  const face = (x, z) => [x, y1, z + BDZ];
   // mounting holes over the stand-offs
-  const holes = [[-14, 24], [164, 24], [-14, 70], [164, 70]];
+  const holes = BOARD_HOLES;
   const holeRings = Ln(holes.map(([x, z]) => k.sideRing(face(x, z), 2.6, "y", P, 16)).join(""), { tone: "lo" }) + Dots(holes.map(([x, z]) => at(face(x, z))), { size: 0.45 });
   // BQ79616-Q1 in HTQFP-64 on its lead frame
   comp(28.6, 35.6, 41.4, 48.4, 0.35, "lo");
@@ -371,9 +376,9 @@ const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
   const leads = [];
   for (let i = 0; i < 8; i++) {
     const t = 38 + i * 1.15;
-    leads.push(k.segment([30, y1 + 0.35, t], [28.6, y1 + 0.35, t], P), k.segment([40, y1 + 0.35, t], [41.4, y1 + 0.35, t], P));
+    leads.push(k.segment([30, y1 + 0.35, t + BDZ], [28.6, y1 + 0.35, t + BDZ], P), k.segment([40, y1 + 0.35, t + BDZ], [41.4, y1 + 0.35, t + BDZ], P));
     const u = 31 + i * 1.15;
-    leads.push(k.segment([u, y1 + 0.35, 37], [u, y1 + 0.35, 35.6], P), k.segment([u, y1 + 0.35, 47], [u, y1 + 0.35, 48.4], P));
+    leads.push(k.segment([u, y1 + 0.35, 37 + BDZ], [u, y1 + 0.35, 35.6 + BDZ], P), k.segment([u, y1 + 0.35, 47 + BDZ], [u, y1 + 0.35, 48.4 + BDZ], P));
   }
   // 16-channel RC input filters between J1 and the monitor
   for (let i = 0; i < 16; i++) {
@@ -388,9 +393,9 @@ const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
   comp(143, 26, 163, 37, 8.5, "hi", 0.4);
   comp(143, 42, 163, 53, 8.5, "hi", 0.4);
   const pins = [];
-  for (const zc of [31.5, 47.5]) for (const dx of [148, 153, 158]) for (const dz of [-2, 2]) pins.push(at([dx, y1 + 8.5, zc + dz]));
+  for (const zc of [31.5, 47.5]) for (const dx of [148, 153, 158]) for (const dz of [-2, 2]) pins.push(at([dx, y1 + 8.5, zc + dz + BDZ]));
   // J1: 20-way sense and NTC connector on the top edge, mating from above
-  comp(90, 66, 110, 76, 6.6, "hi", 0.4);
+  comp(90, 66, 110, 76, 8.6, "hi", 0.4);
   // eight NTC bias resistors, a 5 V regulator (SOT-223), TVS diodes by the daisy-chain connectors, status LED
   for (let i = 0; i < 8; i++) comp(52 + i * 4.6, 28, 54 + i * 4.6, 29.4, 0.6, "lo");
   comp(4, 52, 14, 59, 1.8, "mid", 0.2);
@@ -401,7 +406,7 @@ const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
   for (let i = 0; i < 6; i++) comp(6 + i * 3.4, 40, 8 + i * 3.4, 41.4, 0.7, "lo");
   const tps = [0, 1, 2, 3, 4].map((i) => face(2 + i * 6, 24));
   parts.sort((a, b) => a.key - b.key);
-  const pin1 = Dots([at([31.2, y1 + 1.55, 45.8])], { size: 0.45, tone: "hi" });
+  const pin1 = Dots([at([31.2, y1 + 1.55, 45.8 + BDZ])], { size: 0.45, tone: "hi" });
   const svg =
     board +
     holeRings +
@@ -411,7 +416,7 @@ const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
     Ln(leads.join(""), { tone: "lo" }) +
     pin1 +
     Dots(pins, { size: 0.5, tone: "mid" });
-  put("bms", [75, y1, 47], svg, { name: id, shapes });
+  put("bms", [75, y1, 47 + BDZ], svg, { name: id, shapes });
 }
 
 // ---------------------------------------------------------------- sense FPC, thermistors and harness (senzori)
@@ -434,19 +439,19 @@ const FPC = { x: -196, y: 189, w: 392, d: 8, r: 1.5 };
   const conTop = Z.fpc + 6;
   slabItem("senzori", CON, Z.fpc, 6, { tone: "hi", steps: 3, bevel: 0.4, name: "senzori.connector", extra: Ln(k.planOutline(k.insetPlan(CON, 1.4), conTop, P, 2), { tone: "faint" }) });
   const r = 2.2;
-  const j1 = [100, BOARD.y + BOARD.d + 3.3, 76];
+  const j1 = [100, BOARD.y + BOARD.d + 4.3, 76 + BDZ];
   const route = G.fillet([[100, 193, conTop], [100, 193, 108], [100, j1[1], 108], j1], 8, 12, { P, tube: r });
   const total = G.pathLength(route);
   const SHELL = 5;
   const cid = "senzori.harness";
-  R.route(cid, route, r, { owner: cid, limp: true, gaps: [[total - SHELL, total]], rims: [r, 4.2], free: [false, true], piece: "senzori", move: RIDES.senzori, ride: "senzori" });
+  R.route(cid, route, r, { owner: cid, limp: true, gaps: [[total - SHELL, total]], rims: [r, 3.8], free: [false, true], piece: "senzori", move: RIDES.senzori, ride: "senzori" });
   tubePieces(route, r, P, { maxLength: 14, spacing: 1, gaps: [[total - SHELL, total]], rings: { pitch: 2.2, fade: [0.1, 0.55] } }).forEach((part, index) =>
     put("senzori", part.mid, tubeSvg(part, { tone: "mid" }) + (part.rings ? "" : ""), { name: `${cid}:${index}`, shapes: [A.tube(part.points, part.radii)], data: {} }),
   );
   const tangent = G.tangentAlong(route, total);
   const F = G.frameAlong(j1, tangent);
   const shellId = `${cid}.shell`;
-  put("senzori", G.add3(j1, G.mul3(tangent, -SHELL / 2)), S(G.disc(-SHELL, 0, 4.2, F, P, { bevel: 0.25 }), { tone: "hi" }) + Ln(G.arcOf(F, -SHELL + 1.2, 4.2, P), { tone: "faint" }), { name: shellId, bias: 0.1, shapes: [record(A.disc(F, -SHELL, 0, 4.2, { name: shellId, owner: cid }))] });
+  put("senzori", G.add3(j1, G.mul3(tangent, -SHELL / 2)), S(G.disc(-SHELL, 0, 3.8, F, P, { bevel: 0.25 }), { tone: "hi" }) + Ln(G.arcOf(F, -SHELL + 1.2, 3.8, P), { tone: "faint" }), { name: shellId, bias: 0.1, shapes: [record(A.disc(F, -SHELL, 0, 3.8, { name: shellId, owner: cid }))] });
 }
 
 // ---------------------------------------------------------------- HV link and the fixture's HV post
