@@ -510,12 +510,13 @@ const HOSE_R = 7;
   const screws = k.corners(MANIFOLD, 5);
   svg += Ln(screws.map(([x, y]) => k.ring(x, y, 2.2, MAN_H, P, 12)).join(""), { tone: "lo" }) + Dots(screws.map(([x, y]) => at([x, y, MAN_H])), { size: 0.45 });
   for (const oil of OIL) {
-    const F = G.frameOf([oil.s, PORT_Y, 0], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
+    const py = oil.reach * Math.cos(oil.deg * DEG);
+    const F = G.frameOf([oil.s, py, 0], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
     svg += S(G.disc(MAN_H, MAN_H + 4, 11, F, P, { bevel: 0.3 }), { tone: "mid" });
     shapes.push(discShape(F, MAN_H, MAN_H + 4, 11, { name: "racire.port", owner: "racire.manifold" }));
     svg += S(G.prismOf(F, hexagon(9.4), MAN_H + 4, MAN_H + 10, P), { tone: "hi" }) + S(G.disc(MAN_H + 10, MAN_H + 16, 7.6, F, P), { tone: "hi" });
     shapes.push(record(A.prism(F, hexagon(9.4), MAN_H + 4, MAN_H + 10, { name: "racire.port-hex", owner: "racire.manifold" })), discShape(F, MAN_H + 10, MAN_H + 16, 7.6, { name: "racire.port-nipple", owner: "racire.manifold" }));
-    oil.port = [oil.s, PORT_Y, MAN_H + 16];
+    oil.port = [oil.s, py, MAN_H + 16];
   }
   put("racire", [-10, 222, 20], svg, { name: "racire.manifold", shapes });
   // fittings on the housing pads
