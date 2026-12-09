@@ -60,7 +60,7 @@ function announce(text) {
 }
 
 function wordsFor() {
-  if (selected === "stator" && sub) return SAYS.phase(sub, Math.max(speed.x, 0), regime);
+  if (selected === "stator" && sub) return SAYS.phase(sub);
   if (selected) return SAYS.pieces[selected];
   return null;
 }
@@ -95,7 +95,7 @@ function paintSelection() {
     if (on) node.el.setAttribute("data-on", "");
     else node.el.removeAttribute("data-on");
     for (const el of node.parts) {
-      if (selected && el.dataset.part === selected) el.setAttribute("data-gon", "");
+      if (selected && el.dataset.part === selected && !(selected === "stator" && sub)) el.setAttribute("data-gon", "");
       else el.removeAttribute("data-gon");
     }
     for (const el of node.subs) {

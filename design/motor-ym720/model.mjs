@@ -118,11 +118,7 @@ export function sayings(motor = YM720, model = MODEL) {
     apart: "desfăcut · 9 subansambluri",
     opening: "se desface",
     closing: "se asamblează",
-    phase: (ph, rpm, regime) => {
-      const e = envelope(rpm, regime);
-      const el = electrical(rpm, e.torque, model);
-      return `faza ${ph} · 6 bobine · Iq ${ro(el.iq)} A · ${ro(el.fe)} Hz`;
-    },
+    phase: (ph) => `faza ${ph} · 6 bobine din 18 · Iq ≤ ${ro(motor.peakTorque / model.Kt)} A`,
     pieces: {
       capacF: `capac față · capăt canelat · ${ro(peak.torque)} N·m`,
       rotorF: `rotor față · ${model.magnetsPerRotor} magneți spre stator`,

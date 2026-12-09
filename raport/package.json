@@ -1,0 +1,9 @@
+{
+  "name": "cca-raport",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Generatorul raportului tehnic al proiectului CCA (structura P10-P11)",
+  "main": "genereaza_raport.js",
+  "scripts": { "build": "node genereaza_raport.js" },
+  "dependencies": { "docx": "^9.7.1" }
+}
