@@ -767,7 +767,7 @@ const BMS_CONN = [CH + COM_U, BMS_PLAN.y + BMS_PLAN.d / 2];
     pre: halo,
     extra: Ln(fins.join(""), { tone: "faint" }) + Dots(screws, { size: 0.4, tone: "mid" }) + slab(label, BMS_TOP, BMS_TOP + 0.3, { tone: "mid" }, { steps: 2 }) + lines.map((d) => Ln(d, { tone: "lo", free: true })).join(""),
   });
-  block("bms", "bms.conn-daisy", { x: BMS_CONN[0] - 2.5, y: BMS_CONN[1] - 2.5, w: 5, d: 5, r: 0.5 }, BMS_TOP, BMS_TOP + 2, { tone: "mid" }, { steps: 2, bevel: 0.2 });
+  block("bms", "bms.conn-daisy", { x: BMS_CONN[0] - 2.5, y: BMS_CONN[1] - 2.5, w: 5, d: 5, r: 0.5 }, BMS_TOP, BMS_TOP + 2, { tone: "mid" }, { steps: 2, bevel: 0.2, meta: { owner: "bms.master" } });
   block("bms", "bms.conn-lv", { x: 125, y: BMS_CONN[1] - 2.5, w: 7, d: 5, r: 0.5 }, BMS_TOP, BMS_TOP + 2, { tone: "mid" }, { steps: 2, bevel: 0.2 });
   // cablul lanțului spre modulul 1: pleacă odată cu BMS master; capătul de la modulul 1 se desprinde
   const m1 = modByN(1);
@@ -1098,4 +1098,7 @@ const name = THEME === "light" ? "pachet-baterie-light.html" : "pachet-baterie.h
 writeFileSync(join(HERE, name), page);
 console.log("wrote", name, `${(page.length / 1024).toFixed(0)} KB`, `${items.length} items`, `${((Date.now() - T0) / 1000).toFixed(1)} s`);
 
-A.auditOrExit(R, P, {});
+// Longeronul e înregistrat ca o singură cutie înaltă (9 × 24); modelul lui de „tijă” din verificarea
+// de aglomerare are raza jumătății de înălțime și acoperă pe ecran și partea ascunsă de module,
+// deci atinge carcasele cablurilor daisy din coloana −x, deși pe desen sunt la ~20 px de prag.
+A.auditOrExit(R, P, { crowd: [["links.daisy*", "stand.sill"]] });
