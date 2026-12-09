@@ -56,7 +56,7 @@ const S1 = GEOM.stator; // 27: fețele statorului și ale carcasei
 const MAG0 = S1 + GEOM.gap; // 28
 const MAG1 = MAG0 + GEOM.magnet; // 34
 const YOKE1 = MAG1 + GEOM.yoke; // 42
-const BED = { x: -440, y: -215, w: 830, d: 500, r: 10 };
+const BED = { x: -400, y: -195, w: 750, d: 465, r: 10 };
 const BED_H = 24;
 const FOOT_H = 8;
 const FEET_S = [-40, 8];
@@ -74,11 +74,11 @@ const PORT_Y = 222;
 
 // Assemblies: `ride` names the spring that moves an item; `piece` the assembly it highlights with.
 const RIDES = {
-  lid: [0, 0, 95],
-  capacF: [232, 0, 0],
-  capacS: [-312, 0, 0],
-  rotorF: [126, 0, 0],
-  rotorS: [-178, 0, 0],
+  lid: [0, 0, 90],
+  capacF: [215, 0, 0],
+  capacS: [-285, 0, 0],
+  rotorF: [116, 0, 0],
+  rotorS: [-168, 0, 0],
   fix: [0, 0, 0],
 };
 const STAGGER = ["lid", "capacF", "capacS", "rotorF", "rotorS", "fix"];
@@ -191,7 +191,7 @@ const TICKS = k.topTicks(RULER.x + 5, RULER.x + RULER.w - 5, 10, 5, RULER.y + 0.
 back.push(Ln(TICKS.minor, { tone: "lo" }), Ln(TICKS.major, { tone: "mid" }));
 back.push(Dots([at([RULER.x + 2.5, RULER.y + 4, 0.6]), at([RULER.x + RULER.w - 2.5, RULER.y + 4, 0.6])], { size: 0.45 }));
 // identification plate with the one engraved label
-const PLATE = { x: 250, y: 150, w: 96, d: 44, r: 2 };
+const PLATE = { x: 222, y: 150, w: 96, d: 44, r: 2 };
 back.push(S(k.slabOf(PLATE, 0, 1, P, 4), { tone: "lo" }));
 record(A.slab(PLATE, 0, 1, { name: "stand.plate" }));
 back.push(Ln(k.planOutline(k.insetPlan(PLATE, 2.2), 1, P, 4), { tone: "faint" }));
@@ -226,7 +226,7 @@ const OUTER = [
 const HOUSING = [[GEOM.rearJoint, GEOM.boreR], ...OUTER, [S1, GEOM.shaftR], [-S1, GEOM.shaftR], [-S1, GEOM.boreR]];
 const SLOT = TAU / GEOM.slots;
 const COIL = { in: 101, out: 155.5, half: SLOT / 2 - 0.6 * DEG };
-const SHOE = { in: GEOM.shoeIn, out: GEOM.shoeOut, half: SLOT / 2 - 1.6 * DEG };
+const SHOE = { in: GEOM.shoeIn + 4, out: GEOM.shoeOut - 4, half: SLOT / 2 - 3.4 * DEG };
 // angle of tooth k: tooth 0 straight up (+z), counting toward +y
 const toothAt = (kk) => Math.PI / 2 - kk * SLOT;
 {
@@ -255,7 +255,7 @@ const toothAt = (kk) => Math.PI / 2 - kk * SLOT;
     const coil = sectorLoop(AX, S1, COIL.in, COIL.out, t - COIL.half, t + COIL.half);
     const shoe = sectorLoop(AX, S1, SHOE.in, SHOE.out, t - SHOE.half, t + SHOE.half);
     const turns = [0.33, 0.66].map((f) => sectorLoop(AX, S1, COIL.in + (SHOE.in - COIL.in) * f, COIL.out - (COIL.out - SHOE.out) * f, t - COIL.half + (COIL.half - SHOE.half) * f, t + COIL.half - (COIL.half - SHOE.half) * f)).join("");
-    return `<g data-g="${phaseOf(kk)}">${shadeFill(coil, 2)}${Ln(coil, { tone: "mid" })}${Ln(turns, { tone: "faint" })}<path class="iso-top" d="${shoe}"/>${Ln(shoe, { tone: "hi" })}</g>`;
+    return `<g data-g="${phaseOf(kk)}">${shadeFill(coil, 1)}${Ln(coil, { tone: "mid" })}${Ln(turns, { tone: "lo" })}<path class="iso-top" d="${shoe}"/>${Ln(shoe, { tone: "hi" })}</g>`;
   });
   statorSvg.push(...coils);
   // 24 oil spray holes on the housing lip, just outside the coils
@@ -434,7 +434,23 @@ const SPLINE_SVG = Array.from({ length: SPLINE_FRAMES }, (_, i) => splineFrame((
   const plate = G.disc(GEOM.rearFace, GEOM.rearJoint, 165, AX, P, { bevel: 0.6 });
   shapes.push(discShape(AX, GEOM.rearFace, GEOM.rearJoint, 165, { name: owner, owner }));
   const holes = Array.from({ length: 16 }, (_, i) => G.circleOf(G.frameOf(ax(GEOM.rearJoint, 161.2, i * 22.5 + 11.25), AX.a, AX.u, AX.v), 0, 1.7, P, 12)).join("");
-  parts.push(S(plate, { tone: "mid" }) + shadeFill(holes, 0) + Ln(holes, { tone: "lo" }) + Ln(G.circleOf(AX, GEOM.rearJoint, 120, P), { tone: "faint" }));
+  parts.push(S(plate, { tone: "mid" }) + shadeFill(holes, 0) + Ln(holes, { tone: "lo" }));
+  // cast stiffening ring and six radial ribs on the inner face
+  const ring = G.ringBand(GEOM.rearJoint, -50.5, 112, 118, AX, P, { hole: [-50.5, 112] });
+  const ribList = [];
+  for (let i = 0; i < 6; i++) {
+    const t = i * (TAU / 6) + TAU / 12;
+    const c = Math.cos(t);
+    const sn = Math.sin(t);
+    const w = 3;
+    const poly = [[56 * c - w * sn, 56 * sn + w * c], [112 * c - w * sn, 112 * sn + w * c], [112 * c + w * sn, 112 * sn - w * c], [56 * c + w * sn, 56 * sn - w * c]];
+    ribList.push({ depth: G.dot3(ax(-52, 84, t / DEG), V), svg: S(G.prismOf(AX, poly, GEOM.rearJoint, -50.5, P), { tone: "mid" }) });
+    shapes.push(record(A.prism(AX, poly, GEOM.rearJoint, -50.5, { name: "capacS.rib", owner })));
+  }
+  ribList.sort((a, b) => a.depth - b.depth);
+  parts.push(...ribList.map((r) => r.svg), S(ring, { tone: "mid" }));
+  shapes.push(ringShape(AX, GEOM.rearJoint, -50.5, 112, 118, { name: "capacS.ring", owner }));
+  parts.push(Ln(G.circleOf(AX, GEOM.rearJoint, 140, P), { tone: "faint" }));
   // centring spigot that enters the housing bore
   parts.push(S(G.ringBand(GEOM.rearJoint, -50, 153, 157.2, AX, P, { hole: [-50, 153] }), { tone: "mid" }));
   shapes.push(ringShape(AX, GEOM.rearJoint, -50, 153, 157.2, { name: "capacS.spigot", owner }));
@@ -535,7 +551,7 @@ const HOSE_R = 7;
     const route = G.fillet(control, 22, 14, { P, tube: HOSE_R });
     const total = G.pathLength(route);
     const gaps = [[0, FERRULE], [total - FERRULE, total]];
-    R.route(id, route, HOSE_R, { owner: id, limp: true, gaps, rims: [8.6, 8.6], piece: "racire", move: RIDES.fix, ride: "fix" });
+    R.route(id, route, HOSE_R, { owner: id, limp: true, gaps, rims: [HOSE_R, HOSE_R], piece: "racire", move: RIDES.fix, ride: "fix" });
     tubePieces(route, HOSE_R, P, { maxLength: 22, spacing: 1.4, gaps, rings: { pitch: 2.6, twist: 1.2, cross: true, fade: [0.1, 0.55] } }).forEach((part, index) =>
       put("racire", part.mid, tubeSvg(part, { tone: "mid" }), { name: `${id}:${index}`, shapes: [A.tube(part.points, part.radii)] }),
     );

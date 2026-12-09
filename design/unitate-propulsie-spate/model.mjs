@@ -1,0 +1,165 @@
+// Unitatea de propulsie spate (una din cele două identice): YASA YM720 + reductor planetar 1:4 + invertor SiC.
+// Modul pur (fără DOM, fără Node): build.mjs îl importă, iar pagina îl include ca text, deci cititorul,
+// mișcarea, legenda și textul de sub figură citesc aceleași numere.
+
+const TAU = Math.PI * 2;
+
+// ---------------------------------------------------------------- motorul (yasa.com, motoare de serie: date publicate)
+export const YM720 = {
+  peakPower: 350e3, // W, vârf 30 s
+  contPower: 180e3, // W, continuu
+  peakTorque: 700, // N·m, vârf 30 s
+  contTorque: 350, // N·m, continuu
+  maxRpm: 10000, // rot/min
+  voltage: [400, 800], // V c.c., clasa
+  mass: 33, // kg
+  diameter: 345, // mm, anvelopa (aprox.)
+  length: 123, // mm, lungimea axială (aprox.)
+};
+
+// Valorile modelului din proiect (ipoteze marcate). YASA nu publică polii și parametrii electrici.
+export const MOTOR_MODEL = {
+  p: 10, // perechi de poli: IPOTEZĂ → 20 de magneți pe fiecare disc rotoric
+  magnets: 20,
+  slots: 18, // segmente statorice: ALES (Q = 2p − 2, bobine concentrate), ca în figura motorului
+  Rs: 0.0225, // Ω, derivată
+  L: 65e-6, // H, Ld = Lq
+  psi: 0.07, // Wb
+  Kt: 1.05, // N·m/A
+  Imax: 667, // A vârf
+};
+
+// ---------------------------------------------------------------- reductorul planetar (alegeri ale proiectului)
+// Intrare pe soare, coroana fixă, ieșire pe portsatelit: i = 1 + Zr/Zs.
+export const GEAR = {
+  Zs: 24,
+  Zp: 24,
+  Zr: 72,
+  planets: 3,
+  module: 3, // mm: ALES (nepublicat), deci Ø divizare soare 72, coroană 216, distanța axelor 72 mm
+  face: 40, // mm, lățimea danturii: ALEASĂ
+  eta: 0.99, // randament: IPOTEZĂ
+};
+export const ratio = (g = GEAR) => 1 + g.Zr / g.Zs; // 4
+export const meshOk = (g = GEAR) => g.Zr === g.Zs + 2 * g.Zp && (g.Zs + g.Zr) % g.planets === 0;
+
+// ---------------------------------------------------------------- roata și vehiculul
+export const WHEEL = { rDyn: 0.35, vMax: 315.9 }; // m, km/h
+
+// ---------------------------------------------------------------- invertorul
+export const INVERTER = {
+  modules: 3, // Wolfspeed CAB760M12HM3, semipunte SiC
+  module: { name: "CAB760M12HM3", v: 1200, a: 765, tc: 90, rds: 1.33e-3, size: [106, 62, 30] },
+  driver: "Infineon 1EDI3035AS",
+  dcLink: "Vishay MKP1848H",
+  dcLinkV: 1100,
+  sensor: "LEM HAH3DR",
+  sensorA: 800,
+  pwm: 10e3, // Hz
+  bus: 800, // V
+};
+
+// ---------------------------------------------------------------- anvelopa și transmisia
+export const omegaOf = (rpm) => (rpm * TAU) / 60;
+export const baseRpm = (m = YM720) => ((m.peakPower / m.peakTorque) * 60) / TAU; // 4 775
+
+// T = min(Tmax, Pmax / ω), în regim de vârf (30 s).
+export function envelope(rpm, m = YM720) {
+  const w = omegaOf(Math.max(0, rpm));
+  const torque = w > 0 ? Math.min(m.peakTorque, m.peakPower / w) : m.peakTorque;
+  return { torque, power: torque * w };
+}
+
+// Tot lanțul pentru o turație a motorului (vârf, accelerație maximă).
+export function drive(motorRpm, g = GEAR, wheel = WHEEL, mm = MOTOR_MODEL, inv = INVERTER) {
+  const i = ratio(g);
+  const e = envelope(motorRpm);
+  const wheelRpm = motorRpm / i;
+  const kmh = omegaOf(wheelRpm) * wheel.rDyn * 3.6;
+  const wheelTorque = e.torque * i * g.eta;
+  const iq = e.torque / mm.Kt; // A vârf (Ld = Lq: cuplul vine numai din Iq)
+  const fe = (mm.p * motorRpm) / 60; // Hz
+  return { motorRpm, wheelRpm, kmh, torque: e.torque, power: e.power, wheelTorque, wheelPower: e.power * g.eta, force: wheelTorque / wheel.rDyn, iq, fe, pulses: fe > 0 ? inv.pwm / fe : Infinity };
+}
+
+// Turația motorului la viteza maximă: 315,9 km/h pe roata de 0,35 m → 9 577 rot/min.
+export const rpmAtKmh = (kmh, g = GEAR, wheel = WHEEL) => ((kmh / 3.6 / wheel.rDyn) * 60 * ratio(g)) / TAU;
+
+// Numere în scriere românească: virgulă zecimală, spațiu la mii.
+export const ro = (value, digits = 0) => {
+  const fixed = Math.abs(value).toFixed(digits);
+  const [whole, part] = fixed.split(".");
+  const grouped = whole.length > 4 ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ") : whole;
+  return (value < 0 ? "−" : "") + grouped + (part ? "," + part : "");
+};
+
+// ---------------------------------------------------------------- geometria figurii (mm; nepublicată, aleasă plauzibil)
+// Axa motorului e axa x a lumii (s = x, s = 0 în planul median al statorului), la ZA deasupra plăcii bancului.
+// Ca în figura motorului YM720: segmente cu tălpi polare la ±27, întrefier 1, magneți 6, jug 8, carcasă Ø324,
+// flanșă de montaj Ø345 (anvelopa publicată), capace față/spate; 61,5 + 61,5 = 123 mm (lungimea publicată).
+// Reductorul (modul 3): coroana Ø216 în carcasa Ø260; portsatelit cu 3 brațe; flanșa de ieșire Ø140.
+// Invertorul: o cuvă de aluminiu pe patru picioare turnate pe carcasa motorului, cu placa rece în fund.
+export const GEOM = {
+  ZA: 200,
+  shellR: 162,
+  boreR: 157.5,
+  flangeR: 172.5,
+  rotorR: 155,
+  magnetIn: 100,
+  magnetOut: 150,
+  shoeIn: 104,
+  shoeOut: 152,
+  hubR: 100,
+  shaftR: 30,
+  stubR: 24,
+  rearFace: -61.5,
+  rearJoint: -53.5,
+  shoe: 27,
+  frontJoint: 27.5,
+  frontFace: 61.5,
+  stubEnd: 105.5,
+  // reductor
+  ringPitchR: 108, // Zr · m / 2
+  sunPitchR: 36, // Zs · m / 2
+  centre: 72, // (Zs + Zp) · m / 2
+  gearS: [85, 125], // lățimea danturii 40
+  ringHousingR: 130,
+  // ieșire
+  outFlangeR: 70,
+  halfShaftR: 15,
+  // invertor
+  tub: { x0: -70, x1: 140, y0: -120, y1: 120, z0: 388, z1: 470 },
+};
+
+// ---------------------------------------------------------------- texte (ce spune cititorul)
+export function sayings() {
+  const i = ratio();
+  const peak = drive(baseRpm());
+  const top = drive(rpmAtKmh(WHEEL.vMax));
+  const m = INVERTER.module;
+  return {
+    run: (rpm) => {
+      const d = drive(rpm);
+      return `motor ${ro(Math.round(d.motorRpm / 10) * 10)} rot/min · roată ${ro(Math.round(d.wheelRpm / 10) * 10)} rot/min · ${ro(d.wheelTorque)} N·m la roată · ${ro(d.power / 1000)} kW · ${ro(d.kmh)} km/h`;
+    },
+    rest: `${ro(YM720.peakPower / 1000)} kW · ${ro(YM720.peakTorque)} N·m × ${i} × ${ro(GEAR.eta, 2)} = ${ro(peak.wheelTorque)} N·m la roată`,
+    apart: "desfăcut · 11 subansambluri",
+    opening: "se desface",
+    closing: "se asamblează",
+    pieces: {
+      capacInv: `capac invertor · ${ro(INVERTER.bus)} V c.c. · PWM ${ro(INVERTER.pwm / 1000)} kHz`,
+      comanda: `comandă · ${INVERTER.modules} drivere izolate ${INVERTER.driver.replace("Infineon ", "")} · PWM ${ro(INVERTER.pwm / 1000)} kHz`,
+      putere: `${INVERTER.modules} × ${m.name} · ${ro(m.v)} V · ${m.a} A la ${m.tc} °C · Iq vârf ${ro(MOTOR_MODEL.Imax)} A`,
+      carcasaInv: `cuvă + placă rece lichidă · conector HV ${ro(INVERTER.bus)} V c.c. · ${INVERTER.sensor.replace("LEM ", "")} ${INVERTER.sensorA} A`,
+      capacS: "capac spate · rezolver de poziție",
+      rotorS: `rotor spate · ${MOTOR_MODEL.magnets} magneți N/S · p = ${MOTOR_MODEL.p} (ipoteză)`,
+      carcasa: `stator YASA · ${MOTOR_MODEL.slots} segmente SMC, fără jug · Ø${YM720.diameter} × ${YM720.length} mm · ${YM720.mass} kg`,
+      segment: `un segment: miez SMC + bobină concentrată · Kt ${ro(MOTOR_MODEL.Kt, 2)} N·m/A`,
+      rotorF: `rotor față + arbore · ${ro(YM720.peakTorque)} N·m · ${ro(YM720.maxRpm)} rot/min max`,
+      capacF: `capac față · flanșă de montaj · rulment față`,
+      planetar: `soare ${GEAR.Zs} d. → 3 sateliți ${GEAR.Zp} d. → portsatelit · i = 1 + ${GEAR.Zr}/${GEAR.Zs} = ${i}`,
+      coroana: `coroană fixă ${GEAR.Zr} d. · modul ${GEAR.module} mm · η ${ro(GEAR.eta, 2)} (ipoteză)`,
+      iesire: `flanșă de ieșire + planetară · ${ro(top.wheelRpm)} rot/min la ${ro(WHEEL.vMax, 1)} km/h`,
+    },
+  };
+}

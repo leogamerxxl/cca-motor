@@ -115,7 +115,7 @@ export function sayings(motor = YM720, model = MODEL) {
       return `${regime === "peak" ? "vârf" : "continuu"} · ${ro(Math.round(rpm / 10) * 10)} rot/min · ${ro(e.torque)} N·m · ${ro(e.power / 1000)} kW`;
     },
     rest: `${ro(motor.peakPower / 1000)} kW · ${ro(motor.peakTorque)} N·m · ${motor.mass} kg`,
-    apart: "desfăcut · 7 subansambluri",
+    apart: "desfăcut · 9 subansambluri",
     opening: "se desface",
     closing: "se asamblează",
     phase: (ph, rpm, regime) => {
