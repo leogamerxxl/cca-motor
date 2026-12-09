@@ -478,7 +478,7 @@ const SPLINE_SVG = Array.from({ length: SPLINE_FRAMES }, (_, i) => splineFrame((
     return svg + "</g>";
   });
   parts.push(...bars);
-  put("borne", [-27, 0, z1], parts.join(""), { name: "borne.block", shapes, data: { multi: "" } });
+  put("borne", [-27, 0, z1], parts.join(""), { name: "borne.block", shapes });
   // the lid: a cup that opens downward, recorded as its top and four walls
   const lz = BOX_Z[1];
   const lid = S(k.slabOf(BOX, lz, LID_H, P, 3, 0.7), { tone: "hi", inner: Ln(k.sideSeam(BOX, lz + 6, P, 3), { tone: "faint" }) });
