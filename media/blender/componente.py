@@ -1494,16 +1494,998 @@ def build_rear_unit(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), mot
     hvc = part(f"{tag}_Invertor_conector_HV", I["hv"], inv)
     if cable_ends:
         part(f"{tag}_Invertor_cabluri_HV", I["hv_cabluri"], hvc)
-    part(f"{tag}_Invertor_bare_AC", I["bare_ac"], inv, expl=(0, 0, 40.0))
-    part(f"{tag}_Invertor_placa_rece", I["placa_rece"], inv, expl=(0, 0, 105.0))
+    part(f"{tag}_Invertor_bare_AC", I["bare_ac"], inv, expl=(0, 0, 30.0))
+    part(f"{tag}_Invertor_placa_rece", I["placa_rece"], inv, expl=(0, 0, 70.0))
     for k, y in enumerate((-70.0, 0.0, 70.0)):
-        part(f"{tag}_Invertor_modul_SiC_{k + 1}", I["sic"], inv, loc=(-11.0, y, 219.0), expl=(0, 0, 175.0))
-    part(f"{tag}_Invertor_condensator", I["condensator"], inv, loc=(80.0, 0, 0), expl=(0, 0, 215.0))
-    part(f"{tag}_Invertor_bare_DC", I["bare_dc"], inv, expl=(0, 0, 265.0))
+        part(f"{tag}_Invertor_modul_SiC_{k + 1}", I["sic"], inv, loc=(-11.0, y, 219.0), expl=(0, 0, 115.0))
+    part(f"{tag}_Invertor_condensator", I["condensator"], inv, loc=(80.0, 0, 0), expl=(0, 0, 150.0))
+    part(f"{tag}_Invertor_bare_DC", I["bare_dc"], inv, expl=(0, 0, 185.0))
     for k, y in enumerate((-70.0, 0.0, 70.0)):
-        part(f"{tag}_Invertor_driver_{k + 1}", I["driver"], inv, loc=(-15.0, y, 274.0), expl=(0, 0, 315.0))
-    part(f"{tag}_Invertor_placa_comanda", I["comanda"], inv, loc=(10.0, 0, 281.0), expl=(0, 0, 395.0))
-    part(f"{tag}_Invertor_capac", I["capac"], inv, expl=(0, 0, 500.0))
+        part(f"{tag}_Invertor_driver_{k + 1}", I["driver"], inv, loc=(-15.0, y, 274.0), expl=(0, 0, 215.0))
+    part(f"{tag}_Invertor_placa_comanda", I["comanda"], inv, loc=(10.0, 0, 281.0), expl=(0, 0, 265.0))
+    part(f"{tag}_Invertor_capac", I["capac"], inv, expl=(0, 0, 330.0))
+    return root
+
+
+# ============================================================================================ (c) baterie
+MOD.update(spreader=6.5, sidePlate=3.0)
+
+
+def cell_profile():
+    """Profilul (r, z) închis al celulei 21700, baza la z = 0, „+” sus; material pe segment:
+    0 manta PVC, 1 cuvă de oțel nichelat, 2 capac +, 3 garnitură (vezi cell_mats)."""
+    pts = [(0.0, 0.0), (8.8, 0.0), (9.5, 0.06), (10.55, 0.35), (10.775, 1.0), (10.775, 67.4), (10.55, 68.5),
+           (9.4, 69.05), (8.9, 69.05), (8.5, 69.4), (6.6, 69.4), (5.2, 69.5), (4.7, 70.15), (0.0, 70.15)]
+    mats = [1, 0, 0, 0, 0, 0, 0, 1, 1, 3, 2, 2, 2, 2]
+    return pts, mats
+
+
+def cell_positions():
+    """(i, j, x, y, plus_sus) în cadrul modulului: x de-a lungul (760, +x = capătul cu racordurile de ulei),
+    y pe lățime (212), rândul j = grupul j + 1, rândurile impare decalate cu o jumătate de pas."""
+    L = MOD
+    out = []
+    for j in range(L["rows"]):
+        for i in range(L["perRow"]):
+            u = L["u0"] + L["pitch"] * i + (L["pitch"] / 2 if j % 2 else 0.0)
+            out.append((i, j, L["L"] / 2 - u, row_y(j), j % 2 == 0))
+    return out
+
+
+def row_y(j):
+    return MOD["v0"] + MOD["rowPitch"] * j - MOD["W"] / 2
+
+
+def _ring_tile(bm, cx, cy, rfun, hole, z0, z1, mi, extra_angles=()):
+    """Plăcuță cu gaură circulară: contur exterior r = rfun(unghi), aceleași unghiuri pe gaură
+    (topologie curată, fără booleene)."""
+    angs = sorted(set([TAU * k / 24 for k in range(24)] + list(extra_angles)))
+    outer = [(cx + rfun(a) * math.cos(a), cy + rfun(a) * math.sin(a)) for a in angs]
+    inner = [(cx + hole * math.cos(a), cy + hole * math.sin(a)) for a in angs]
+    ring_prism(bm, outer, inner, z0, z1, mi)
+
+
+def _hex_r(R_in):
+    """Hexagon Voronoi al rețelei hexagonale (laturi plate spre ±x): r(unghi)."""
+    return lambda a: R_in / math.cos(((a + math.pi / 6) % (math.pi / 3)) - math.pi / 6)
+
+
+def _rect_r(hx, hy):
+    return lambda a: min(hx / max(1e-9, abs(math.cos(a))), hy / max(1e-9, abs(math.sin(a))))
+
+
+def mesh_holder(M, key, z0, z1, hole, glow=False):
+    """Suport de celule (PC/PA): plăcuțe hexagonale cu găuri + rame pe capete și pe margini."""
+    def mk():
+        bm = bmesh.new()
+        L = MOD
+        hexr = _hex_r(L["pitch"] / 2)
+        for (i, j, x, y, up) in cell_positions():
+            _ring_tile(bm, x, y, hexr, hole, z0, z1, 0)
+        xi = L["L"] / 2 - L["endPlate"]
+        yi = L["W"] / 2 - L["sidePlate"]
+        for j in range(L["rows"]):  # rame pe capete (umplu zimții rândurilor decalate)
+            xs = [x for (i, jj, x, y, up) in cell_positions() if jj == j]
+            y = row_y(j)
+            hi, lo = max(xs) + L["pitch"] / 2, min(xs) - L["pitch"] / 2
+            box(bm, ((xi + hi) / 2, y, (z0 + z1) / 2 - 0.03), (xi - hi, L["rowPitch"] + 0.2, z1 - z0 - 0.06), 0)
+            box(bm, ((-xi + lo) / 2, y, (z0 + z1) / 2 - 0.03), (lo + xi, L["rowPitch"] + 0.2, z1 - z0 - 0.06), 0)
+        for s in (-1, 1):  # benzi pe margini (umplu zimții primului / ultimului rând)
+            yr = row_y(0 if s < 0 else L["rows"] - 1)
+            edge = abs(yr) + L["pitch"] / 2 / math.cos(math.pi / 6) / 2
+            box(bm, (0, s * (yi + edge) / 2, (z0 + z1) / 2 - 0.03), (2 * xi, yi - edge + 0.4, z1 - z0 - 0.06), 0)
+        return finish(bm, key, [M["suport_glow"] if glow else M["suport"]], angle=40)
+    return cached(key, mk)
+
+
+TOP_GROUPS = [[0], [1, 2], [3, 4], [5, 6], [7, 8], [9]]      # nodurile 0, 2, … 10 (barele de sus)
+BOTTOM_GROUPS = [[0, 1], [2, 3], [4, 5], [6, 7], [8, 9]]     # nodurile 1, 3, … 9 (barele de jos)
+
+
+def mesh_busbars(M, key, groups, z0, z1, hole, mat):
+    """Bare colectoare: benzi de plăcuțe dreptunghiulare cu găuri (r = hole) peste fiecare celulă;
+    0,7 mm joc între bare vecine; capetele + și − (nodurile 0 și 10) au o urechie îndoită spre −x."""
+    def mk():
+        bm = bmesh.new()
+        L = MOD
+        hy = L["rowPitch"] / 2
+        for g in groups:
+            for j in g:
+                lo = (0.7 if (j == g[0] and j > 0) else 0.0)
+                hi = (0.7 if (j == g[-1] and j < L["rows"] - 1) else 0.0)
+                for (i, jj, x, y, up) in cell_positions():
+                    if jj != j:
+                        continue
+                    hx = L["pitch"] / 2
+                    # plăcuța e asimetrică în y (jocul doar spre bara vecină): o deplasez și o scurtez
+                    yc = y + (lo - hi) / 2
+                    hh = hy - (lo + hi) / 2
+                    corner = math.atan2(hh, hx)
+                    _ring_tile(bm, x, yc, _rect_r(hx, hh), hole, z0, z1, 0,
+                               (corner, math.pi - corner, math.pi + corner, TAU - corner))
+            if len(g) == 1 and z0 > 40:  # urechea terminalului (nodurile 0 și 10)
+                y = row_y(g[0])
+                xe = -L["L"] / 2 + L["endPlate"] + 4.0
+                box(bm, (xe + 14.0, y, z1 + 0.8), (40.0, 18.0, 1.6), 0, 2.0)
+        return finish(bm, key, [M[mat]], angle=40, bevel=0.25, bseg=1)
+    return cached(key, mk)
+
+
+def mesh_cells_block(M, key, glow=False, seg=20):
+    """Cele 310 celule ale modulului într-o singură plasă (alternativ cu + sus / + jos pe grup)."""
+    def mk():
+        prof, pm = cell_profile()
+        bm = bmesh.new()
+        L = MOD
+        zc = L["bottomBar"]
+        for (i, j, x, y, up) in cell_positions():
+            vs, _ = lathe(bm, prof, seg, pm, a0=(i * 0.37 + j) % TAU)
+            Mx = T(x, y, zc) if up else T(x, y, zc + CELL["h"]) @ Rx(math.pi)
+            xf(bm, vs, Mx)
+        mats = ([M["manta_glow"], M["nichel"], M["glow"], M["garnitura"]] if glow else
+                [M["manta"], M["nichel"], M["capac_celula"], M["garnitura"]])
+        return finish(bm, key, mats, angle=55)
+    return cached(key, mk)
+
+
+def mesh_bonds(M):
+    """3 fire de Al Ø0,5 mm pe celulă (930), de pe capătul celulei peste marginea găurii pe bara de sus."""
+    def mk():
+        bm = bmesh.new()
+        L = MOD
+        ztop = L["bottomBar"] + CELL["h"] + 0.05
+        for (i, j, x, y, up) in cell_positions():
+            g = next(g for g in TOP_GROUPS if j in g)
+            if len(g) == 2:
+                d = 1.0 if j == g[0] else -1.0
+            else:
+                d = -1.0 if j == 0 else 1.0  # bara unui singur rând: firele spre perete, pe bara proprie
+            for dx in (-1.4, 0.0, 1.4):
+                pts = []
+                for s in range(9):
+                    t = s / 8
+                    pts.append((x + dx, y + d * (1.5 + 6.9 * t),
+                                ztop + (L["topBar"] + 0.1 - ztop) * t + 3.4 * math.sin(math.pi * t)))
+                tube(bm, pts, 0.25, 5, 0, caps=False)
+        return finish(bm, "Fire_bond_3xAl05", [M["fir_al"]], angle=80)
+    return cached("fire_bond", mk)
+
+
+def mesh_module_shell(M):
+    """Fundul (Al) + placa de distribuție a uleiului (polimer, cu fante)."""
+    def mk():
+        bm = bmesh.new()
+        L = MOD
+        box(bm, (0, 0, L["floor"] / 2), (L["L"], L["W"], L["floor"]), 0, 3.0)
+        xi, yi = L["L"] / 2 - L["endPlate"], L["W"] / 2 - L["sidePlate"]
+        box(bm, (0, 0, (L["floor"] + L["spreader"]) / 2), (2 * xi - 0.4, 2 * yi - 0.4, L["spreader"] - L["floor"]), 1)
+        for j in range(L["rows"] - 1):  # fantele de distribuție (canale întunecate)
+            yy = (row_y(j) + row_y(j + 1)) / 2
+            box(bm, (0, yy, L["spreader"] + 0.01), (2 * xi - 30.0, 3.0, 0.05), 2)
+        return finish(bm, "Modul_fund", [M["alu_turnat"], M["polimer_gri"], M["plastic_negru"]], angle=35,
+                      bevel=0.4, bseg=2)
+    return cached("modul_fund", mk)
+
+
+def mesh_side_plate(M):
+    def mk():
+        bm = bmesh.new()
+        L = MOD
+        box(bm, (0, 0, L["H"] / 2), (L["L"] - 2 * L["endPlate"], L["sidePlate"], L["H"] - 0.4), 0)
+        for k in range(7):  # nervuri de rigidizare ambutisate
+            box(bm, (-300.0 + k * 100.0, 0.9, L["H"] / 2), (30.0, L["sidePlate"], L["H"] - 24.0), 0, 6.0)
+        return finish(bm, "Modul_perete_lateral", [M["alu_periat_x"]], angle=35, bevel=0.5, bseg=2)
+    return cached("modul_perete", mk)
+
+
+def mesh_end_plate_mod(M, ports):
+    """Placa de capăt turnată (10 mm) cu nervuri; pe capătul + racordurile de ulei (tur jos, retur sus)."""
+    key = "modul_capat_ulei" if ports else "modul_capat"
+    def mk():
+        bm = bmesh.new()
+        L = MOD
+        e = L["endPlate"]
+        box(bm, (0, 0, L["H"] / 2), (e, L["W"], L["H"]), 0, 2.0)
+        for y in (-70.0, 0.0, 70.0):
+            box(bm, (e / 2 + 2.5, y, L["H"] / 2), (5.0, 8.0, L["H"] - 10.0), 0, 2.0)
+        for z in (14.0, 68.0):
+            box(bm, (e / 2 + 2.0, 0, z), (4.0, L["W"] - 24.0, 7.0), 0, 2.0)
+        for y, z in ((-92.0, 9.0), (92.0, 9.0), (-92.0, 73.0), (92.0, 73.0)):  # bosaje pentru șuruburi
+            vs, _ = rlathe(bm, [(0, 0), (7.5, 0), (7.5, e / 2 + 4.0), (0, e / 2 + 4.0)], [0, 1.0, 1.0, 0], 24, 0)
+            xf(bm, vs, T(0, y, z) @ Ry(math.pi / 2))
+        if ports:
+            for (y, z) in ((-42.0, 16.0), (42.0, 40.0)):
+                vs = []
+                v, _ = rlathe(bm, [(0, e / 2), (11.0, e / 2), (11.0, e / 2 + 6.0), (0, e / 2 + 6.0)], 0.8, 32, 1); vs += v
+                v, _ = prism(bm, circle(9.0, 6, math.pi / 6), e / 2 + 6.0, e / 2 + 13.0, 1); vs += v
+                v, _ = rlathe(bm, [(0, e / 2 + 13.0), (6.0, e / 2 + 13.0), (6.0, e / 2 + 22.0), (7.0, e / 2 + 23.5),
+                                   (5.4, e / 2 + 25.0), (6.6, e / 2 + 27.0), (4.8, e / 2 + 29.0), (0, e / 2 + 29.0)],
+                              0.3, 32, 1); vs += v
+                v, _ = cyl(bm, 3.6, e / 2 + 28.0, e / 2 + 29.2, 24, 2); vs += v
+                xf(bm, vs, T(0, y, z) @ Ry(math.pi / 2))
+        return finish(bm, key, [M["alu_turnat"], M["alu_strunjit"], M["otel_negru"]], angle=35, bevel=0.6, bseg=2)
+    return cached(key, mk)
+
+
+def mesh_end_bolts(M):
+    pos = [(y, z, 0.0, 0.0) for y, z in ((-92.0, 9.0), (92.0, 9.0), (-92.0, 73.0), (92.0, 73.0))]
+    # construit în +z, obiectul e rotit (z -> ±x)
+    return mesh_hex_bolts(M, 8.0, 4.0, [(p[0], p[1], 0.0, 0.3) for p in pos], "Suruburi_capat_modul")
+
+
+def mesh_module_bms(M):
+    """Placa BMS a modulului (BQ79616-Q1), verticală pe capătul −x."""
+    def extra(bm):
+        box(bm, (0, 0, 2.2), (12.0, 12.0, 1.2), 1, 0.3)  # TQFP-64
+        for k in range(16):
+            for s in (-1, 1):
+                box(bm, (-6.6 + k * 0.88, s * 6.8, 1.75), (0.25, 1.4, 0.25), 2)
+                box(bm, (s * 6.8, -6.6 + k * 0.88, 1.75), (1.4, 0.25, 0.25), 2)
+        box(bm, (-72.0, 0, 6.0), (16.0, 30.0, 9.0), 5, 1.0)
+        box(bm, (72.0, 0, 6.0), (16.0, 30.0, 9.0), 5, 1.0)
+    return pcb_mesh(M, "Placa_BMS_modul", 180.0, 62.0, 60, 79, extra)
+
+
+def mesh_mod_terminal(M):
+    """Capac portocaliu peste urechea terminalului (+ sau −), cu prezon M8."""
+    def mk():
+        bm = bmesh.new()
+        box(bm, (0, 0, 7.0), (30.0, 22.0, 14.0), 0, 4.0)
+        cyl(bm, 4.0, 14.0, 22.0, 24, 1)
+        prism(bm, circle(7.0, 6, 0), 14.0, 18.0, 1)
+        return finish(bm, "Terminal_modul", [M["portocaliu"], M["cupru_cositorit"]], angle=35, bevel=0.8, bseg=2)
+    return cached("terminal_modul", mk)
+
+
+def build_module(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), s=1.0, glow=False, light=False):
+    """Modulul 10s31p (760 × 212 × 82 mm, ulei direct). Cadrul: x de-a lungul, +x = racordurile de ulei,
+    z în sus de la fundul carcasei. s = scara explodării pieselor interne (0 în pachet).
+    light = fără fire de bond (pentru cele 19 module din pachet, când camera e departe)."""
+    L = MOD
+    root = empty(tag, parent, loc, rot, expl, size=0.1, root=True)
+    root["ansamblu"] = "modul 10s31p, 760 × 212 × 82 mm, 36 V nominal, 155 Ah, 5,58 kWh, răcire directă cu ulei"
+    E = lambda x, y, z: (x * s, y * s, z * s)
+    part(f"{tag}_Fund", mesh_module_shell(M), root, expl=E(0, 0, -150))
+    part(f"{tag}_Bare_jos", mesh_busbars(M, "bare_jos", BOTTOM_GROUPS, L["spreader"], L["bottomBar"], 4.0,
+                                          "nichel"), root, expl=E(0, 0, -95))
+    part(f"{tag}_Suport_inferior", mesh_holder(M, "suport_inf", L["bottomBar"], L["lowerTop"], 10.95), root,
+         expl=E(0, 0, -45))
+    part(f"{tag}_Celule_10s31p", mesh_cells_block(M, "celule_glow" if glow else "celule", glow), root)
+    part(f"{tag}_Suport_superior", mesh_holder(M, "suport_sup_glow" if glow else "suport_sup", L["upperBottom"],
+                                               L["upperTop"], 9.6, glow), root, expl=E(0, 0, 55))
+    bs = part(f"{tag}_Bare_sus", mesh_busbars(M, "bare_sus", TOP_GROUPS, L["upperTop"], L["topBar"], 7.2,
+                                               "cupru_bara"), root, expl=E(0, 0, 105))
+    if not light:
+        part(f"{tag}_Fire_bond", mesh_bonds(M), bs)
+    for k, j in enumerate((0, L["rows"] - 1)):
+        part(f"{tag}_Terminal_{'minus' if j == 0 else 'plus'}", mesh_mod_terminal(M), root,
+             loc=(-L["L"] / 2 + L["endPlate"] + 26.0, row_y(j), L["topBar"] + 0.2), expl=E(0, 0, 150))
+    for sy in (-1, 1):
+        part(f"{tag}_Perete_{'stanga' if sy > 0 else 'dreapta'}", mesh_side_plate(M), root,
+             loc=(0, sy * (L["W"] / 2 - L["sidePlate"] / 2), 0), rot=Euler((0, 0, 0 if sy > 0 else math.pi)),
+             expl=E(0, sy * 150, 0))
+    for sx in (-1, 1):
+        nm = "Capat_ulei" if sx > 0 else "Capat_BMS"
+        ep = part(f"{tag}_{nm}", mesh_end_plate_mod(M, sx > 0), root,
+                  loc=(sx * (L["L"] / 2 - L["endPlate"] / 2), 0, 0), rot=Euler((0, 0, 0 if sx > 0 else math.pi)),
+                  expl=E(sx * 190, 0, 0))
+        # șuruburile sunt construite cu capul spre +z: x->y, y->z, z->x (spre exterior)
+        part(f"{tag}_{nm}_suruburi", mesh_end_bolts(M), ep, loc=(L["endPlate"] / 2 + 4.0, 0, 0),
+             rot=Matrix(((0, 0, 1), (1, 0, 0), (0, 1, 0))))
+    part(f"{tag}_BMS_BQ79616", mesh_module_bms(M), root, loc=(-L["L"] / 2 - 9.5, 0, 41.0),
+         rot=Euler((math.pi / 2, 0, -math.pi / 2)), expl=E(-330, 0, 30))
+    return root
+
+
+# ---------------------------------------------------------------------------------------- celula (prim-plan)
+def build_cell_hero(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0)):
+    """Celula P50B la detaliu: cuvă nichelată, manta PVC, capac + cu orificii de evacuare, inel izolator,
+    garnitură, bandă de nichel sudată în puncte. Baza la z = 0."""
+    root = empty(tag, parent, loc, rot, expl, size=0.03, root=True)
+    root["ansamblu"] = "Molicel INR-21700-P50B: Ø21,55 × 70,15 mm, 3,6 V, 5,0 Ah, 18 Wh, 60 A continuu"
+    h = CELL["h"]
+
+    def mk_can():
+        bm = bmesh.new()
+        rlathe(bm, [(0, 0.0), (10.2, 0.0), (10.68, 0.45), (10.68, 64.4), (10.2, 65.3), (10.2, 66.1), (10.68, 66.9),
+                    (10.68, 68.9), (10.3, 69.6), (9.4, 69.8), (8.7, 69.5), (8.4, 69.3), (0, 69.3)],
+               [0, 0.3, 0.2, 0.3, 0.5, 0.5, 0.3, 0.2, 0.3, 0.2, 0.1, 0.1, 0], 128, 0, 3)
+        return finish(bm, "Celula_cuva", [M["nichel"]], angle=40)
+
+    def mk_wrap():
+        bm = bmesh.new()
+        outer = [(9.6, 0.05), (10.5, 0.25), (10.775, 0.9), (10.775, 64.2), (10.35, 65.4), (10.35, 66.0),
+                 (10.775, 67.2), (10.775, 67.6), (10.45, 68.7), (9.4, 69.05)]
+        inner = [(9.4, 68.95), (10.37, 68.62), (10.695, 67.6), (10.695, 67.2), (10.27, 66.0), (10.27, 65.4),
+                 (10.695, 64.2), (10.695, 0.95), (10.42, 0.33), (9.6, 0.13)]
+        lathe(bm, outer + inner, 128, 0)
+        return finish(bm, "Celula_manta", [M["manta"]], angle=60)
+
+    def mk_cap():
+        bm = bmesh.new()
+        rlathe(bm, [(0, 69.25), (6.3, 69.25), (6.3, 69.5), (5.4, 69.6), (4.9, h - 0.12), (4.7, h), (0, h)],
+               [0, 0.05, 0.1, 0.2, 0.1, 0.05, 0], 96, 0, 3)
+        for k in range(4):  # orificiile de evacuare pe umărul capacului
+            vs, _ = box(bm, (0, 0, 0), (1.0, 2.2, 0.15), 1, 0.4)
+            xf(bm, vs, Rz(TAU * k / 4 + math.pi / 4) @ T(5.7, 0, 69.62))
+        return finish(bm, "Celula_capac_plus", [M["capac_celula"], M["otel_negru"]], angle=40)
+
+    def mk_gasket():
+        bm = bmesh.new()
+        rlathe(bm, [(6.3, 69.25), (8.6, 69.25), (8.75, 69.45), (8.6, 69.62), (6.3, 69.62)], 0.05, 96, 0)
+        return finish(bm, "Celula_garnitura", [M["garnitura"]], angle=40)
+
+    def mk_ins():
+        bm = bmesh.new()
+        lathe(bm, [(6.7, 69.82), (10.25, 69.82), (10.25, 70.08), (6.7, 70.08)], 96, 0)
+        return finish(bm, "Celula_inel_izolator", [M["hartie_izolatoare"]], angle=40)
+
+    def mk_tab():
+        bm = bmesh.new()
+        box(bm, (10.0, 0, h + 0.15), (34.0, 7.0, 0.2), 0, 1.0)
+        for x, y in ((-1.4, -1.6), (-1.4, 1.6), (1.4, -1.6), (1.4, 1.6)):  # punctele de sudură
+            vs, _ = rlathe(bm, [(0, h + 0.25), (0.5, h + 0.25), (0.35, h + 0.32), (0, h + 0.33)], 0.0, 12, 1)
+            xf(bm, vs, T(x, y, 0))
+        return finish(bm, "Celula_banda_nichel", [M["nichel"], M["otel_negru"]], angle=40)
+
+    part(f"{tag}_Cuva", cached("cel_cuva", mk_can), root)
+    part(f"{tag}_Manta_PVC", cached("cel_manta", mk_wrap), root, expl=(0, 0, -40))
+    part(f"{tag}_Capac_plus", cached("cel_capac", mk_cap), root, expl=(0, 0, 18))
+    part(f"{tag}_Garnitura", cached("cel_garnitura", mk_gasket), root, expl=(0, 0, 12))
+    part(f"{tag}_Inel_izolator", cached("cel_inel", mk_ins), root, expl=(0, 0, 26))
+    part(f"{tag}_Banda_nichel", cached("cel_banda", mk_tab), root, expl=(0, 0, 36))
+    return root
+
+
+# ---------------------------------------------------------------------------------------- pachetul 190s31p
+PK = dict(L=PACK["L"], W=PACK["W"], floor=12.0, plate=8.0, sillW=56.0, wall=16.0, sillH=96.0, lidH=32.0,
+          slot=216.0, cross=12.0, lane=40.0, channel=64.0, gap=4.0)
+
+
+def pack_rows():
+    """Centrele în x ale celor 10 rânduri de module (−x = spate, culoarul HV la spate)."""
+    x0 = -PK["L"] / 2 + PK["wall"] + PK["lane"]
+    return [x0 + r * (PK["slot"] + PK["cross"]) + PK["slot"] / 2 for r in range(10)]
+
+
+def module_slots():
+    """(index, rând, latura, x, y): 19 module; rândul din față (r = 9), latura dreaptă = BDU."""
+    out = []
+    yc = PK["channel"] / 2 + PK["gap"] + MOD["L"] / 2
+    n = 0
+    for r, x in enumerate(pack_rows()):
+        for sy in (1, -1):
+            if r == 9 and sy < 0:
+                continue
+            n += 1
+            out.append((n, r, sy, x, sy * yc))
+    return out
+
+
+def mesh_tray(M):
+    """Cuva: podea, praguri extrudate cu pereți interiori (cadrul anti-impact), pereți față/spate,
+    traverse între rânduri, urechi de prindere pe caroserie."""
+    def mk():
+        bm = bmesh.new()
+        L, W = PK["L"], PK["W"]
+        f, sw, wall, H = PK["floor"], PK["sillW"], PK["wall"], PK["floor"] + PK["sillH"]
+        prism(bm, rrect(L, W, 30.0, 6), 0.0, f, 0)
+        # pereții față / spate
+        for sx in (-1, 1):
+            box(bm, (sx * (L / 2 - wall / 2), 0, (f + H) / 2), (wall, W - 2 * sw + 2, H - f), 0)
+        # pragurile: profil extrudat cu 3 celule (vizibile la capete)
+        for sy in (-1, 1):
+            yc = sy * (W / 2 - sw / 2)
+            for (dy, dz, w, h) in ((-sw / 2 + 2.5, 0, 5.0, H), (sw / 2 - 2.5, 0, 5.0, H), (0, -H / 2 + 2.5, sw, 5.0),
+                                   (0, H / 2 - 3.0, sw, 6.0), (0, 0, sw, 4.0), (-6.0, H / 4, 4.0, H / 2)):
+                box(bm, (0, yc + dy * sy, H / 2 + dz), (L - 60.0, w, h), 1)
+            # urechi de prindere (12 pe latură)
+            for i in range(12):
+                x = -L / 2 + 140.0 + i * (L - 280.0) / 11
+                pts = rrect(60.0, 46.0, 10.0, 5)
+                vs, _ = prism(bm, [(px, py) for px, py in pts], 60.0, 70.0, 1)
+                xf(bm, vs, T(x, yc + sy * (sw / 2 + 18.0), 0))
+                vs, _ = cyl(bm, 7.5, 70.0, 70.4, 20, 2)
+                xf(bm, vs, T(x, yc + sy * (sw / 2 + 26.0), 0))
+        # capetele pragurilor (capace turnate)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box(bm, (sx * (L / 2 - 30.0), sy * (W / 2 - sw / 2), H / 2), (60.0, sw, H), 0, 8.0)
+        # traverse
+        rows = pack_rows()
+        for r in range(9):
+            x = rows[r] + PK["slot"] / 2 + PK["cross"] / 2
+            box(bm, (x, 0, f + 44.0), (PK["cross"], W - 2 * sw, 88.0), 1)
+        return finish(bm, "Pachet_cuva", [M["alu_turnat"], M["alu_periat_x"], M["otel_negru"]], angle=30, bevel=1.5,
+                      bseg=2)
+    return cached("pachet_cuva", mk)
+
+
+def mesh_cooling_plate(M):
+    """Placa de bază / distribuție sub module: tablă cu canale ambutisate în serpentină (uleiul tur/retur)."""
+    def mk():
+        bm = bmesh.new()
+        L, W = PK["L"] - 2 * PK["wall"] - 8.0, PK["W"] - 2 * PK["sillW"] - 8.0
+        f = PK["floor"]
+        prism(bm, rrect(L, W, 10.0, 4), f, f + 3.0, 0)
+        yc = PK["channel"] / 2 + PK["gap"] + MOD["L"] / 2
+        for (n, r, sy, x, y) in module_slots():
+            path = []
+            for k in range(5):  # serpentina: 5 treceri pe lungimea modulului
+                xx = x - 80.0 + k * 40.0
+                ya, yb = sy * (yc - 340.0), sy * (yc + 340.0)
+                path += [(xx, ya), (xx, yb)] if k % 2 == 0 else [(xx, yb), (xx, ya)]
+            for i in range(len(path) - 1):
+                p, q = path[i], path[i + 1]
+                tube(bm, [(p[0], p[1], f + 3.0), (q[0], q[1], f + 3.0)], 5.0, 8, 1)
+        return finish(bm, "Placa_racire", [M["alu_periat_x"], M["alu_strunjit"]], angle=50, bevel=0.6, bseg=1)
+    return cached("placa_racire_pachet", mk)
+
+
+def mesh_oil_headers(M):
+    """Colectoarele de ulei din canalul central (tur jos, retur sus, 16 × 16 mm) + racordurile la module."""
+    def mk():
+        bm = bmesh.new()
+        L = PK["L"] - 2 * PK["wall"] - 30.0
+        z0 = PK["floor"] + PK["plate"]
+        box(bm, (0, 0, z0 + 16.0), (L, 16.0, 16.0), 0, 2.0)
+        box(bm, (0, 0, z0 + 40.0), (L, 16.0, 16.0), 0, 2.0)
+        for (n, r, sy, x, y) in module_slots():
+            for dx, zz in ((-42.0, 16.0), (42.0, 40.0)):  # racordurile modulului (rotit: y_mod = −sy·x)
+                xx = x + (sy * dx)
+                tube(bm, [(xx, sy * 8.0, z0 + zz), (xx, sy * (PK["channel"] / 2 + PK["gap"] - 6.0), z0 + zz)],
+                     5.0, 12, 1)
+        for sx in (-1, 1):
+            box(bm, (sx * L / 2, 0, z0 + 28.0), (20.0, 22.0, 60.0), 0, 3.0)
+        return finish(bm, "Colectoare_ulei", [M["alu_periat_x"], M["alu_strunjit"]], angle=40, bevel=0.6, bseg=2)
+    return cached("colectoare_ulei", mk)
+
+
+def mesh_hv_links(M):
+    """Legăturile serie dintre module (bare izolate portocalii pe laturile exterioare, între rânduri)
+    și bara HV de trecere pe culoarul din spate."""
+    def mk():
+        bm = bmesh.new()
+        z = PK["floor"] + PK["plate"] + MOD["topBar"] + 14.0
+        xs = pack_rows()
+        yt = PK["W"] / 2 - PK["sillW"] - 40.0  # dreptul terminalelor (capătul −x al modulului = spre prag)
+        for sy in (1, -1):
+            rmax = 9 if sy > 0 else 8
+            for r in range(rmax):
+                a, b = xs[r] + 60.0, xs[r + 1] - 60.0
+                pts = bezier3((a, sy * yt, z), (a + 40.0, sy * yt, z + 18.0), (b - 40.0, sy * yt, z + 18.0), (b, sy * yt, z), 8)
+                tube(bm, pts, 7.0, 10, 0)
+        # bara de trecere pe culoarul din spate (latura + la latura −)
+        xl = -PK["L"] / 2 + PK["wall"] + PK["lane"] / 2
+        box(bm, (xl, 0, z - 6.0), (22.0, 2 * yt, 10.0), 0, 3.0)
+        # cablurile principale spre BDU, pe deasupra canalului central
+        pts = [(xs[0] - 60.0, -yt, z), (xl, -yt + 40.0, z + 10.0), (xl + 40.0, -60.0, z + 30.0),
+               (xs[8], -40.0, z + 30.0), (xs[9] - 20.0, -150.0, z + 10.0)]
+        tube(bm, bezier3(*pts[:4], 24) + [pts[4]], 11.0, 16, 0)
+        pts = [(xs[9] - 60.0, yt, z), (xs[9] + 40.0, yt - 120.0, z + 30.0), (xs[9] + 40.0, 60.0, z + 30.0),
+               (xs[9] + 10.0, -150.0, z + 10.0)]
+        tube(bm, bezier3(*pts, 20), 11.0, 16, 0)
+        return finish(bm, "Legaturi_HV", [M["portocaliu"]], angle=50)
+    return cached("legaturi_hv", mk)
+
+
+def mesh_daisy(M):
+    """Lanțul de comunicație izolat (perechi răsucite) de-a lungul pragurilor, între plăcile BMS."""
+    def mk():
+        bm = bmesh.new()
+        xs = pack_rows()
+        z = PK["floor"] + PK["plate"] + 45.0
+        yb = PK["W"] / 2 - PK["sillW"] - 14.0
+        for sy in (1, -1):
+            for off, mi in ((-2.5, 0), (2.5, 1)):
+                pts = []
+                for k in range(80):
+                    x = xs[0] - 80.0 + (xs[9 if sy > 0 else 8] - xs[0] + 160.0) * k / 79
+                    pts.append((x, sy * (yb + off * math.cos(k * 1.3)), z + off * math.sin(k * 1.3)))
+                tube(bm, pts, 2.0, 6, mi)
+        return finish(bm, "Lant_daisy", [M["cablu_negru"], M["cablu_alb"]], angle=60)
+    return cached("lant_daisy", mk)
+
+
+def bdu_meshes(M):
+    """BDU: cutie neagră cu contactoarele principale, preîncărcarea, siguranța, pirosiguranța, șuntul, bare Cu."""
+    D = {}
+    def mk_box():
+        bm = bmesh.new()
+        w, l = 200.0, 740.0
+        prism(bm, rrect(w, l, 12.0, 5), 0.0, 4.0, 0)
+        ring_prism(bm, rrect(w, l, 12.0, 5), rrect(w - 8.0, l - 8.0, 8.0, 5), 4.0, 82.0, 0)
+        for y in (-300.0, 300.0):  # conectorii HV pe fața spre capătul pachetului (+x)
+            vs, _ = prism(bm, rrect(56.0, 40.0, 8.0, 4), 0.0, 34.0, 1)
+            xf(bm, vs, T(w / 2, y, 44.0) @ Ry(math.pi / 2))
+            vs, _ = rlathe(bm, [(13.0, 34.0), (17.0, 34.0), (17.0, 52.0), (13.0, 52.0)], 0.8, 32, 1)
+            xf(bm, vs, T(w / 2, y, 44.0) @ Ry(math.pi / 2))
+        return finish(bm, "BDU_cutie", [M["plastic_negru"], M["portocaliu"]], angle=35, bevel=1.0, bseg=2)
+    D["cutie"] = cached("bdu_cutie", mk_box)
+
+    def mk_int():
+        bm = bmesh.new()
+        for yy in (-200.0, -80.0):  # 2 contactoare Gigavac (corp negru, borne Cu)
+            vs, _ = rlathe(bm, [(0, 4.0), (32.0, 4.0), (32.0, 58.0), (28.0, 64.0), (0, 64.0)], [0, 1.0, 3.0, 2.0, 0],
+                           48, 0)
+            xf(bm, vs, T(-20.0, yy, 0))
+            for dx in (-13.0, 13.0):
+                vs, _ = cyl(bm, 6.5, 64.0, 74.0, 24, 1); xf(bm, vs, T(-20.0 + dx, yy, 0))
+                vs, _ = prism(bm, circle(8.0, 6, 0), 70.0, 75.0, 3); xf(bm, vs, T(-20.0 + dx, yy, 0))
+        # siguranța Mersen (corp ceramic, capete Cu)
+        vs, _ = rlathe(bm, [(0, -48.0), (17.0, -48.0), (17.0, -36.0), (15.0, -36.0), (15.0, 36.0), (17.0, 36.0),
+                            (17.0, 48.0), (0, 48.0)], 0.8, 40, 2)
+        xf(bm, vs, T(45.0, 60.0, 30.0) @ Rx(math.pi / 2))
+        for s in (-1, 1):
+            vs, _ = box(bm, (45.0, 60.0 + s * 62.0, 30.0), (30.0, 28.0, 4.0), 1, 1.0)
+        # pirosiguranța (roșie), șuntul (bloc Cu cu electronică), rezistorul de preîncărcare (Al cu aripioare)
+        vs, _ = rlathe(bm, [(0, 0), (12.0, 0), (12.0, 46.0), (6.0, 52.0), (0, 52.0)], 1.0, 32, 4)
+        xf(bm, vs, T(45.0, 200.0, 30.0) @ Rx(math.pi / 2))
+        box(bm, (-40.0, 170.0, 26.0), (46.0, 96.0, 40.0), 0, 4.0)
+        box(bm, (-40.0, 170.0, 48.0), (12.0, 120.0, 6.0), 1, 1.0)
+        box(bm, (45.0, -230.0, 22.0), (56.0, 70.0, 24.0), 5, 2.0)
+        for k in range(6):
+            box(bm, (45.0, -260.0 + k * 12.0, 38.0), (56.0, 3.0, 10.0), 5)
+        # barele interioare
+        for (a, b) in (((-20.0 - 13, -200.0), (-20.0 - 13, -80.0)), ((-7.0, -80.0), (45.0, 30.0)),
+                       ((45.0, 90.0), (-40.0, 140.0)), ((-20.0 + 13, -200.0), (60.0, -300.0))):
+            bar(bm, a, b, 16.0, 76.0, 80.0, 1)
+        return finish(bm, "BDU_interior", [M["plastic_negru"], M["cupru_bara"], M["ceramic"], M["surub"], M["rosu"],
+                                           M["alu_periat"]], angle=35, bevel=0.6, bseg=2)
+    D["interior"] = cached("bdu_int", mk_int)
+
+    def mk_lid():
+        bm = bmesh.new()
+        prism(bm, rrect(200.0, 740.0, 12.0, 5), 82.0, 86.0, 0)
+        box(bm, (0.0, 0.0, 86.4), (80.0, 160.0, 0.8), 1)  # eticheta galbenă de avertizare HV
+        return finish(bm, "BDU_capac", [M["alu_grafit"], M["galben"]], angle=35, bevel=0.8, bseg=2)
+    D["capac"] = cached("bdu_capac", mk_lid)
+    return D
+
+
+def mesh_pack_lid(M):
+    """Capacul pachetului: flanșă perimetrală + coajă ambutisată cu 19 panouri (unul pe modul) + șuruburi."""
+    def mk():
+        bm = bmesh.new()
+        L, W = PK["L"], PK["W"]
+        z0 = PK["floor"] + PK["sillH"]
+        ring_prism(bm, rrect(L, W, 30.0, 6), rrect(L - 120.0, W - 120.0, 24.0, 6), z0, z0 + 5.0, 0)
+        prism(bm, rrect(L - 110.0, W - 110.0, 40.0, 8), z0, z0 + PK["lidH"] - 6.0, 0)
+        for (n, r, sy, x, y) in module_slots():
+            prism(bm, [(x + px, y + py) for px, py in rrect(PK["slot"] - 40.0, MOD["L"] - 80.0, 24.0, 5)],
+                  z0 + PK["lidH"] - 6.5, z0 + PK["lidH"], 0)
+        xs = pack_rows()
+        prism(bm, [(xs[9] + px, -(PK["channel"] / 2 + PK["gap"] + MOD["L"] / 2) + py)
+                   for px, py in rrect(PK["slot"] - 40.0, MOD["L"] - 80.0, 24.0, 5)],
+              z0 + PK["lidH"] - 6.5, z0 + PK["lidH"] - 2.0, 0)
+        k = 0
+        for i in range(18):
+            x = -L / 2 + 30.0 + i * (L - 60.0) / 17
+            for sy in (-1, 1):
+                vs, _ = rlathe(bm, [(0, z0 + 5.0), (6.5, z0 + 5.0), (6.5, z0 + 9.0), (0, z0 + 9.0)], [0, 0.8, 0.8, 0],
+                               16, 1)
+                xf(bm, vs, T(x, sy * (W / 2 - 28.0), 0))
+        for i in range(1, 13):
+            y = -W / 2 + 28.0 + i * (W - 56.0) / 13
+            for sx in (-1, 1):
+                vs, _ = rlathe(bm, [(0, z0 + 5.0), (6.5, z0 + 5.0), (6.5, z0 + 9.0), (0, z0 + 9.0)], [0, 0.8, 0.8, 0],
+                               16, 1)
+                xf(bm, vs, T(sx * (L / 2 - 28.0), y, 0))
+        return finish(bm, "Pachet_capac", [M["capac_pachet"], M["surub_negru"]], angle=30, bevel=2.0, bseg=3)
+    return cached("pachet_capac", mk)
+
+
+def mesh_bms_master(M):
+    def extra(bm):
+        box(bm, (-80.0, 40.0, 2.4), (24.0, 24.0, 1.6), 1, 0.4)
+        box(bm, (120.0, 0, 7.0), (24.0, 60.0, 11.0), 5, 1.0)
+        box(bm, (-120.0, -50.0, 7.0), (40.0, 18.0, 11.0), 5, 1.0)
+    return pcb_mesh(M, "Placa_BMS_master", 300.0, 180.0, 110, 600, extra)
+
+
+def build_pack(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), glow=False, light_modules=True, lid=True):
+    """Pachetul 190s31p (19 × 10s31p, 5 890 celule, 2 340 × 1 712 × 140 mm) în cadrul lui:
+    x = lungimea (+x = față, BDU în rândul din față, dreapta), z în sus de la fundul cuvei."""
+    root = empty(tag, parent, loc, rot, expl, size=0.5, root=True)
+    root["ansamblu"] = "pachet 190s31p: 19 module 10s31p, 5 890 celule P50B, 684 V nominal (475–798 V), 155 Ah, 106 kWh"
+    zc = PK["floor"] + PK["plate"]
+    part(f"{tag}_Cuva_cadru_impact", mesh_tray(M), root, expl=(0, 0, -420))
+    part(f"{tag}_Placa_racire", mesh_cooling_plate(M), root, expl=(0, 0, -260))
+    part(f"{tag}_Colectoare_ulei", mesh_oil_headers(M), root, expl=(0, 0, -120))
+    mods = empty(f"{tag}_Module", root, size=0.3)
+    for (n, r, sy, x, y) in module_slots():
+        # capătul +x al modulului (racordurile) spre canalul central
+        build_module(mods, f"{tag}_M{n:02d}", M, loc=(x, y, zc), rot=Euler((0, 0, -sy * math.pi / 2)),
+                     s=0.0, glow=glow, light=light_modules)
+    part(f"{tag}_Lant_daisy", mesh_daisy(M), root)
+    part(f"{tag}_Legaturi_HV", mesh_hv_links(M), root, expl=(0, 0, 230))
+    D = bdu_meshes(M)
+    xs = pack_rows()
+    yb = -(PK["channel"] / 2 + PK["gap"] + MOD["L"] / 2)
+    bdu = part(f"{tag}_BDU_cutie", D["cutie"], root, loc=(xs[9], yb, zc), expl=(0, 0, 330))
+    part(f"{tag}_BDU_interior", D["interior"], bdu, loc=(0, 0, 0))
+    part(f"{tag}_BDU_capac", D["capac"], root, loc=(xs[9], yb, zc), expl=(0, 0, 520))
+    part(f"{tag}_BMS_master", mesh_bms_master(M), root, loc=(xs[8], 260.0, zc + MOD["H"] + 6.0), expl=(0, 0, 450))
+    if lid:
+        part(f"{tag}_Capac", mesh_pack_lid(M), root, expl=(0, 0, 760))
+    return root
+
+
+# ============================================================================================ (d) platforma
+def dcdc_meshes(M):
+    """DC-DC-ul bidirecțional de 800 V, 4 faze intercalate: placă rece, 4 module SiC, 4 bobine toroidale
+    (spirele se văd), condensatorul DC-link, bare, conectori HV portocalii. Cadrul: z în sus de la bază."""
+    D = {}
+    def mk_base():
+        bm = bmesh.new()
+        prism(bm, rrect(440.0, 320.0, 14.0, 5), 0.0, 22.0, 0)
+        for k in range(14):  # aripioare pe flancuri
+            box(bm, (-195.0 + k * 30.0, 0, 6.0), (4.0, 340.0, 12.0), 0)
+        for sx in (-1, 1):  # racordurile de lichid
+            vs, _ = rlathe(bm, [(0, 0), (9.0, 0), (9.0, 26.0), (10.5, 28.0), (7.0, 36.0), (0, 36.0)], 0.4, 24, 1)
+            xf(bm, vs, T(sx * 220.0, 110.0 * sx, 11.0) @ Ry(sx * math.pi / 2))
+        for x, y in ((-210, -150), (210, -150), (-210, 150), (210, 150)):
+            vs, _ = rlathe(bm, [(0, 22.0), (5.0, 22.0), (5.0, 26.0), (0, 26.0)], [0, 0.6, 0.6, 0], 16, 2)
+            xf(bm, vs, T(x, y, 0))
+        return finish(bm, "DCDC_placa_rece", [M["alu_turnat"], M["alu_strunjit"], M["surub_negru"]], angle=35,
+                      bevel=0.8, bseg=2)
+    D["baza"] = cached("dcdc_baza", mk_base)
+
+    def mk_toroid():
+        bm = bmesh.new()
+        R0, r0 = 46.0, 17.0
+        rlathe(bm, [(R0 - r0 + 1, -r0 + 1), (R0 + r0 - 1, -r0 + 1), (R0 + r0 - 1, r0 - 1), (R0 - r0 + 1, r0 - 1)],
+               4.0, 64, 1)
+        turns = 46
+        for t in range(turns):  # fiecare spiră: o buclă în jurul secțiunii miezului
+            phi = TAU * t / turns
+            pts = []
+            for s in range(13):
+                th = TAU * s / 12
+                rr, zz = R0 + (r0 + 0.6) * math.cos(th), (r0 + 0.6) * math.sin(th)
+                pts.append((rr * math.cos(phi), rr * math.sin(phi), zz))
+            tube(bm, pts, 1.35, 6, 0, caps=False)
+        xf(bm, bm.verts[:], T(0, 0, r0 + 24.0))
+        return finish(bm, "DCDC_bobina_toroidala", [M["cupru_bobina"], M["ferita"]], angle=45)
+    D["bobina"] = cached("dcdc_bobina", mk_toroid)
+
+    def mk_cap():
+        bm = bmesh.new()
+        box(bm, (0, 0, 22.0 + 36.0), (110.0, 290.0, 72.0), 0, 6.0)
+        box(bm, (0.0, 0.0, 22.0 + 72.4), (70.0, 150.0, 0.8), 1)
+        for y in (-110.0, -60.0, 60.0, 110.0):
+            vs, _ = cyl(bm, 5.0, 94.0, 104.0, 20, 2); xf(bm, vs, T(-30.0, y, 0))
+            vs, _ = cyl(bm, 5.0, 94.0, 104.0, 20, 2); xf(bm, vs, T(30.0, y, 0))
+        box(bm, (0, 0, 104.0), (90.0, 260.0, 3.0), 2)
+        return finish(bm, "DCDC_condensator", [M["condensator"], M["galben"], M["cupru_bara"]], angle=35, bevel=0.8,
+                      bseg=2)
+    D["condensator"] = cached("dcdc_cond", mk_cap)
+
+    def mk_conn():
+        bm = bmesh.new()
+        for (x, y) in ((-150.0, -170.0), (-80.0, -170.0), (80.0, 170.0), (150.0, 170.0)):
+            vs, _ = prism(bm, rrect(54.0, 40.0, 8.0, 4), 0.0, 22.0, 0)
+            xf(bm, vs, T(x, y, 40.0) @ Rx(-math.pi / 2 if y > 0 else math.pi / 2))
+            vs, _ = rlathe(bm, [(12.0, 22.0), (16.5, 22.0), (16.5, 40.0), (12.0, 40.0)], 0.8, 32, 0)
+            xf(bm, vs, T(x, y, 40.0) @ Rx(-math.pi / 2 if y > 0 else math.pi / 2))
+        return finish(bm, "DCDC_conectori_HV", [M["portocaliu"]], angle=35, bevel=0.8, bseg=2)
+    D["conectori"] = cached("dcdc_conectori", mk_conn)
+
+    def mk_bus():
+        bm = bmesh.new()
+        for k in range(4):
+            x = -150.0 + k * 100.0
+            bar(bm, (x, -40.0), (x, 30.0), 12.0, 56.0, 59.0, 0)
+        box(bm, (0, 30.0, 57.5), (330.0, 14.0, 3.0), 0)
+        return finish(bm, "DCDC_bare", [M["cupru_bara"]], angle=35, bevel=0.5, bseg=1)
+    D["bare"] = cached("dcdc_bare", mk_bus)
+    D["sic"] = mesh_sic_module(M)
+    return D
+
+
+def build_dcdc(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0)):
+    root = empty(tag, parent, loc, rot, expl, size=0.15, root=True)
+    root["ansamblu"] = "DC-DC bidirecțional SiC, 4 faze intercalate, 800 V, 559 kW, 107 µH/fază, 1,78 mF"
+    D = dcdc_meshes(M)
+    part(f"{tag}_Placa_rece", D["baza"], root)
+    for k in range(4):
+        x = -150.0 + k * 100.0
+        part(f"{tag}_Modul_SiC_{k + 1}", D["sic"], root, loc=(x, -95.0, 22.0), rot=Euler((0, 0, math.pi / 2)),
+             expl=(0, 0, 120))
+        part(f"{tag}_Bobina_{k + 1}", D["bobina"], root, loc=(x, 90.0, 22.0), expl=(0, 0, 160))
+    part(f"{tag}_Condensator", D["condensator"], root, loc=(170.0, 0, 0), rot=Euler((0, 0, 0)), expl=(0, 0, 200))
+    part(f"{tag}_Bare", D["bare"], root, expl=(0, 0, 240))
+    part(f"{tag}_Conectori_HV", D["conectori"], root)
+    return root
+
+
+# ---------------------------------------------------------------------------------------- roți
+def wheel_meshes(M, w, ro):
+    """Roata în cadrul ei: z = axa, +z = fața exterioară; anvelopa (lățime w, rază ro), janta 21",
+    discul de frână ventilat și găurit, etrierul."""
+    rr = CAR["rim"]
+    key = f"{int(w)}"
+    W = {}
+    def mk_tyre():
+        bm = bmesh.new()
+        h = w / 2
+        prof = [(rr - 4, -h + 16), (rr + 10, -h - 1), (ro - 34, -h - 7), (ro - 12, -h + 6), (ro - 2, -h + 26)]
+        for zg in (-0.27 * w, -0.08 * w, 0.12 * w, 0.30 * w):  # canelurile circumferențiale
+            prof += [(ro, zg - 7.0), (ro - 7.0, zg - 4.5), (ro - 7.0, zg + 4.5), (ro, zg + 7.0)]
+        prof += [(ro - 2, h - 26), (ro - 12, h - 6), (ro - 34, h + 7), (rr + 10, h + 1), (rr - 4, h - 16)]
+        rads = [1.0, 6.0, 30.0, 14.0, 6.0] + [1.0, 0.6, 0.6, 1.0] * 4 + [6.0, 14.0, 30.0, 6.0, 1.0]
+        rlathe(bm, prof, rads, 160, 0, 4)
+        return finish(bm, f"Anvelopa_{key}", [M["anvelopa"]], angle=40)
+    W["anvelopa"] = cached(f"anvelopa_{key}", mk_tyre)
+
+    def mk_rim():
+        bm = bmesh.new()
+        h = w / 2
+        A, B = 0, 1
+        # butoiul și umerii (secțiune închisă)
+        prof = [(rr - 14, -h + 10), (rr + 10, -h + 10), (rr + 10, -h + 18), (rr - 2, -h + 24), (rr - 10, -h + 40),
+                (rr - 12, h - 44), (rr - 2, h - 26), (rr + 12, h - 18), (rr + 12, h - 8), (rr - 26, h - 6),
+                (rr - 30, h - 36), (rr - 22, -h + 22)]
+        rlathe(bm, prof, [1.0, 2.0, 3.0, 6.0, 10.0, 10.0, 6.0, 2.0, 2.0, 4.0, 6.0, 1.0], 128, A, 3)
+        # butucul (concav) și capacul central
+        zf = h - 70.0
+        rlathe(bm, [(26.0, zf - 18), (98.0, zf - 18), (104.0, zf - 8), (100.0, zf + 6), (40.0, zf + 10), (26.0, zf + 6)],
+               [1.0, 3.0, 4.0, 4.0, 2.0, 1.0], 96, A, 3)
+        rlathe(bm, [(0, zf + 4), (36.0, zf + 4), (34.0, zf + 14), (0, zf + 16)], [0, 2.0, 3.0, 0], 48, B, 3)
+        # 5 spițe duble, înclinate (concavitate), cu fața prelucrată
+        for k in range(5):
+            for s in (-1, 1):
+                a = TAU * k / 5 + s * math.radians(6.5)
+                pts = [(92.0, -17.0), (rr - 18.0, -9.0), (rr - 18.0, 9.0), (92.0, 17.0)]
+                pts = [(x, y + s * (x - 92.0) * 0.09) for x, y in pts]
+                vs, _ = prism(bm, round_poly(pts, 4.0, 3), -12.0, 12.0, A)
+                for v in vs:
+                    r = v.co.x
+                    v.co.z += zf + (r - 92.0) / (rr - 110.0) * 52.0
+                xf(bm, vs, Rz(a))
+        # piulițele roții
+        for k in range(5):
+            a = TAU * (k + 0.5) / 5
+            vs, _ = prism(bm, circle(9.5, 6, 0), zf + 6, zf + 20, B)
+            xf(bm, vs, T(62.0 * math.cos(a), 62.0 * math.sin(a), 0))
+        return finish(bm, f"Janta_{key}", [M["jante"], M["janta_neagra"]], angle=35, bevel=1.2, bseg=2)
+    W["janta"] = cached(f"janta_{key}", mk_rim)
+
+    def mk_disc():
+        bm = bmesh.new()
+        zc = w / 2 - 150.0
+        rlathe(bm, [(130.0, zc - 17), (200.0, zc - 17), (200.0, zc + 17), (130.0, zc + 17)], 1.0, 128, 0, 2)
+        rlathe(bm, [(70.0, zc + 17), (132.0, zc + 17), (132.0, zc + 22), (96.0, zc + 60), (70.0, zc + 62)],
+               [1.0, 1.0, 4.0, 4.0, 1.0], 96, 1, 3)
+        for k in range(48):  # găuri (pete întunecate pe ambele fețe)
+            a = TAU * k / 48
+            r = (150.0, 166.0, 182.0)[k % 3]
+            for zz in (zc + 17.0, zc - 17.3):
+                vs, _ = cyl(bm, 3.6, zz, zz + 0.3, 14, 2)
+                xf(bm, vs, T(r * math.cos(a), r * math.sin(a), 0))
+        return finish(bm, f"Disc_frana_{key}", [M["disc_frana"], M["alu_grafit"], M["otel_negru"]], angle=35)
+    W["disc"] = cached(f"disc_{key}", mk_disc)
+
+    def mk_caliper():
+        bm = bmesh.new()
+        zc = w / 2 - 150.0
+        half = math.radians(34)
+        outer = [(224.0 * math.cos(-half + 2 * half * k / 24), 224.0 * math.sin(-half + 2 * half * k / 24)) for k in range(25)]
+        inner = [(168.0 * math.cos(half - 2 * half * k / 24), 168.0 * math.sin(half - 2 * half * k / 24)) for k in range(25)]
+        prism(bm, round_poly(outer + inner, 10.0, 4), zc + 19.0, zc + 46.0, 0)
+        prism(bm, round_poly(outer + inner, 10.0, 4), zc - 46.0, zc - 19.0, 0)
+        box(bm, (226.0, 0, zc), (18.0, 120.0, 92.0), 0, 6.0)
+        box(bm, (196.0, 0, zc + 46.5), (20.0, 70.0, 1.0), 1)  # inscripția (bandă albă)
+        return finish(bm, "Etrier", [M["rosu"], M["alb"]], angle=35, bevel=2.0, bseg=3)
+    W["etrier"] = cached("etrier", mk_caliper)
+    return W
+
+
+def build_wheel(parent, tag, M, front, loc, side):
+    w = (CAR["tyreF"] if front else CAR["tyreR"])["w"]
+    ro = (CAR["tyreF"] if front else CAR["tyreR"])["r"]
+    W = wheel_meshes(M, w, ro)
+    # z (axa roții) spre exterior: stânga (+y) Rx(-90°), dreapta (−y) Rx(+90°)
+    rot = Euler((-math.pi / 2 if side > 0 else math.pi / 2, 0, 0))
+    root = empty(tag, parent, loc, rot, (0, 0, 0), size=0.2, root=True)
+    part(f"{tag}_Anvelopa", W["anvelopa"], root, expl=(0, 0, 160))
+    part(f"{tag}_Janta", W["janta"], root, expl=(0, 0, 80))
+    part(f"{tag}_Disc", W["disc"], root)
+    # etrierul în spatele axei, sus (în cadrul roții: unghiul spre −x lume și +z lume)
+    a = math.radians(220 if side > 0 else 140)
+    part(f"{tag}_Etrier", W["etrier"], root, rot=Euler((0, 0, a)), expl=(0, 0, -60))
+    return root
+
+
+# ---------------------------------------------------------------------------------------- șasiu
+def mesh_chassis(M):
+    """Lonjeroanele (praguri extrudate), subcadrele tubulare față / spate, traverse."""
+    def mk():
+        bm = bmesh.new()
+        # praguri: profil dreptunghiular 90 × 140, cu teșituri
+        for sy in (-1, 1):
+            vs, _ = prism(bm, round_poly([(-45, -70), (45, -70), (45, 70), (-45, 70)], 10.0, 3), -1180.0, 1180.0, 0)
+            xf(bm, vs, T(0, sy * 945.0, 235.0) @ Ry(math.pi / 2))
+        r = 26.0
+        P = lambda x, y, z: (x, y, z)
+        for sx in (-1, 1):  # subcadrele (sx = +1 față)
+            xa, xb, xc = sx * 1180.0, sx * 1330.0, sx * 1960.0
+            for sy in (-1, 1):
+                for z in (250.0, 560.0):
+                    tube(bm, [P(xa, sy * 945.0, 235.0 if z < 300 else 300.0), P(xb, sy * 470.0, z),
+                              P(xc, sy * 470.0, z)], r, 14, 0)
+                tube(bm, [P(xb, sy * 470.0, 250.0), P(xb, sy * 470.0, 560.0)], r, 14, 0)
+                tube(bm, [P(xc, sy * 470.0, 250.0), P(xc, sy * 470.0, 560.0)], r, 14, 0)
+                tube(bm, [P(xb, sy * 470.0, 250.0), P(xc, sy * 470.0, 560.0)], r * 0.8, 12, 0)
+            for x in (xb, xc):
+                for z in (250.0, 560.0):
+                    tube(bm, [P(x, -470.0, z), P(x, 470.0, z)], r, 14, 0)
+            # turnurile amortizoarelor
+            for sy in (-1, 1):
+                tube(bm, [P(sx * 1520.0 - sx * 120.0, sy * 470.0, 560.0), P(sx * 1520.0, sy * 560.0, 700.0),
+                          P(sx * 1520.0 + sx * 120.0, sy * 470.0, 560.0)], r * 0.8, 12, 0)
+        # traverse sub pachet
+        for x in (-1180.0, 0.0, 1180.0):
+            box(bm, (x, 0, 160.0), (80.0, 1890.0, 50.0), 1, 8.0)
+        return finish(bm, "Sasiu", [M["vopsea_sasiu"], M["alu_turnat"]], angle=40, bevel=2.0, bseg=2)
+    return cached("sasiu", mk)
+
+
+def mesh_suspension(M, x, side, front):
+    """Brațele triunghiulare, fuzeta, arcul elicoidal + amortizorul, la roata (x, side)."""
+    key = f"susp_{'F' if front else 'S'}_{'L' if side > 0 else 'R'}"
+    def mk():
+        bm = bmesh.new()
+        sy = side
+        yt = (CAR["trackF"] if front else CAR["trackR"]) / 2
+        yw = sy * (yt - 150.0)
+        r = 15.0
+        # brațe inferioare și superioare (A)
+        for (xa, xb, z_in, z_out) in ((x - 220.0, x + 220.0, 250.0, 215.0), (x - 160.0, x + 160.0, 560.0, 520.0)):
+            tube(bm, [(xa, sy * 470.0, z_in), (x, yw, z_out)], r, 12, 0)
+            tube(bm, [(xb, sy * 470.0, z_in), (x, yw, z_out)], r, 12, 0)
+            for xx in (xa, xb):  # bucșe
+                vs, _ = cyl(bm, 24.0, -22.0, 22.0, 20, 2)
+                xf(bm, vs, T(xx, sy * 470.0, z_in) @ Ry(math.pi / 2))
+            vs, _ = rlathe(bm, [(0, -14.0), (20.0, -14.0), (20.0, 14.0), (0, 14.0)], 4.0, 20, 2)
+            xf(bm, vs, T(x, yw, z_out))
+        # fuzeta
+        vs, _ = box(bm, (x, yw - sy * 20.0, 370.0), (90.0, 60.0, 330.0), 1, 12.0)
+        # arc + amortizor
+        b = Vector((x, sy * (yt - 270.0), 250.0))
+        t = Vector((x, sy * 560.0, 700.0))
+        d = (t - b)
+        ln = d.length
+        q = Vector((0, 0, 1)).rotation_difference(d.normalized())
+        Mq = T(*b) @ q.to_matrix().to_4x4()
+        vs, _ = rlathe(bm, [(0, 0), (24.0, 0), (24.0, ln * 0.55), (14.0, ln * 0.58), (14.0, ln), (0, ln)],
+                       [0, 2.0, 2.0, 1.0, 1.0, 0], 32, 3)
+        xf(bm, vs, Mq)
+        pts = []
+        turns, R = 7.5, 46.0
+        for k in range(181):
+            u = k / 180
+            pts.append(Mq @ Vector((R * math.cos(TAU * turns * u), R * math.sin(TAU * turns * u), 40.0 + (ln - 90.0) * u)))
+        tube(bm, pts, 8.5, 10, 4)
+        for zz in (34.0, ln - 46.0):  # talerele
+            vs, _ = rlathe(bm, [(0, zz), (60.0, zz), (60.0, zz + 6.0), (0, zz + 6.0)], 1.0, 32, 2)
+            xf(bm, vs, Mq)
+        return finish(bm, key, [M["otel_negru"], M["alu_turnat"], M["alu_strunjit"], M["otel_strunjit"], M["arc"]],
+                      angle=40)
+    return cached(key, mk)
+
+
+def mesh_halfshaft(M, key, a, b):
+    """Planetara: arbore + burdufuri (cuplaje homocinetice) la capete."""
+    def mk():
+        bm = bmesh.new()
+        A, B = Vector(a), Vector(b)
+        d = B - A
+        q = Vector((0, 0, 1)).rotation_difference(d.normalized())
+        Mq = T(*A) @ q.to_matrix().to_4x4()
+        ln = d.length
+        vs, _ = cyl(bm, 15.0, 0, ln, 24, 0); xf(bm, vs, Mq)
+        for z0, s in ((0.0, 1), (ln, -1)):
+            prof = [(0, z0)]
+            for k in range(7):
+                zz = z0 + s * (10.0 + k * 13.0)
+                prof.append((44.0 - k * 3.6 + (6.0 if k % 2 else 0.0), zz))
+            prof.append((0, z0 + s * 100.0))
+            if s < 0:
+                prof = prof[::-1]
+            vs, _ = rlathe(bm, prof, 3.0, 32, 1); xf(bm, vs, Mq)
+        return finish(bm, key, [M["otel_strunjit"], M["cauciuc"]], angle=40)
+    return cached(key, mk)
+
+
+def mesh_hv_cable(M, key, pts, r=11.0):
+    def mk():
+        bm = bmesh.new()
+        tube(bm, pts, r, 16, 0)
+        return finish(bm, key, [M["cablu_hv"]], angle=50)
+    return cached(key, mk)
+
+
+def smooth_path(ctrl, n=10):
+    """Drum neted (Catmull–Rom) prin punctele de control."""
+    P = [Vector(p) for p in ctrl]
+    P = [P[0] + (P[0] - P[1])] + P + [P[-1] + (P[-1] - P[-2])]
+    out = []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        for k in range(n):
+            t = k / n
+            t2, t3 = t * t, t * t * t
+            out.append(tuple(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+                                    (-p0 + 3 * p1 - 3 * p2 + p3) * t3)))
+    out.append(tuple(P[-2]))
+    return out
+
+
+def unit_point(loc, rz, p):
+    """Punctul p (mm, cadrul unității) în cadrul platformei, pentru unitatea la loc rotită cu rz în jurul lui z."""
+    return tuple(Vector(loc) + Matrix.Rotation(rz, 3, "Z") @ Vector(p))
+
+
+def build_platform(parent, tag, M, glow=True, loc=(0, 0, 0), rot=None):
+    """Platforma „skateboard”: x înainte, y spre stânga, z în sus de la sol."""
+    root = empty(tag, parent, loc, rot, size=1.0, root=True)
+    root["ansamblu"] = ("platforma: 3 × YM720 (1 față + 2 spate), reductoare 1:4, invertoare SiC, DC-DC 800 V, "
+                        "pachet 190s31p 106 kWh în podea")
+    zp = PACK["ground"]
+    pack = build_pack(root, f"{tag}_Pachet", M, loc=(0, 0, zp), glow=glow, light_modules=True, lid=False)
+    # capacul pachetului ca piesă a platformei (se ridică la explodare, ca în 6.webp)
+    part(f"{tag}_Pachet_capac", mesh_pack_lid(M), root, loc=(0, 0, zp), expl=(0, 0, 700))
+    part(f"{tag}_Sasiu", mesh_chassis(M), root)
+    ax = CAR["wheelbase"] / 2
+    zF, zR = CAR["tyreF"]["r"], CAR["tyreR"]["r"]
+    # unitățile: față (centru, axa pe y), spate stânga / dreapta
+    UF = ((ax, -100.0, zF), math.pi / 2)
+    UL = ((-ax, 200.0, zR), math.pi / 2)
+    UR = ((-ax, -200.0, zR), -math.pi / 2)
+    for nm, (lc, rz) in (("Unitate_fata", UF), ("Unitate_spate_st", UL), ("Unitate_spate_dr", UR)):
+        build_rear_unit(root, f"{tag}_{nm}", M, loc=lc, rot=Euler((0, 0, rz)), cable_ends=False)
+    # roți, suspensii, planetare
+    for (x, front, z) in ((ax, True, zF), (-ax, False, zR)):
+        yt = (CAR["trackF"] if front else CAR["trackR"]) / 2
+        for side in (1, -1):
+            build_wheel(root, f"{tag}_Roata_{'F' if front else 'S'}{'L' if side > 0 else 'R'}", M, front,
+                        (x, side * yt, z), side)
+            part(f"{tag}_Suspensie_{'F' if front else 'S'}{'L' if side > 0 else 'R'}",
+                 mesh_suspension(M, x, side, front), root)
+    hs = [("F_st", (ax, 96.0, zF), (ax, CAR["trackF"] / 2 - 110.0, zF)),
+          ("F_dr", (ax, -170.0, zF), (ax, -CAR["trackF"] / 2 + 110.0, zF)),
+          ("S_st", (-ax, 396.0, zR), (-ax, CAR["trackR"] / 2 - 110.0, zR)),
+          ("S_dr", (-ax, -396.0, zR), (-ax, -CAR["trackR"] / 2 + 110.0, zR))]
+    for nm, a, b in hs:
+        part(f"{tag}_Planetara_{nm}", mesh_halfshaft(M, f"planetara_{nm}", a, b), root)
+    # DC-DC pe capacul pachetului, chiar în spatele BDU-ului
+    zl = zp + PK["floor"] + PK["sillH"] + PK["lidH"]
+    dc_loc = (760.0, -330.0, zl)
+    build_dcdc(root, f"{tag}_DCDC", M, loc=dc_loc, rot=Euler((0, 0, math.pi / 2)))
+    # cablurile HV: pachet (BDU, peretele față) -> DC-DC -> cele 3 invertoare (conectorul e la −x în cadrul unității)
+    xs = pack_rows()
+    bdu_y = -(PK["channel"] / 2 + PK["gap"] + MOD["L"] / 2)
+    cables = []
+    for k, dy in enumerate((-300.0, 300.0)):
+        a = (PK["L"] / 2 + 60.0, bdu_y + dy, zp + PK["floor"] + PK["plate"] + 44.0)
+        b = (dc_loc[0] + 170.0 + 30.0 * k, dc_loc[1] - 80.0 + 160.0 * k, zl + 40.0)
+        cables.append((f"BDU_DCDC_{k}", [a, (a[0] + 90.0, a[1], a[2] + 30.0), (a[0] + 40.0, a[1] * 0.8 + b[1] * 0.2,
+                                                                                zl + 120.0), (b[0] + 120.0, b[1], zl + 90.0), b]))
+    for nm, (lc, rz) in (("F", UF), ("SL", UL), ("SR", UR)):
+        for k, yy in enumerate((-24.0, 24.0)):
+            e = unit_point(lc, rz, (-150.0, yy, 247.0))
+            e2 = unit_point(lc, rz, (-190.0, yy, 300.0))
+            s = (dc_loc[0] + (-200.0 if nm != "F" else 200.0), dc_loc[1] + (yy * 1.5), zl + 40.0)
+            if nm == "F":
+                mid = [(s[0] + 140.0, s[1], zl + 140.0), (e2[0] - 60.0, e2[1] - 60.0, e2[2] - 40.0)]
+            else:
+                mid = [(s[0] - 200.0, yy * 1.5 - 60.0, zl + 60.0), (-900.0, yy * 1.5 + (60.0 if nm == "SL" else -60.0),
+                                                                  zl + 40.0),
+                       (e2[0] + 260.0, e2[1], e2[2] + 30.0)]
+            cables.append((f"DCDC_{nm}_{k}", [s] + mid + [e2, e]))
+    for nm, ctrl in cables:
+        part(f"{tag}_Cablu_HV_{nm}", mesh_hv_cable(M, f"cablu_{nm}", smooth_path(ctrl, 12)), root)
     return root
 
 
@@ -1767,6 +2749,7 @@ def world_studio(name, cam_color, base_lo, base_hi, boxes=(), strength=1.0, cam_
 def studio_mats():
     sm = {}
     sm["gri"] = principled("Fundal_gri", (0.42, 0.43, 0.45), 0.0, 0.75)
+    sm["alb"] = principled("Fundal_alb", (0.72, 0.72, 0.73), 0.0, 0.7)
     sm["albastru"] = principled("Podea_albastra_lucioasa", (0.035, 0.05, 0.07), 0.0, 0.22, spec=0.5)
     sm["negru_lucios"] = principled("Podea_neagra_lucioasa", (0.006, 0.006, 0.007), 0.0, 0.16, spec=0.5)
     sm["masa"] = grain(principled("Masa_aluminiu_periat", (0.25, 0.26, 0.28), 1.0, 0.32, aniso=0.6), 600, 0.05,
@@ -1915,11 +2898,12 @@ def shot_motor_explodat(M, SM):
     area(st, "L_lateral_dr", (1.7, -0.5, 0.3), T0, 0.2, 1.4, E=2.0, color=(1.0, 0.96, 0.92), spread=45)
     area(st, "L_lateral_st", (-1.8, 0.2, 0.2), T0, 0.2, 1.4, E=1.5, color=(0.92, 0.96, 1.0), spread=45)
     area(st, "L_umplere", (0.1, -2.2, 0.0), T0, 2.0, 1.0, E=0.25, spread=120)
-    cam = camera(st, "C_motor_explodat", (-1.05, -1.30, 0.42), (0.02, 0.0, -0.02), 42.0, 9.0, (0.0, 0.0, 0.0),
-                 shift=(0.0, 0.0), roll=-9.0)
+    # camera puțin sub axă: capătul apropiat (stânga) apare mai sus -> linia coboară spre dreapta, ca în 5.webp
+    cam = camera(st, "C_motor_explodat", (-1.02, -1.22, -0.16), (0.03, 0.0, 0.0), 40.0, 9.0, (0.0, 0.0, 0.0),
+                 shift=(0.0, 0.0), roll=4.0)
     SHOT["motor_explodat"] = dict(colls=["A_motor_explodat", "S_motor_explodat"], cam=cam, world=w,
                                   roots=[(root, 1.0)], samples=40,
-                                  comp=dict(bloom=0.35, threshold=0.9, size=7, vignette=0.35))
+                                  comp=dict(bloom=0.10, threshold=1.6, size=6, vignette=0.35))
 
 
 def add_cutaway(root, M, angle_deg=0.0):
@@ -1969,7 +2953,7 @@ def shot_motor_sectiune(M, SM):
     cam = camera(st, "C_motor_sectiune", (-0.66, -1.40, 0.46), T0, 70.0, 4.0, None, shift=(0.0, 0.0))
     SHOT["motor_sectiune"] = dict(colls=["A_motor_sectiune", "S_motor_sectiune"], cam=cam, world=w,
                                   roots=[(root, 0.0)], samples=40,
-                                  comp=dict(bloom=0.12, threshold=1.6, vignette=0.15))
+                                  comp=dict(bloom=0.06, threshold=2.0, size=6, vignette=0.15))
 
 
 def shot_unitate_spate(M, SM):
@@ -1987,13 +2971,82 @@ def shot_unitate_spate(M, SM):
     cam = camera(st, "C_unitate_spate", (-1.05, -1.75, 1.05), (0.34, 0.0, 0.24), 40.0, 8.0, (0.25, 0.0, 0.25))
     SHOT["unitate_spate"] = dict(colls=["A_unitate_spate", "S_unitate_spate"], cam=cam, world=w,
                                  roots=[(root, 1.0)], samples=40,
-                                 comp=dict(bloom=0.3, threshold=0.9, vignette=0.35))
+                                 comp=dict(bloom=0.10, threshold=1.6, size=6, vignette=0.35))
+
+
+LIGHT_BOXES = [(-120.0, 55.0, 90.0, 40.0, 2.2), (-40.0, 30.0, 40.0, 40.0, 1.4), (100.0, 40.0, 120.0, 25.0, 1.6),
+               (180.0, 15.0, 40.0, 40.0, 1.2), (0.0, 15.0, 40.0, 40.0, 1.2)]
+
+
+def shot_pachet_explodat(M, SM):
+    """Pachetul explodat pe verticală, în studio deschis (ca 7.png)."""
+    new_collection("A_pachet_explodat")
+    root = build_pack(None, "Pachet", M, rot=Euler((0, 0, math.radians(0))), glow=False, light_modules=True)
+    st = new_collection("S_pachet_explodat")
+    cyclorama(st, "Fundal_alb", SM["alb"], 40.0, 16.0, 16.0, 5.0, 9.0, z0=-0.45)
+    w = world_studio("W_alb", (0.8, 0.8, 0.8), (0.25, 0.25, 0.26), (0.85, 0.86, 0.88), LIGHT_BOXES, 1.0)
+    T0 = (0.0, 0.0, 0.30)
+    area(st, "L_cheie", (-2.6, -3.4, 5.4), T0, 4.0, 3.0, E=3.4, color=(1.0, 0.98, 0.96), spread=100)
+    area(st, "L_umplere", (4.2, -3.0, 2.0), T0, 3.0, 3.0, E=1.1, color=(0.95, 0.97, 1.0), spread=120)
+    area(st, "L_contur", (1.5, 4.5, 3.8), T0, 5.0, 0.6, E=2.6, spread=60)
+    area(st, "L_fundal", (0.0, 5.0, 6.0), (0.0, 9.0, 1.0), 6.0, 3.0, E=1.2, spread=120)
+    cam = camera(st, "C_pachet_explodat", (3.95, -3.55, 3.15), (0.02, 0.0, 0.26), 38.0, 11.0, None)
+    SHOT["pachet_explodat"] = dict(colls=["A_pachet_explodat", "S_pachet_explodat"], cam=cam, world=w,
+                                   roots=[(root, 1.0)], samples=32,
+                                   comp=dict(bloom=0.08, threshold=2.0, vignette=0.12))
+
+
+def shot_platforma(M, SM):
+    """Platforma 3/4 de sus, capacul pachetului ridicat, celulele luminând cyan, podea albastră lucioasă (6.webp)."""
+    new_collection("A_platforma")
+    root = build_platform(None, "Platforma", M, glow=True)
+    st = new_collection("S_platforma")
+    cyclorama(st, "Podea_albastra", SM["albastru"], 60.0, 24.0, 20.0, 6.0, 14.0)
+    w = world_studio("W_albastru", (0.02, 0.03, 0.045), (0.0, 0.0, 0.0), (0.03, 0.045, 0.07),
+                     [(-120.0, 60.0, 90.0, 30.0, 1.0), (90.0, 30.0, 140.0, 12.0, 1.2), (180.0, 20.0, 30.0, 30.0, 0.7),
+                      (0.0, 20.0, 30.0, 30.0, 0.7)], 1.0)
+    T0 = (0.0, 0.0, 0.45)
+    area(st, "L_cheie", (-1.5, -2.5, 5.2), T0, 5.0, 3.0, E=1.5, color=(0.92, 0.96, 1.0), spread=90)
+    area(st, "L_contur", (-4.5, 3.0, 2.4), T0, 6.0, 0.6, E=2.6, color=(0.85, 0.92, 1.0), spread=50)
+    area(st, "L_lateral", (5.0, 2.0, 1.6), T0, 0.6, 4.0, E=1.4, color=(1.0, 0.97, 0.92), spread=60)
+    area(st, "L_umplere", (4.0, -4.5, 1.5), T0, 4.0, 2.0, E=0.35, spread=120)
+    cam = camera(st, "C_platforma", (4.6, -4.7, 4.05), (-0.05, 0.05, 0.36), 36.0, 14.0, None)
+    SHOT["platforma"] = dict(colls=["A_platforma", "S_platforma"], cam=cam, world=w, roots=[(root, 1.0)],
+                             samples=32, comp=dict(bloom=0.25, threshold=1.0, size=8, fog=0.15, vignette=0.3))
+
+
+def shot_celula_macro(M, SM):
+    """Macro: celula P50B în picioare, în fața unui colț de modul (bare Cu, fire de bond), DOF mic."""
+    new_collection("A_celula_macro")
+    mod = build_module(None, "Modul", M, rot=Euler((0, 0, math.radians(-20))), s=1.0, glow=False, light=False)
+    cell = build_cell_hero(None, "Celula_P50B", M, loc=(150.0, -260.0, 0.0), rot=Euler((0, 0, math.radians(30))))
+    cell2 = build_cell_hero(None, "Celula_P50B_culcata", M, loc=(250.0, -300.0, 10.775),
+                            rot=Euler((math.radians(90), 0, math.radians(-75))))
+    st = new_collection("S_celula_macro")
+    cyclorama(st, "Masa", SM["masa"], 6.0, 3.0, 3.0, 0.5, 1.2)
+    w = world_studio("W_macro", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.015, 0.016, 0.02), DARK_BOXES, 1.0)
+    T0 = Vector((0.150, -0.260, 0.050))
+    area(st, "L_cheie", tuple(T0 + Vector((-0.35, -0.30, 0.45))), tuple(T0), 0.45, 0.25, E=3.0,
+         color=(1.0, 0.97, 0.93), spread=80)
+    area(st, "L_contur", tuple(T0 + Vector((0.15, 0.55, 0.30))), tuple(T0), 0.8, 0.06, E=7.0,
+         color=(0.85, 0.92, 1.0), spread=40)
+    area(st, "L_contur_st", tuple(T0 + Vector((-0.55, 0.25, 0.12))), tuple(T0), 0.06, 0.5, E=4.0,
+         color=(1.0, 0.94, 0.88), spread=40)
+    area(st, "L_umplere", tuple(T0 + Vector((0.4, -0.5, 0.1))), tuple(T0), 0.5, 0.5, E=0.3, spread=120)
+    cam = camera(st, "C_celula_macro", tuple(T0 + Vector((0.10, -0.33, 0.14))), tuple(T0 + Vector((-0.015, 0.03, 0.0))),
+                 85.0, 2.8, tuple(T0 + Vector((0.0, 0.0, 0.02))))
+    SHOT["celula_macro"] = dict(colls=["A_celula_macro", "S_celula_macro"], cam=cam, world=w,
+                                roots=[(mod, 0.0), (cell, 0.0), (cell2, 0.0)], samples=40,
+                                comp=dict(bloom=0.1, threshold=1.5, vignette=0.35))
 
 
 SHOT_BUILDERS = {
     "motor_explodat": shot_motor_explodat,
     "motor_sectiune": shot_motor_sectiune,
     "unitate_spate": shot_unitate_spate,
+    "pachet_explodat": shot_pachet_explodat,
+    "platforma": shot_platforma,
+    "celula_macro": shot_celula_macro,
 }
 
 
