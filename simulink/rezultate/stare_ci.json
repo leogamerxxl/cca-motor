@@ -22,21 +22,20 @@
     "workflow": "Simscape traction drive"
   },
   "vehicul": {
-    "commit": "e273b4bcf445657692f33a857d87378d667866b9",
+    "commit": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
     "fisiere": {
-      "vehicul_autonomie.json": "1ce45fd17608e6a60929df4b50837b8a6a32dffe",
-      "vehicul_cicluri.json": "1ce45fd17608e6a60929df4b50837b8a6a32dffe",
+      "vehicul_autonomie.json": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
+      "vehicul_cicluri.json": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
       "vehicul_performanta.json": "c00cdda3af7b140f8a01fb1a0f362de7ebadd6d7"
     },
-    "nota": "Secțiunea vehicul a fost reconstruită din API-ul GitHub Actions (rularea 48360367167, toți pașii success), înainte ca fluxul să scrie singur acest fișier. Rularea a dat aceleași valori JSON ca fișierele din rezultate/, de aceea commitul ei (4d4bb85) a schimbat numai modelul .slx și figurile.",
     "pasi": {
       "autonomie": "success",
       "cicluri": "success",
       "performanta": "success",
       "vbuild": "success"
     },
-    "run_id": 48360367167,
-    "run_url": "https://github.com/leogamerxxl/cca-motor/actions/runs/48360367167",
+    "run_id": 48420224762,
+    "run_url": "https://github.com/leogamerxxl/cca-motor/actions/runs/48420224762",
     "workflow": "Vehicle-level model"
   }
 }
