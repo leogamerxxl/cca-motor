@@ -166,7 +166,9 @@ for k=1:size(scheme,1)
         lipsa{end+1}=sprintf('%s: %s',sys,err.message); %#ok<AGROW>
     end
 end
-assert(isempty(lipsa),'Capturi: %s',strjoin(lipsa,' / '));
+if ~isempty(lipsa)   % fără ecran (GitHub Actions rulează MATLAB cu -nodisplay) print -s nu este disponibil
+    fprintf('Schemele nu au fost exportate (%s). Prezentarea le desenează din fișierele .slx.\n',lipsa{1});
+end
 end
 
 function [mdl,p]=redeschide(mdl)

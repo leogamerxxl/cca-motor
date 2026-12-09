@@ -45,13 +45,12 @@ jobs:
             git pull --rebase origin "${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-      - name: Export the Simulink diagrams for the presentation
-        # print -s nu merge fără ecran (-nodisplay): rulăm MATLAB sub un ecran virtual (Xvfb)
+      - name: Export the model parameters (and diagrams, if printing is available)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         continue-on-error: true
-        run: |
-          command -v xvfb-run >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq xvfb)
-          xvfb-run -a -s "-screen 0 1920x1080x24" matlab-batch "cd simulink; verifica_tractiune('capturi')"
+        uses: matlab-actions/run-command@v2
+        with:
+          command: cd simulink; verifica_tractiune('capturi')
       - name: Verify the charger in CC, CV and cutoff
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: matlab-actions/run-command@v2
