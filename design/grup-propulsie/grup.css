@@ -127,6 +127,14 @@
 }
 
 @media (max-width: 640px) {
+  .gp-stage {
+    overflow: hidden;
+    margin: 0 -8px;
+  }
+  .gp-stage > svg {
+    width: 116%;
+    margin: -4% -8% -2%;
+  }
   .gp .iso-plate {
     padding: 48px 8px 84px;
   }

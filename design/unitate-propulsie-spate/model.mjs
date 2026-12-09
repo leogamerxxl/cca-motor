@@ -140,7 +140,7 @@ export function sayings() {
   return {
     run: (rpm) => {
       const d = drive(rpm);
-      return `motor ${ro(Math.round(d.motorRpm / 10) * 10)} rot/min · roată ${ro(Math.round(d.wheelRpm / 10) * 10)} rot/min · ${ro(d.wheelTorque)} N·m la roată · ${ro(d.power / 1000)} kW · ${ro(d.kmh)} km/h`;
+      return `motor ${ro(Math.round(d.motorRpm))} rot/min · roată ${ro(Math.round(d.wheelRpm))} rot/min · ${ro(d.wheelTorque)} N·m la roată · ${ro(d.power / 1000)} kW · ${ro(d.kmh)} km/h`;
     },
     rest: `${ro(YM720.peakPower / 1000)} kW · ${ro(YM720.peakTorque)} N·m × ${i} × ${ro(GEAR.eta, 2)} = ${ro(peak.wheelTorque)} N·m la roată`,
     apart: "desfăcut · 11 subansambluri",

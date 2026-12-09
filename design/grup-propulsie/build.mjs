@@ -29,7 +29,7 @@ const PIECES = {
   dcdc: { name: "Convertorul DC-DC 4 faze → 800 V", move: [0, 0, 92] },
   bduCapac: { name: "", move: [0, 0, 46] },
   bdu: { name: "BDU: contactoare, preîncărcare, pirosiguranță, siguranță, șunt", move: [0, 0, 0] },
-  incarcator: { name: "Încărcătorul de 22 kW + priza AC", move: [0, 0, 72] },
+  incarcator: { name: "Încărcătorul de 22 kW + priza AC", move: [0, 40, 78] },
   aux: { name: "DC-DC auxiliar + bateria de 12 V", move: [0, 0, 70] },
   baterie: { name: "Pachetul 190s31p (106 kWh)", move: [0, 0, 0] },
   cabluri: { name: "Cablurile HV", move: [0, 0, 0] },
@@ -265,7 +265,7 @@ for (const w of WHEELS) {
     put("sasiu", [w.x, s * (RAIL.y1 + up[0]) / 2, 20], S(k.extrude(ring, 18, 4, P, { bevel: 0.4 }), { tone: "mid" }) + Dots([at([w.x - 9, s * (RAIL.y1 + 2), 22]), at([w.x + 9, s * (RAIL.y1 + 2), 22])], { size: 0.42 }), [shape], { name: id });
   }
   const uplan = planOf(w.x - 5, s * up[0], w.x + 5, s * up[1], 0.8);
-  block("sasiu", "sasiu.upright", uplan, 18, 58, { tone: "mid", inner: Ln(k.sideSeam(uplan, 46, P, 3), { tone: "faint" }), extra: Dots([at([w.x - 3, s * (up[0] + up[1]) / 2, 58]), at([w.x + 3, s * (up[0] + up[1]) / 2, 58])], { size: 0.42 }) });
+  block("sasiu", "sasiu.upright", uplan, 18, 51, { tone: "mid", inner: Ln(k.sideSeam(uplan, 46, P, 3), { tone: "faint" }), extra: Dots([at([w.x - 3, s * (up[0] + up[1]) / 2, 51]), at([w.x + 3, s * (up[0] + up[1]) / 2, 51])], { size: 0.42 }) });
   const F = YF([w.x, 0, ZW]);
   const sd = s > 0 ? disc : [-disc[1], -disc[0]];
   const faceS = s > 0 ? sd[1] : sd[0];
@@ -450,8 +450,8 @@ const DZ1 = DZ0 + 11;
 // conectoarele: intrarea de la baterie și ieșirea spre spate pe fața din spate, ieșirea spre față pe fața din față
 const DIN = planOf(123.4, 7, 126, 17, 0.5);
 block("dcdc", "dcdc.in", DIN, DZ0 + 3, DZ0 + 8, { tone: "mid", bevel: 0.3 });
-const DOUT = planOf(123.4, 24, 126, 34, 0.5);
-block("dcdc", "dcdc.out-rear", DOUT, DZ0 + 3, DZ0 + 8, { tone: "mid", bevel: 0.3 });
+const DOUT = planOf(123.4, 22.8, 126, 32.8, 0.5);
+block("dcdc", "dcdc.out-rear", DOUT, DZ0 + 5, DZ0 + 10, { tone: "mid", bevel: 0.3 });
 const DFRONT = planOf(137.5, 29.5, 143.5, 37.7, 0.5);
 block("dcdc", "dcdc.out-front", DFRONT, DZ1, DZ1 + 2.5, { tone: "mid", bevel: 0.3 });
 const DAUX = planOf(136, 2, 142, 4, 0.3); // ieșirea spre DC-DC-ul auxiliar
@@ -530,8 +530,9 @@ const RINV = planOf(RX - 14, -19, RX + 12, 19, 1.4);
 const RIZ0 = MZ + GM.motorFlangeR;
 const RIZ1 = RIZ0 + 10.5;
 block("spate", "spate.inverter", RINV, RIZ0, RIZ1, { tone: "hi", steps: 4, bevel: 0.6, inner: Ln(k.sideSeam(RINV, RIZ0 + 2.6, P, 4), { tone: "faint" }), extra: lidMarks(RINV, RIZ1, 1.4) + Ln(k.planOutline(planOf(RX - 10, -15, RX + 8, -2, 1.4), RIZ1, P, 3) + k.planOutline(planOf(RX - 10, 2, RX + 8, 15, 1.4), RIZ1, P, 3), { tone: "lo" }) });
-const RICON = planOf(RX + 12, 9, RX + 14.6, 19, 0.5);
-block("spate", "spate.inv-connector", RICON, RIZ0 + 3.5, RIZ0 + 8, { tone: "mid", bevel: 0.3 });
+const RICON = planOf(RX + 1, 3, RX + 7, 13, 0.5);
+const RICZ = RIZ1 + 3.5;
+block("spate", "spate.inv-connector", RICON, RIZ1, RICZ, { tone: "mid", bevel: 0.3 });
 
 // ================================================================== ÎNCĂRCĂTORUL (pe capac, spate-dreapta) + PRIZA AC
 const OBC = planOf(-100, 40, -68, 72, 1.2);
@@ -566,15 +567,15 @@ for (const y of [9.4, 12.6]) {
 }
 // 2. DC-DC → unitatea spate: pe capac, prinsă cu cleme, apoi urcă la conectorul invertorului dublu; pereche
 const HZ = PK.z1 + 1.55;
-const yz = DZ0 + 5.5;
+const yz = DZ0 + 7.5;
 const CLAMPS = [];
-for (const x of [80, 30, -80]) for (const y of x > -40 ? [27.4, 30.6] : [12.4, 15.6]) CLAMPS.push(clampAt("cabluri", [x, y, HZ], [1, 0, 0], HVR + 0.65, { bundle: "dcdc-spate" }));
+for (const x of [80, 30, -80]) for (const y of x > -40 ? [24.4, 27.6] : [6.4, 9.6]) CLAMPS.push(clampAt("cabluri", [x, y, HZ], [1, 0, 0], HVR + 0.65, { bundle: "dcdc-spate" }));
 for (const [y0, y1] of [
-  [27.4, 12.4],
-  [30.6, 15.6],
+  [24.4, 6.4],
+  [27.6, 9.6],
 ]) {
-  const z1 = RIZ0 + 5.75;
-  cable("cabluri", "cabluri.dcdc-spate", [[DOUT.x, y0, yz], [114, y0, yz], [102, y0, HZ], [-30, y0, HZ], [-48, y1, HZ], [-100, y1, HZ], [-108, y1, HZ], [-108, y1, z1], [RICON.x + RICON.w, y1, z1]], HVR, { shells: [true, true], free: [true, true], bundle: "dcdc-spate", group: "bus", clamps: CLAMPS, touch: ["cabluri.clamp*"] });
+  const xc = RICON.x + RICON.w / 2;
+  cable("cabluri", "cabluri.dcdc-spate", [[DOUT.x, y0, yz], [114, y0, yz], [102, y0, HZ], [-30, y0, HZ], [-48, y1, HZ], [-100, y1, HZ], [-108, y1, HZ], [-108, y1, RICZ + 7], [xc, y1, RICZ + 7], [xc, y1, RICZ]], HVR, { shells: [true, true], free: [true, true], bundle: "dcdc-spate", group: "bus", clamps: CLAMPS, touch: ["cabluri.clamp*"] });
 }
 // 3. DC-DC → unitatea față: pe sub planetara dreaptă, urcă în fața ei și intră în invertor (al DC-DC-ului)
 for (const [i, y] of [
