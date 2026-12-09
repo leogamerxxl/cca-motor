@@ -33,7 +33,7 @@
     "lint": "eslint src && tsc",
     "date": "node scripts/extrage_date.mjs",
     "still": "remotion still",
-    "render:toate": "for c in Aer Aderenta Tractiune Baterie Reductor Cuplu Tensiune Slabire Pierderi Autonomie Toate; do remotion render $c out/$c.mp4; done"
+    "render:toate": "for c in Aer Aderenta Tractiune Baterie Reductor Cuplu Tensiune Slabire Pierderi Autonomie; do remotion render $c out/$c.mp4; done && remotion render Toate out/Toate.mp4 --crf=24"
   },
   "allowScripts": {
     "esbuild": false

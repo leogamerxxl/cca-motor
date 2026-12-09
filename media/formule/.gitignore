@@ -5,5 +5,5 @@ dist
 # cadre de verificare (randate cu `npx remotion still`)
 stills/
 # clipurile finale din out/*.mp4 SUNT păstrate în git (sunt mici, < 8 MB)
-# Toate.mp4 (toate cele 10 scene, ~134 s, ~45 MB) depășește limita de 8 MB: se regenerează local
+# Toate.mp4 (toate cele 10 scene, ~134 s, ~26 MB la CRF 24) depășește limita de 8 MB: se regenerează local
 out/Toate.mp4
