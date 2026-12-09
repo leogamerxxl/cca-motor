@@ -140,9 +140,9 @@ function put(piece, ref, svg, shapes, { bias = 0, ride, name, route, chunk } = {
 const meta = (piece, name, extra = {}) => ({ name, owner: piece, ...extra });
 
 // Piese strunjite pe axa motorului (sau pe orice cadru F).
-function turned(piece, name, profile, { F = MF, tone = "hi", extra = "", inner = "", bias = 0, bevel = 0, smooth, shapes, see, ride } = {}) {
+function turned(piece, name, profile, { F = MF, tone = "hi", extra = "", inner = "", bias = 0, bevel = 0, smooth, shapes, see, ride, fill } = {}) {
   const id = R.nameFor(name);
-  const paths = G.solidOf(profile, F, P, { bevel, ...(smooth ? { smooth } : {}) });
+  const paths = G.solidOf(profile, F, P, { bevel, ...(smooth ? { smooth } : {}), ...(fill ? { fill } : {}) });
   const mid = (profile[0][0] + profile[profile.length - 1][0]) / 2;
   const r = ride ?? piece;
   const recorded = (shapes ?? [A.solid(F, profile, { ...(smooth?.radius ? { radius: smooth.radius } : {}) })]).map((shape) => record({ ...shape, ...meta(piece, id), move: PIECES[r].move, ride: r, piece }));
@@ -158,11 +158,12 @@ function phys(piece, name, shape, ride = piece) {
 function discOn(piece, name, s0, s1, r, opts = {}) {
   const { F = MF, rIn = 0, hole = false } = opts;
   const id = R.nameFor(name);
-  const paths = hole ? G.ringBand(s0, s1, rIn, r, F, P, { bevel: opts.bevel ?? 0, ...(opts.open ? { hole: [s1, rIn] } : {}) }) : G.disc(s0, s1, r, F, P, { bevel: opts.bevel ?? 0 });
+  const paths = hole ? G.ringBand(s0, s1, rIn, r, F, P, { bevel: opts.bevel ?? 0 }) : G.disc(s0, s1, r, F, P, { bevel: opts.bevel ?? 0 });
   const ride = opts.ride ?? piece;
   const shapes = (opts.shapes ?? [rIn ? A.ring(F, s0, s1, rIn, r) : A.disc(F, s0, s1, r)]).map((shape) => record({ ...shape, ...meta(piece, id, opts.meta), move: PIECES[ride].move, ride, piece }));
   const see = opts.see ? opts.see.map((shape) => ({ ...shape, name: id, owner: piece })) : shapes;
-  put(piece, G.add3(F.o, G.mul3(F.a, (s0 + s1) / 2)), (opts.before ?? "") + S(paths, { tone: opts.tone ?? "hi", inner: opts.inner ?? "" }) + (opts.extra ?? ""), see, { bias: opts.bias ?? 0, name: id, ride: opts.ride });
+  const body = S(paths, { tone: opts.tone ?? "hi", inner: opts.inner ?? "" });
+  put(piece, G.add3(F.o, G.mul3(F.a, (s0 + s1) / 2)), (opts.before ?? "") + (opts.wrap ? opts.wrap(body) : body) + (opts.extra ?? ""), see, { bias: opts.bias ?? 0, name: id, ride: opts.ride });
   return shapes[0];
 }
 function prismOn(piece, name, poly, s0, s1, { F = MF, tone = "hi", extra = "", inner = "", bias = 0, ride, cut, wrap } = {}) {
@@ -483,33 +484,40 @@ discOn("rotorF", "rotorF.hub", ROTOR_F[1], HUB_F, 46, {
 // ================================================================== CAPACE
 // capacul spate: fața interioară are canalul garniturii O, șase nervuri, două galerii de ulei astupate,
 // statorul rezolverului și, prin alezajul lui, rulmentul spate din butucul de afară.
-{
-  const bore = clipped(
-    G.circleOf(MF, GM.rearJoint, 42.5, P),
-    `<path class="up-void" d="${G.circleOf(MF, GM.rearJoint, 42.5, P)}"/>` +
-      S(G.ringBand(-59.5, -59, BR.d / 2 + 0.05, BR.D / 2, MF, P), { tone: "mid" }) +
-      bearingFace(MF, -59, BR.d / 2 + 0.05, BR.D / 2, BR.balls) +
-      voidOf(MF, -59, BR.d / 2 + 0.05),
-  );
-  discOn("capacS", "capacS.cover", GM.rearFace, GM.rearJoint, GM.shellR, {
-    shapes: [A.ring(MF, GM.rearFace, GM.rearJoint, BR.D / 2, GM.shellR)],
-    see: [A.disc(MF, GM.rearFace, GM.rearJoint, GM.shellR)],
-    tone: "hi",
-    bevel: 0.8,
-    extra: Ln(G.circleOf(MF, GM.rearJoint, 156, P), { tone: "faint" }) + Dots(G.dotsOf(MF, GM.rearJoint, 159.5, 16, P, { all: true }), { size: 0.45, tone: "mid" }) + bore + Ln(G.circleOf(MF, GM.rearJoint, 42.5, P), { tone: "lo" }),
-  });
-}
+discOn("capacS", "capacS.cover", GM.rearFace, GM.rearJoint, GM.shellR, {
+  shapes: [A.ring(MF, GM.rearFace, GM.rearJoint, BR.D / 2, GM.shellR)],
+  see: [A.disc(MF, GM.rearFace, GM.rearJoint, GM.shellR)],
+  tone: "hi",
+  bevel: 0.8,
+  extra: Ln(G.circleOf(MF, GM.rearJoint, 156, P), { tone: "faint" }) + Dots(G.dotsOf(MF, GM.rearJoint, 159.5, 16, P, { all: true }), { size: 0.45, tone: "mid" }),
+});
 discOn("capacS", "capacS.hub", -75, GM.rearFace, 52, { shapes: [A.ring(MF, -72, GM.rearFace, BR.D / 2, 52), A.disc(MF, -75, -72, 52)], see: [A.disc(MF, -75, GM.rearFace, 52)], tone: "mid", bevel: 0.5 });
 phys("capacS", "capacS.bearing", A.ring(MF, -72, -59, BR.d / 2 + 0.05, BR.D / 2));
-discOn("capacS", "capacS.resolver", GM.rearJoint, -47, 54, {
-  rIn: 38,
-  hole: true,
-  open: true,
-  see: [A.ring(MF, GM.rearJoint, -47, 38, 54)],
-  tone: "mid",
-  bevel: 0.3,
-  extra: Ln(G.circleOf(MF, -47, 38, P) + G.circleOf(MF, -47, 44, P), { tone: "lo" }) + Ln(G.spokesOf(MF, -47, 38, 44, 16, P), { tone: "lo" }) + Dots(G.dotsOf(MF, -47, 49, 16, P, { all: true, phase: TAU / 32 }), { size: 1.1, tone: "lo" }),
-});
+{
+  // statorul rezolverului; prin alezajul lui (peretele alezajului, apoi fundul lui) se vede rulmentul spate
+  const near = G.circleOf(MF, -47, 38, P);
+  const far = G.circleOf(MF, GM.rearJoint, 38, P);
+  const inside =
+    `<path class="iso-shade" data-shade="1" d="${near}"/>` +
+    clipped(
+      far,
+      `<path class="up-void" d="${far}"/>` +
+        S(G.ringBand(-59.5, -59, BR.d / 2 + 0.05, BR.D / 2, MF, P), { tone: "mid" }) +
+        bearingFace(MF, -59, BR.d / 2 + 0.05, BR.D / 2, BR.balls) +
+        voidOf(MF, -59, BR.d / 2 + 0.05),
+    ) +
+    clipped(near, Ln(G.arcOf(MF, GM.rearJoint, 38, P, { inward: true }), { tone: "lo" }));
+  discOn("capacS", "capacS.resolver", GM.rearJoint, -47, 54, {
+    rIn: 38,
+    hole: true,
+    see: [A.ring(MF, GM.rearJoint, -47, 38, 54)],
+    tone: "mid",
+    bevel: 0.3,
+    before: inside,
+    wrap: (body) => clipped(`M-4000 -4000H6000V6000H-4000Z${near}`, body, "evenodd"),
+    extra: Ln(near + G.circleOf(MF, -47, 44, P), { tone: "lo" }) + Ln(G.spokesOf(MF, -47, 38, 44, 16, P), { tone: "lo" }) + Dots(G.dotsOf(MF, -47, 49, 16, P, { all: true, phase: TAU / 32 }), { size: 1.1, tone: "lo" }),
+  });
+}
 for (const deg of [30, 90, 150, 210, 270, 330]) prismOn("capacS", "capacS.web", rectPoly(deg, 54.2, 153, 4), GM.rearJoint, -50, { tone: "mid" });
 for (const deg of [60, 240]) {
   const F = G.frameOf(polar(0, 110, deg), [1, 0, 0], [0, 1, 0], [0, 0, 1]);
@@ -657,24 +665,27 @@ const bellSlope = (s) => {
   });
   turned("iesire", "iesire.bell", knots, { tone: "hi", smooth: { slope: bellSlope, rows: 5 }, inner: Ln(G.arcOf(MF, 163, bell(163), P), { tone: "faint" }) });
 }
-// burduful articulației: pliuri mici pe un con, cu un profil analitic (rază și pantă), ca să-și țină conturul
+// burduful articulației: patru pliuri, fiecare un inel strunjit al lui (o față de vale comună cu vecinul), cu
+// contur convex, deci pliul din față acoperă curat valea din spatele lui
 const BOOT = [199, 247];
-const BOOT_A = 1.6;
+const BOOT_A = 2.6;
+const FOLDS = 4;
 const boot = (s) => {
   const t = (s - BOOT[0]) / (BOOT[1] - BOOT[0]);
-  return 41 - 24 * t + BOOT_A * Math.sin(Math.PI * 4 * t) ** 2;
+  return 41 - 24 * t + BOOT_A * Math.sin(Math.PI * FOLDS * t) ** 2;
 };
 const bootSlope = (s) => {
   const L = BOOT[1] - BOOT[0];
   const t = (s - BOOT[0]) / L;
-  return (-24 + BOOT_A * Math.sin(Math.PI * 8 * t) * Math.PI * 4) / L;
+  return (-24 + BOOT_A * Math.sin(Math.PI * 2 * FOLDS * t) * Math.PI * FOLDS) / L;
 };
-{
-  const knots = Array.from({ length: 49 }, (_, index) => {
-    const s = BOOT[0] + (BOOT[1] - BOOT[0]) * (index / 48);
-    return [s, boot(s), index && index < 48 ? 1 : 0];
+for (let fold = 0; fold < FOLDS; fold++) {
+  const step = (BOOT[1] - BOOT[0]) / FOLDS;
+  const knots = Array.from({ length: 13 }, (_, index) => {
+    const s = BOOT[0] + step * (fold + index / 12);
+    return [s, boot(s), index && index < 12 ? 1 : 0];
   });
-  turned("iesire", "iesire.boot", knots, { tone: "mid", smooth: { slope: bootSlope, radius: boot, rows: 4 } });
+  turned("iesire", "iesire.boot", knots, { tone: "mid", fill: "hull", smooth: { slope: bootSlope, radius: boot, rows: 4 } });
 }
 discOn("iesire", "iesire.shaft", BOOT[1], 330, GM.halfShaftR, { tone: "hi" });
 {

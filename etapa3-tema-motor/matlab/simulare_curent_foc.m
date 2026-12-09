@@ -4,7 +4,7 @@ function A = simulare_curent_foc(S, Mc, P, T)
 %   Ecuațiile d-q (valori de vârf pe fază):
 %     L_d di_d/dt = v_d - R_s i_d + w_e L_q i_q
 %     L_q di_q/dt = v_q - R_s i_q - w_e (L_d i_d + psi),       w_e = p*W
-%     T_em = 1,5 p (psi i_q + (L_d - L_q) i_d i_q),   J dW/dt = T_em - T_fv(W) - T_sarcina(W)
+%     T_em = 1,5 p (psi i_q + (L_d - L_q) i_d i_q),   dW/dt din ACCELERATIE_ARBORE cu T_ax = T_em - T_fv(W)
 %   Regulatoare PI de curent pe d și q, acordate prin compensarea polului electric (K_p = L*w_c, K_i = R_s*w_c),
 %   cu decuplare (v_d* = u_d - w_e L_q i_q, v_q* = u_q + w_e (L_d i_d + psi)). Tensiunea este limitată la
 %   |v_dq| <= V_m (vectorul se scalează), iar integratoarele se opresc cât timp tensiunea este limitată.
@@ -51,8 +51,7 @@ did = (vd - P.Rs * id + we * P.Lq * iq) / P.Ld;
 diq = (vq - P.Rs * iq - we * (P.Ld * id + P.psi)) / P.Lq;
 T_em = 1.5 * P.pp * (P.psi * iq + (P.Ld - P.Lq) * id * iq);
 T_fv = (Mc.T_m0 + Mc.F_m * W) * (W > 0);
-T_s = V.a0 * (W > 0) + V.a2 * W^2;
-dW = (T_em - T_fv - T_s) / V.J;
+dW = acceleratie_arbore(V, T_em - T_fv, 0, W);
 if W <= 0 && dW < 0, dW = 0; end
 dx = [did; diq; dzd; dzq; dW];
 y = [vd, vq, U, T_em, iq_ref, double(sat)];

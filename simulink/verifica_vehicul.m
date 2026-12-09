@@ -3,7 +3,7 @@ function r = verifica_vehicul(etapa)
 %   verifica_vehicul('construire')  - construiește modelul și afișează parametrii blocului Datasheet Battery
 %   verifica_vehicul('cicluri')     - FTP75 (și WLTP clasa 3, dacă există în versiunea instalată): consum, urmărire
 %   verifica_vehicul('performanta') - accelerare la maxim pe pante 0…30 %: 0-100, 0-200 km/h, viteza maximă
-%   verifica_vehicul('autonomie')   - ciclul P3 complet (557 km la 50 km/h): rezerva bateriei
+%   verifica_vehicul('autonomie')   - ciclul P3 complet (557 km la 50 km/h): SOC-ul și energia rămase
 % Rezultatele: rezultate/vehicul_*.json și vehicul_*.png.
 if nargin==0, etapa='toate'; end
 folder=fullfile(fileparts(mfilename('fullpath')),'rezultate'); if ~exist(folder,'dir'), mkdir(folder); end
@@ -90,21 +90,28 @@ function r=autonomie(folder)
 pv.sursa=1; pv.plin=0; pv.panta=0; pv.v0=0; pv.soc0=1; pv.dtlog=10; pv.tstop=pv.p3(end,1);
 out=simuleaza(mdl,pv);
 c=rezumat(out,pv);
+% rezerva_pct = SOC-ul rămas (100·SOC final); rezerva_energie_pct = energia rămasă, ∫OCV dq (REZERVA_ENERGIE). Cerința
+% de 30 % din P3 este o rezervă de energie, deci se compară cu rezerva_energie_pct.
 r=c; r.soc_final=out.soc.Data(end); r.rezerva_pct=100*r.soc_final;
-fprintf('Ciclul P3 complet: %.1f km, energie din baterie %.2f kWh, SOC final %.1f %%, consum %.1f Wh/km\n', ...
-    c.distanta_km,c.energie_kWh,r.rezerva_pct,c.consum_Wh_km);
+r.rezerva_energie_pct=100*rezerva_energie(r.soc_final,pv.soc_bp,pv.ocv_cel);
+fprintf('Ciclul P3 complet: %.1f km, energie din baterie %.2f kWh, SOC final %.1f %%, energie rămasă %.1f %%, consum %.1f Wh/km\n', ...
+    c.distanta_km,c.energie_kWh,r.rezerva_pct,r.rezerva_energie_pct,c.consum_Wh_km);
 % Optimizare: la viteză constantă mică un singur motor ajunge (5,2 kW la roți la 50 km/h); celelalte două se
 % decuplează (ca unitatea de decuplare DCU a AMG), deci pierderile lor de mers în gol dispar.
 pv1=pv; pv1.N=1;
 out1=simuleaza(mdl,pv1); c1=rezumat(out1,pv1);
 r.un_motor=c1; r.un_motor.rezerva_pct=100*out1.soc.Data(end);
-fprintf('Ciclul P3 complet cu un singur motor activ: SOC final %.1f %%, consum %.1f Wh/km\n',r.un_motor.rezerva_pct,c1.consum_Wh_km);
+r.un_motor.rezerva_energie_pct=100*rezerva_energie(out1.soc.Data(end),pv.soc_bp,pv.ocv_cel);
+fprintf('Ciclul P3 complet cu un singur motor activ: SOC final %.1f %%, energie rămasă %.1f %%, consum %.1f Wh/km\n', ...
+    r.un_motor.rezerva_pct,r.un_motor.rezerva_energie_pct,c1.consum_Wh_km);
 assert(r.un_motor.rezerva_pct>r.rezerva_pct,'Decuplarea motoarelor trebuie să reducă consumul.');
 assert(c.distanta_km>550 && c.distanta_km<565,'Distanța ciclului P3: %.1f km.',c.distanta_km);
 assert(r.soc_final>0,'Bateria se descarcă înainte de sfârșitul ciclului P3.');
 figura=figure('Visible','off','Color','white','Position',[50 50 990 500]);
-plot(out.distanta.Data/1e3,out.soc.Data*100,out1.distanta.Data/1e3,out1.soc.Data*100); ylabel('SOC [%]');
-yline(30,'--','rezerva cerută 30 %'); legend('3 motoare cuplate','un motor activ (2 decuplate)','Location','southwest');
+plot(out.distanta.Data/1e3,100*rezerva_energie(out.soc.Data,pv.soc_bp,pv.ocv_cel), ...
+    out1.distanta.Data/1e3,100*rezerva_energie(out1.soc.Data,pv.soc_bp,pv.ocv_cel));
+ylabel('energia rămasă în baterie [%]');
+yline(30,'--','rezerva cerută 30 % (energie)'); legend('3 motoare cuplate','un motor activ (2 decuplate)','Location','southwest');
 xlabel('distanța [km]'); title('Ciclul P3 complet (50 km/h pe toată autonomia)'); grid on;
 exportgraphics(figura,fullfile(folder,'vehicul_autonomie_p3.png'),'Resolution',150); close(figura);
 scrie(folder,'vehicul_autonomie.json',r);

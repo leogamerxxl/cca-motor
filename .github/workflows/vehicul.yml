@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'simulink/*vehicul*.m'
+      - 'simulink/rezerva_energie.m'
       - 'simulink/parametri_tractiune.m'
       - 'simulink/parametri_simulink.m'
       - 'etapa*/matlab/**'

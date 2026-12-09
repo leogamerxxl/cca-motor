@@ -127,7 +127,8 @@ Este un model rapid, cu pas de 10 ms, construit cu blocurile cerute în cursul C
 4. **Pierderile fiecărui YM720** – un tabel 2-D cuplu × turație calculat cu harta PMSM d-q din etapa 3 (§ 6), cu
    aceiași p, L_d, L_q, ψ, R_s ca blocul PMSM din Simscape.
 5. **Convertoarele** – randamentul invertorului (98,5 %, ipoteză verificată în etapa 4, § 2) × randamentul DC-DC
-   calculat în etapa 4.
+   calculat în etapa 4. Acesta conține numai pierderile tranzistoarelor, deci este optimist față de ipoteza
+   etapelor 3 și 4 (vezi observațiile din § 6.2).
 6. **Sistemele auxiliare** – 600 W la 12 V, printr-un DC-DC 800 V → 12 V cu randament 95 % (ipoteze).
 7. **`Datasheet Battery`** – celula P50B (curba OCV, 12,8 mΩ), 190s31p.
 8. **Vehiculul** – masa cu inerția rotoarelor, rularea, aerodinamica, panta.
@@ -157,7 +158,7 @@ valorile din fișier respectă criteriile.
 | construirea modelului la nivel de vehicul (`vbuild`) | — | — | — | — | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367167) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
 | ciclul FTP75 (`cicluri`) | `vehicul_cicluri.json` | FTP75: 17,77 km, 201,5 Wh/km la baterie, recuperat 24,1 %, eroare max 1,19 km/h | ✓ ciclul FTP75 rulat<br>✓ FTP75: eroare < 3 km/h, SOC bloc = numărare (±0,005) | `1ce45fd` | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367167) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
 | accelerarea la maxim pe pante 0–30 % (`performanta`) | `vehicul_performanta.json` | pe drum orizontal: 0–100 3,74 s, 0–200 9,81 s, v max 327,8 km/h; panta maximă la pornire 78,7 % | ✓ \|t 0–100 − 3,66 s (P2)\| < 0,4 s<br>✓ v max ≥ 315 km/h<br>✓ v max scade cu panta | `c00cdda` | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367167) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
-| autonomia pe ciclul P3 complet (`autonomie`) | `vehicul_autonomie.json` | ciclul P3 complet: 557,2 km, 163,3 Wh/km, rezervă 17,1 % (3 motoare) și 32,8 % (un motor activ) | ✓ 550 < distanța < 565 km<br>✓ SOC final > 0<br>✓ un motor activ consumă mai puțin | `1ce45fd` | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367167) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
+| autonomia pe ciclul P3 complet (`autonomie`) | `vehicul_autonomie.json` | ciclul P3 complet: 557,2 km, 163,3 Wh/km; la sfârșit SOC 17,1 % și energie 13,9 % (3 motoare), SOC 32,8 % și energie 28,5 % (un motor activ); cerința P3: energie ≥ 30 % | ✓ 550 < distanța < 565 km<br>✓ SOC final > 0<br>✓ un motor activ consumă mai puțin | `1ce45fd` | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367167) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
 
 > Secțiunea simscape a fost reconstruită din API-ul GitHub Actions (rularea 48360367198), înainte ca fluxul să scrie singur acest fișier. În acea rulare toate testele au trecut, dar pasul de commit a eșuat (conflict pe figurile PNG cu rularea anterioară), deci fișierele din rezultate/ sunt cele scrise la 867c37e (rularea 48345418618, toți pașii success). Fișierele JSON din artefactul rulării 48360367198 au exact aceleași valori.
 > Secțiunea vehicul a fost reconstruită din API-ul GitHub Actions (rularea 48360367167, toți pașii success), înainte ca fluxul să scrie singur acest fișier. Rularea a dat aceleași valori JSON ca fișierele din rezultate/, de aceea commitul ei (4d4bb85) a schimbat numai modelul .slx și figurile.
@@ -165,10 +166,12 @@ valorile din fișier respectă criteriile.
 
 ### 6.1 Parametrii rulării față de calculele actuale
 
-Tabelul compară parametrii modelelor salvați la ultima rulare (`rezultate/parametri_tractiune.json`) cu calculele
-actuale ale etapelor 3 și 4. Dacă diferă (o schimbare în etapele 3–4 care încă nu a rulat în CI), rezultatele de mai
-sus sunt ale rulării anterioare, iar starea lor pentru commitul curent este **în verificare** până la următoarea
-rulare.
+Starea **în verificare** se stabilește separat pentru fiecare flux: după commitul testat de flux s-a schimbat cel puțin
+un fișier pe care fluxul îl citește (căile din `on: push: paths` ale fluxului, fără `.github/`). Rezultatele sunt
+atunci ale rulării anterioare și se refac la rularea următoare, pe care aceeași modificare o declanșează. Tabelul
+arată în plus ce parametri ai modelului cu PMSM diferă: compară parametrii modelului testat
+(`rezultate/parametri_tractiune.json`, citiți din spațiul de lucru al modelului salvat) cu calculele actuale ale
+etapelor 3 și 4.
 
 <!-- AUTO:parametri -->
 | Parametru | Ce este | În ultima rulare CI | Calculul actual | Sursa calculului | Diferență |
@@ -185,6 +188,11 @@ rulare.
 | `p.kV` | rezerva de tensiune k_V | 0,95 | 0,95 | etapa 3, `pmsm.kV` | aceeași valoare |
 
 3 parametri diferă de calculele actuale: rezultatele de mai sus sunt ale rulării anterioare și se refac la următoarea rulare a fluxurilor din GitHub Actions.
+
+Fișierele citite de fiecare flux, față de commitul testat:
+
+- `simscape`: 42 fișiere citite de flux s-au schimbat după `e273b4b` (`etapa3-tema-motor/date/ipoteze_masina.json`, `etapa3-tema-motor/matlab/calibrare_pierderi.m`, `etapa3-tema-motor/matlab/caracteristici_mecanice.m`, `etapa3-tema-motor/matlab/caracteristici_pmsm.m`, `etapa3-tema-motor/matlab/derivata_mcc.m`, `etapa3-tema-motor/matlab/eficienta_palier.m` și încă 36): **în verificare**.
+- `vehicul`: 42 fișiere citite de flux s-au schimbat după `e273b4b` (`etapa3-tema-motor/date/ipoteze_masina.json`, `etapa3-tema-motor/matlab/calibrare_pierderi.m`, `etapa3-tema-motor/matlab/caracteristici_mecanice.m`, `etapa3-tema-motor/matlab/caracteristici_pmsm.m`, `etapa3-tema-motor/matlab/derivata_mcc.m`, `etapa3-tema-motor/matlab/eficienta_palier.m` și încă 36): **în verificare**.
 <!-- /AUTO:parametri -->
 
 ### 6.2 Cum se citesc rezultatele
@@ -208,6 +216,15 @@ rulare.
 
 Figurile scrise de aceleași teste: `pmsm_pornire_pwm.png`, `pmsm_ciclu.png`, `pmsm_slabire_camp.png`,
 `vehicul_cicluri.png`, `vehicul_performanta.png`, `vehicul_autonomie_p3.png`.
+
+Observații scrise de `python3 simulink/stare_ci.py readme` din aceleași fișiere:
+
+<!-- AUTO:note -->
+- Testul Simscape de slăbire a câmpului acoperă începutul zonei de slăbire: până la 220,8 km/h (≈ 6 695 rot/min din 10 000), cu i_d ≥ −192 A și |i| ≤ 401 A. Slăbirea adâncă, până la v_max (i_d = −417 A la 9 577 rot/min) și n_max (i_d = −540 A), este verificată numai cu modelul d-q cvasistatic al etapei 3 și prin harta de pierderi folosită de modelul de vehicul. În același test magistrala urcă până la 843 V, cu 5,3 % peste tensiunea maximă a motoarelor (800 V, `motor_ales.json`). Criteriul testului este banda de ±12 %, deci testul trece, dar vârful este în afara domeniului motorului. Modulul SiC rămâne sub 960 V (80 % din 1 200 V). Remedii: o buclă de tensiune DC-DC mai rapidă sau limitarea puterii recuperate.
+- Rezerva pe ciclul P3 complet: cerința de 30 % din P3 este o rezervă de **energie** (W_bat = W_stocată/(1 − 0,3)). SOC-ul rămas (17,1 % cu 3 motoare, 32,8 % cu un motor activ) nu se compară direct cu ea: la SOC mic tensiunea celulei este mică. Energia rămasă (∫OCV dq, `rezerva_energie.m`) este 13,9 %, respectiv 28,5 %. Nici cu un singur motor activ cerința nu este îndeplinită. Calculul static al etapei 3 nu include consumul sistemelor auxiliare; modelul de vehicul îl include.
+- Modelul de vehicul folosește pentru DC-DC randamentul calculat în etapa 4 (99,54 %, numai pierderile tranzistoarelor). Etapa 4 îl consideră optimist și păstrează în calcule ipoteza de 98 %, folosită și de etapa 3. Consumul și rezerva din modelul de vehicul sunt deci puțin optimiste față de această ipoteză.
+- Figura `pmsm_pornire_pwm.png` are în titlu „PWM 10 kHz”, scris fix în scriptul de la `867c37e`. Rularea a folosit 20 kHz (`f_PWM_invertor_Hz` în `pmsm_pornire.json`). Scriptul ia acum titlul din `p.finv`; figura se reface la următoarea rulare CI.
+<!-- /AUTO:note -->
 
 ## 7. Cum se rulează
 
@@ -250,7 +267,7 @@ de fază ai motorului din față. Aceleași mărimi sunt în rezultatul `out` al
 | Flux | Fișier | Pornește la | Pași testați |
 |---|---|---|---|
 | Simscape traction drive | [`simscape.yml`](../.github/workflows/simscape.yml) | push care schimbă `simulink/*.m` (fără `*vehicul*.m`), `etapa*/matlab`, `etapa*/date` | `build`, `capturi`, `incarcator`, `pornire`, `ciclu`, `slabire` |
-| Vehicle-level model | [`vehicul.yml`](../.github/workflows/vehicul.yml) | push care schimbă `simulink/*vehicul*.m`, `parametri_tractiune.m`, `parametri_simulink.m`, `etapa*/matlab`, `etapa*/date` | `vbuild`, `cicluri`, `performanta`, `autonomie` |
+| Vehicle-level model | [`vehicul.yml`](../.github/workflows/vehicul.yml) | push care schimbă `simulink/*vehicul*.m`, `rezerva_energie.m`, `parametri_tractiune.m`, `parametri_simulink.m`, `etapa*/matlab`, `etapa*/date` | `vbuild`, `cicluri`, `performanta`, `autonomie` |
 
 Fiecare flux are un grup de concurență pe ramură: un push nou oprește rularea veche. Pasul final publică rezultatele
 chiar dacă un test a eșuat și scrie `stare_ci.json`. Dacă între timp ramura s-a schimbat, pasul face `git pull --rebase`

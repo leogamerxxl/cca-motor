@@ -340,7 +340,7 @@ export const Baterie: React.FC = () => {
 				);
 			})()}
 			{usa > 0 ? (
-				<div style={{position: 'absolute', left: 1080, top: 380, fontSize: 46, color: C.text, opacity: usa, display: 'flex', flexDirection: 'column', gap: 8}}>
+				<div style={{position: 'absolute', left: 1000, top: 380, fontSize: 46, color: C.text, opacity: usa, display: 'flex', flexDirection: 'column', gap: 8}}>
 					<div style={{display: 'flex', gap: 12, alignItems: 'center'}}>
 						<Vi b="P" s="J" color={C.magenta} /> <Mn>=</Mn>
 						<span>

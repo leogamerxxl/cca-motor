@@ -7,6 +7,7 @@ import {
 	Concluzie,
 	E,
 	Eticheta,
+	Fantome,
 	FlashEcran,
 	Formula,
 	Fr,
@@ -165,6 +166,51 @@ export const Pierderi: React.FC = () => {
 	}
 	segmente.push(<rect key="bfin" x={xPrev} y={top} width={X1 - xPrev} height={grosime} />);
 	const gIesire = grosime;
+
+	// ——— Volt: sare din invertor, „surfează” pe bandă cu P1 până la roată, o lovește, apoi sare jos și privește scurgerile ———
+	const voltSurf = (ff: number) => {
+		if (ff < T_BANDA) return null;
+		const s = 0.74;
+		const T_SURF = T_BANDA + 10;
+		const T_FRANA = T_CU - 4;
+		const T_JOS = T_FRANA + 8;
+		const T_ATERIZ = T_JOS + 14;
+		const XV = 1650; // capătul benzii, lângă roată
+		const XJ = 1800; // jos, în dreapta, sub roată
+		let x: number;
+		let sol = top;
+		let p = POZE.drept;
+		let sq = 0;
+		if (ff < T_SURF) {
+			const t = (ff - T_BANDA) / (T_SURF - T_BANDA);
+			x = X0 - 40 + 120 * t;
+			sol = top + 60 * (1 - t) - Math.sin(t * Math.PI) * 60;
+			p = POZE.salt;
+		} else if (ff < T_FRANA) {
+			x = track(ff, [[T_SURF, X0 + 80], [T_FRANA, XV, E.inOut]]);
+			p = pose({y: 16, torso: 22, head: -12, lua: -95, lla: -15, rua: 80, rla: 25, lul: -40, lll: 50, rul: 38, rll: -40});
+			sq = squashAt(ff, T_SURF, 0.3, 6);
+		} else if (ff < T_JOS) {
+			x = XV;
+			p = POZE.ghemuit; // frânează: anticipare pentru săritură
+			sq = squashAt(ff, T_FRANA, 0.45, 6);
+		} else if (ff < T_ATERIZ) {
+			const t = (ff - T_JOS) / (T_ATERIZ - T_JOS);
+			x = XV + (XJ - XV) * t;
+			sol = top + (SOL - top) * E.in(t) - Math.sin(t * Math.PI) * 90;
+			p = POZE.salt;
+		} else {
+			x = XJ;
+			sol = SOL;
+			// stă și se uită la pierderi; la 50 km/h ridică din umeri
+			p = ff < T_SW + 6 ? pose({head: 12, lua: -30, lla: -110, rua: 30, rla: 110}) : pose({head: 18, lua: -60, lla: -70, rua: 60, rla: 70});
+			sq = squashAt(ff, T_ATERIZ, 0.45, 7) + squashAt(ff, T_SW, 0.5, 6);
+		}
+		return (
+			<Omulet p={{...p, x, y: sol - 84 * s + (p.y ?? 0) * s}} scale={s} spark frame={ff} squash={sq} label={{b: 'P', s: '1', color: C.cyan}} />
+		);
+	};
+	const voltSurfeaza = f >= T_BANDA + 12 && f < T_CU - 6;
 
 	// ——— figurile scurgerilor ———
 	const caldCu = (P.P_Cu as number) / A.P_Cu; // 1 la nominal, ~0 la 50 km/h
@@ -338,6 +384,11 @@ export const Pierderi: React.FC = () => {
 					{figCu}
 					{figFe}
 					{figFv}
+					<g opacity={fin}>
+						{voltSurfeaza ? <Fantome frame={f} pasi={[2, 4, 6]} opacity={0.4} render={(ff) => voltSurf(ff)} /> : null}
+						{voltSurf(f)}
+					</g>
+					<Impact frame={f} la={T_CU - 4} x={1700} y={top + 20} color={C.cyan} r={70} />
 					<Impact frame={f} la={T_CU} x={560} y={640} r={70} color={C.magenta} />
 					<Impact frame={f} la={T_FE} x={960} y={640} r={70} color={C.magenta} />
 					<Impact frame={f} la={T_FV} x={1360} y={640} r={70} color={C.magenta} />
@@ -351,13 +402,13 @@ export const Pierderi: React.FC = () => {
 			</Camera>
 
 			{/* etichetele de pe bandă */}
-			<Eticheta x={X0 + 20} y={Y - 140 + (150 - TH) / 2} size={36} weight={800} color={C.cyan} anchor="left" opacity={track(f, [[T_BANDA, 0], [T_BANDA + 10, 1]]) * (blink ? 0.2 : 1)}>
+			<Eticheta x={X0 + 20} y={Y - 184 + (150 - TH) / 2} size={36} weight={800} color={C.cyan} anchor="left" opacity={track(f, [[T_BANDA + 16, 0], [T_BANDA + 24, 1]]) * (blink ? 0.2 : 1)}>
 				<Vi b="P" s="1" /> = {fmtP(P.P1 as number)}
 			</Eticheta>
-			<Eticheta x={X1 + 70} y={Y - 110} size={36} weight={800} color={C.amber} opacity={track(f, [[T_BANDA + 26, 0], [T_BANDA + 36, 1]]) * (blink ? 0.2 : 1)}>
+			<Eticheta x={X1 + 70} y={Y - 110} size={36} weight={800} color={C.amber} opacity={track(f, [[T_CU + 12, 0], [T_CU + 20, 1]]) * (blink ? 0.2 : 1)}>
 				<Vi b="P" s="2" /> = {fmtP(P.P2 as number)}
 			</Eticheta>
-			<Eticheta x={X1 + 70} y={Y + 104} size={26} weight={700} color={C.textSlab} opacity={track(f, [[T_BANDA + 26, 0], [T_BANDA + 36, 1]])}>
+			<Eticheta x={X1 + 70} y={Y + 104} size={26} weight={700} color={C.textSlab} opacity={track(f, [[T_CU + 12, 0], [T_CU + 20, 1]])}>
 				{ro(n, 0)} rpm · {ro(fr(A.T, B.T), 0)} N⋅m
 			</Eticheta>
 

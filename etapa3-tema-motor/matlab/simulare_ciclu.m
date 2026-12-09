@@ -6,7 +6,8 @@ function C = simulare_ciclu(S, Mc, P, T, K)
 %   frânare simetrică V1 -> 0 în t1, apoi oprire C_t_oprire.
 %   Regulatorul de viteză PI (poli dubli în -wn) dă cuplul de referință, limitat de T_ad, M_max, P_lim/W și de
 %   cuplul maxim T_el(W) al PMSM. La frânare mașinile dau cel mult T_rec (limitele motoarelor și ale aderenței
-%   pe punți, TEMA_PROIECT); restul este dat de frâna mecanică. Starea integrată cu RK4: [W; integrala erorii].
+%   pe punți, TEMA_PROIECT); restul este dat de frâna mecanică (la roți). Partea mecanică ține cont de sensul
+%   puterii prin reductor (ACCELERATIE_ARBORE). Starea integrată cu RK4: [W; integrala erorii].
 %   Partea electrică este cvasistatică (bucla de curent este mult mai rapidă): în fiecare eșantion
 %   P1 = PUNCT_PMSM(W, T_ax).P1 pe motor (P1 < 0 la frânare), apoi
 %     P_dc  = N*P1/eta_inv (tracțiune), N*P1*eta_inv (recuperare);  P_bat = P_dc/eta_dcdc, respectiv P_dc*eta_dcdc
@@ -114,8 +115,7 @@ else
 end
 T_ax = max(Tref, -Q.T_rec);              % partea electrică a cuplului (recuperativă la frânare)
 T_fm = Tref - T_ax;                      % restul: frâna mecanică
-T_s = V.a0 * (W > 0) + V.a2 * W^2;
-dW = (T_ax + T_fm - T_s) / V.J;
+[dW, T_s] = acceleratie_arbore(V, T_ax, T_fm, W);
 if W <= 0 && dW < 0, dW = 0; end
 dx = [dW; dzw];
 y = [Tref, T_ax, T_fm, T_s];

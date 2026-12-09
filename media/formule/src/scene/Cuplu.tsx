@@ -122,8 +122,10 @@ export const Cuplu: React.FC = () => {
 		let p = pose({torso: 4}, POZE.drept);
 		let sq = 0;
 		if (f < T_ID) {
-			const c = cadere(f, T_ID - 12, 12, 260);
-			sol += c.y ?? 0;
+			// intră dintr-un salt în arc, din stânga (nu mai cade prin titlu)
+			const t = E.in((f - (T_ID - 12)) / 12);
+			x = varf.x - 430 * (1 - t);
+			sol = varf.y - Math.sin(t * Math.PI) * 120;
 			p = POZE.salt;
 		} else if (f < T_ID_PLEACA) {
 			// tropăituri: sare și aterizează apăsând în jos de-a lungul lui ψ

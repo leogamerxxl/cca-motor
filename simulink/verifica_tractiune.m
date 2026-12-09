@@ -148,7 +148,11 @@ end
 function capturi_scheme
 % Imaginile schemelor Simulink pentru prezentare (exact modelele din modele/, fără modificări).
 folder=fullfile(fileparts(mfilename('fullpath')),'rezultate'); if ~exist(folder,'dir'),mkdir(folder);end
-scrie_json(parametri_tractiune(),'parametri_tractiune.json');   % parametrii exacți ai modelelor, pentru prezentare
+% Parametrii exacți ai modelului testat, din spațiul de lucru al modelului salvat (nu recalculați din fișierele de pe
+% disc: în CI pasul de commit al modelelor face git pull înaintea acestui pas, deci etapele pot fi mai noi).
+mdl0='cca_tractiune_YM720';
+if ~bdIsLoaded(mdl0),load_system(fullfile(fileparts(mfilename('fullpath')),'modele',[mdl0 '.slx']));end
+scrie_json(getVariable(get_param(mdl0,'ModelWorkspace'),'p'),'parametri_tractiune.json');
 scheme={'cca_tractiune_YM720','schema_tractiune'
     'cca_tractiune_YM720/Fata','schema_unitate_pmsm'
     'cca_tractiune_YM720/Fata/Comanda vectoriala','schema_foc'

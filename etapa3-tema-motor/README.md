@@ -39,7 +39,7 @@ totul fără figuri. **Rulare Python:** `python3 etapa3-tema-motor/python/calcul
 **Verificare:** aceleași formule și același integrator Runge-Kutta 4 cu pas fix sunt scrise independent în MATLAB
 (rulat în GNU Octave 8.4) și în Python:
 <!-- AUTO:comparatie -->
-Implementarea Python (python/model_p4.py) refăcută independent de MATLAB/Octave: 427 mărimi comparate, 0 diferențe peste toleranța relativă 10⁻⁶.
+Implementarea Python (python/model_p4.py) refăcută independent de MATLAB/Octave: 433 mărimi comparate, 0 diferențe peste toleranța relativă 10⁻⁶.
 <!-- /AUTO:comparatie -->
 
 ## 1. Tema de proiect (P4, slide 3)
@@ -302,7 +302,7 @@ Un motor: m = 33 kg, c = 500 J/(kg·K), deci m·c = 16 500 J/K. Calcul adiabatic
 
 | Regim | P_Cu (înfășurare) | P_Fe + P_fv | Total | η | Durată | Q | ΔT fără răcire |
 |---|---|---|---|---|---|---|---|
-| Accelerare 0–100 km/h (simularea B) | 9,12 kW (medie) | 0,87 kW (medie) | 9,99 kW | – | 3,70 s | 37,0 kJ | 2,24 K |
+| Accelerare 0–100 km/h (simularea B) | 9,12 kW (medie) | 0,87 kW (medie) | 9,99 kW | – | 3,73 s | 37,3 kJ | 2,26 K |
 | Cuplu maxim la viteza de colț (4 775 rot/min, 700,0 Nm) | 15,092 kW | 4,255 kW | 19,347 kW | 94,8 % | 30 s | 580 kJ | 35,2 K |
 | Rulare cu v_max (9 577 rot/min, 99,5 Nm) | 6,185 kW | 6,210 kW | 12,395 kW | 88,9 % | 1 min | 744 kJ | 45,1 K/min |
 | Ciclul P3, palier 50 km/h (1 516 rot/min, 11,1 Nm) | 0,005 kW | 0,686 kW | 0,691 kW | 71,9 % | 11,14 h | 27,7 MJ | – (regim permanent: răcirea evacuează 691 W) |
@@ -318,9 +318,12 @@ Limitele de temperatură date de YASA (Installation Guide 2021, sec. 8.4–8.5):
 ## 9. Simulările (C3, exercițiul 2 și P4, slide 4)
 
 Toate simulările folosesc același integrator Runge-Kutta 4 cu pas fix ([`matlab/rk4.m`](matlab/rk4.m)). Fiecare
-motor antrenează 1/3 din vehicul ([`matlab/sarcina_vehicul.m`](matlab/sarcina_vehicul.m)): J = J_rotor + M·r²/(N·k_rd²)
-(inerția vehiculului raportată la arbore) și T_sarcină = a0 + a2·Ω² (rezistența la rulare și cea aerodinamică din P2,
-raportate prin reductor). Pasul, durata și banda regulatoarelor sunt în `date/ipoteze_masina.json`, cheia `simulare`.
+motor antrenează 1/3 din vehicul ([`matlab/sarcina_vehicul.m`](matlab/sarcina_vehicul.m)): la tracțiune
+J = J_rotor + M·r²/(N·k_rd²·η_rd) (inerția vehiculului raportată la arbore) și T_sarcină = a0 + a2·Ω² (rezistența la
+rulare și cea aerodinamică din P2, raportate prin reductor, tot cu împărțire la η_rd). La recuperare puterea trece prin
+reductor în sens invers, deci partea vehiculului se înmulțește cu η_rd
+([`matlab/acceleratie_arbore.m`](matlab/acceleratie_arbore.m)). Pasul, durata și banda regulatoarelor sunt în
+`date/ipoteze_masina.json`, cheia `simulare`.
 
 ### 9.1 A – bucla de curent a comenzii vectoriale
 
@@ -337,7 +340,7 @@ repaus ([`matlab/simulare_curent_foc.m`](matlab/simulare_curent_foc.m)).
 | Regulatoarele PI | K_p = L·ω_c = 0,2042 V/A, K_i = R_s·ω_c = 70,69 V/(A·s), ω_c = 2π·500 Hz |
 | Constanta de timp | simulată 0,3181 ms (63,2 % din treaptă); teoretic 1/ω_c = 0,3183 ms; statorul singur: L_d/R_s = 2,89 ms |
 | Timpul până la 95 % | 0,953 ms (teoretic 3/ω_c = 0,955 ms) |
-| La sfârșit (3 ms) | i_q = 666,4 A, T_em = 699,7 Nm, n = 2,31 rot/min |
+| La sfârșit (3 ms) | i_q = 666,4 A, T_em = 699,7 Nm, n = 2,29 rot/min |
 | Cuplajul d-q | \|i_d\| maxim = 0,000 A |
 | Tensiunea | \|v_dq\| maxim = 136,1 V față de V_m = 438,8 V; limitare: NU |
 <!-- /AUTO:sim_A -->
@@ -360,18 +363,18 @@ eșantion curenții, tensiunea și pierderile se află cu `punct_pmsm`
 | Mărime | Valoare |
 |---|---|
 | Cuplul cerut pe motor | min(aderență 544,7 Nm, M_max, P_lim/Ω cu P_lim = 172,9 kW, T_el(Ω)) |
-| Inerția raportată la arbore | J = 6,212 kg·m² (J_rotor + M·r²/(N·k_rd²)) |
-| 0–100 km/h | **3,70 s** (P2: 3,66 s) |
-| 0–200 km/h | 9,71 s |
-| v_max = 315,9 km/h | atinsă: DA, în 27,2 s |
-| Începutul slăbirii de câmp | 188,6 km/h, la t = 8,76 s |
+| Inerția raportată la arbore | J = 6,273 kg·m² (J_rotor + M·r²/(N·k_rd²·η_rd)) |
+| 0–100 km/h | **3,74 s** (P2: 3,66 s) |
+| 0–200 km/h | 9,80 s |
+| v_max = 315,9 km/h | atinsă: DA, în 27,5 s |
+| Începutul slăbirii de câmp | 188,7 km/h, la t = 8,85 s |
 | i_d minim; \|i\| maxim | −434,8 A; 520,3 A (I_max = 668,7 A) |
 | \|v_dq\| maxim | 438,8 V (V_m = 438,8 V) |
 | Pierderile maxime ale motorului | 13,51 kW |
 <!-- /AUTO:sim_B -->
 
 <!-- AUTO:sim_B_text -->
-Până la ≈ 100 km/h cuplul este limitat de aderență, ca în P2. Diferența față de P2 (3,70 s față de 3,66 s) vine din inerția rotoarelor, J_rotor = 0,20 kg·m² pe motor, neglijată în P2. Peste ≈ 100 km/h cuplul este limitat de puterea sistemului, 519 kW la arborii celor 3 motoare (P_max din P2, pentru care sunt dimensionate bateria și DC-DC-ul), nu de cei 1 050 kW de vârf ai motoarelor. Curentul cel mai mare, 520,3 A, apare la limita de aderență, sub viteza de bază. De la 189 km/h tensiunea atinge V_m și i_d devine negativ; la v_max i_d = −435 A. Curentul rămâne tot timpul sub I_max.
+Până la ≈ 100 km/h cuplul este limitat de aderență, ca în P2. Timpul 0–100 km/h este 3,74 s, față de 3,66 s în P2. La roți ajunge aceeași forță ca în P2, forța de aderență: T_ad este raportat prin reductor cu η_rd, iar inerția vehiculului este raportată cu același η_rd. Inerția rotoarelor (J_rotor = 0,20 kg·m² pe motor, neglijată în P2) mărește timpul. Forța aerodinamică îl micșorează: P2 o ia la 100 km/h pe toată accelerarea, simularea o ia la viteza reală. Peste ≈ 100 km/h cuplul este limitat de puterea sistemului, 519 kW la arborii celor 3 motoare (P_max din P2, pentru care sunt dimensionate bateria și DC-DC-ul), nu de cei 1 050 kW de vârf ai motoarelor. Curentul cel mai mare, 520,3 A, apare la limita de aderență, sub viteza de bază. De la 189 km/h tensiunea atinge V_m și i_d devine negativ; la v_max i_d = −435 A. Curentul rămâne tot timpul sub I_max.
 <!-- /AUTO:sim_B_text -->
 
 ![Simularea B](figuri/sim_B_accelerare.png)
@@ -387,16 +390,16 @@ convertoarelor este în [`../etapa4-convertoare`](../etapa4-convertoare/README.m
 Simscape în [`../simulink`](../simulink/README.md).
 
 <!-- AUTO:sim_C -->
-Ciclul P3 scurtat: 0 → 50 km/h cu a = 7,69 m/s² (aceeași accelerație ca în P3), palier 5 s, frânare simetrică, oprire 1 s. Regulatorul de viteză PI are poli dubli la −10 rad/s (K_p = 124,2 Nm·s/rad, K_i = 621,2 Nm/rad). Accelerația din P3 este chiar limita de aderență, iar rotoarele adaugă inerție, deci la accelerare regulatorul lucrează la limita de cuplu: eroarea maximă de viteză, 1,96 km/h, nu măsoară acordarea regulatorului. Fazele sunt separate după viteza reală (accelerarea durează 1,90 s). La frânare mașinile dau cel mult 427 Nm (§ 2); restul îl dă frâna mecanică. Bateria: R_bat = 78,5 mΩ, U_0 = 684 V; randamentele: invertor 0,985, DC-DC 0,98.
+Ciclul P3 scurtat: 0 → 50 km/h cu a = 7,69 m/s² (aceeași accelerație ca în P3), palier 5 s, frânare simetrică, oprire 1 s. Regulatorul de viteză PI are poli dubli la −10 rad/s (K_p = 125,5 Nm·s/rad, K_i = 627,3 Nm/rad). Accelerația din P3 este chiar limita de aderență, iar rotoarele adaugă inerție, deci la accelerare regulatorul lucrează la limita de cuplu: eroarea maximă de viteză, 2,41 km/h, nu măsoară acordarea regulatorului. Fazele sunt separate după viteza reală (accelerarea durează 1,92 s). La frânare mașinile dau cel mult 427 Nm (§ 2); restul îl dă frâna mecanică. Bateria: R_bat = 78,5 mΩ, U_0 = 684 V; randamentele: invertor 0,985, DC-DC 0,98.
 
 | Faza | E la roți [kJ] | E la arbori [kJ] | Pierderi în motoare [kJ] | E la bornele motoarelor [kJ] | E în magistrala DC [kJ] | E din celule [kJ] | E în frânele mecanice [kJ] | η roți ↔ baterie |
 |---|---|---|---|---|---|---|---|---|
-| accelerare | 231,4 | 239,0 | 51,7 | 290,8 | 295,2 | 312,1 | 0,0 | 0,742 |
-| palier 50 km/h | 26,0 | 26,2 | 10,3 | 36,5 | 37,0 | 37,9 | 0,0 | 0,685 |
-| frânare (recuperat / energia de frânare) | −222,8 | −182,8 | 31,6 | −151,3 | −149,0 | −143,2 | −47,5 | 0,643 |
+| accelerare | 231,7 | 241,6 | 52,3 | 293,8 | 298,3 | 315,3 | 0,0 | 0,735 |
+| palier 50 km/h | 25,7 | 26,0 | 10,2 | 36,2 | 36,7 | 37,6 | 0,0 | 0,683 |
+| frânare (recuperat / energia de frânare) | −222,9 | −181,6 | 31,4 | −150,2 | −147,9 | −142,2 | −47,1 | 0,638 |
 
 - La frânare 20,6 % din energia de frânare de la arbori trece prin frânele mecanice.
-- Energia luată din baterie pe ciclul scurt: **206,8 kJ** (estimarea P3 cu η = 0,8: 136,9 kJ); ΔSOC = 0,054 %.
+- Energia luată din baterie pe ciclul scurt: **210,7 kJ** (estimarea P3 cu η = 0,8: 136,9 kJ); ΔSOC = 0,055 %.
 - Curentul bateriei: −248 … 453 A, adică −8,0 … 14,6 A pe celulă; U_bat = 648 … 703 V; factorul de umplere maxim al DC-DC-ului 0,189.
 - Curentul de fază maxim: 519,8 A vârf; i_d minim 0,0 A (tot ciclul este sub viteza de bază).
 <!-- /AUTO:sim_C -->
@@ -404,9 +407,9 @@ Ciclul P3 scurtat: 0 → 50 km/h cu a = 7,69 m/s² (aceeași accelerație ca în
 ![Simularea C](figuri/sim_C_ansamblu.png)
 
 <!-- AUTO:baterie_ciclu -->
-**Confirmarea bateriei pe ciclu.** P3 a folosit un randament global η = 0,8 atât la tracțiune, cât și la recuperare. Simularea C dă randamente mai mici: 0,742 la accelerare, 0,643 la frânare (cu partea frânei mecanice) și 0,686 în regim staționar la 50 km/h (7,64 kW din baterie pentru 5,24 kW la roți).
+**Confirmarea bateriei pe ciclu.** P3 a folosit un randament global η = 0,8 atât la tracțiune, cât și la recuperare. Simularea C dă randamente mai mici: 0,735 la accelerare, 0,638 la frânare (cu partea frânei mecanice) și 0,686 în regim staționar la 50 km/h (7,64 kW din baterie pentru 5,24 kW la roți).
 
-Calculul static de mai jos reface energia ciclului P3 complet (palierul de 11,14 h) cu randamentele de accelerare și de frânare din simulare și cu randamentul de palier din `punct_pmsm`. Motoarele decuplate mecanic nu au pierderi.
+Calculul static de mai jos reface energia ciclului P3 complet (palierul de 11,14 h) cu randamentele de accelerare și de frânare din simulare și cu randamentul de palier din `punct_pmsm`. Motoarele decuplate mecanic nu au pierderi. Rezerva este partea din energia bateriei care rămâne la sfârșitul ciclului, ca în P3. Randamentul DC-DC-ului, 0,98, este ipoteza acestei etape (`ipoteze_masina.json`), iar consumul sistemelor auxiliare nu este inclus. Modelul de vehicul din Simulink folosește randamentul DC-DC calculat în etapa 4 și adaugă consumul auxiliar, de aceea rezervele lui diferă de cele de mai jos.
 
 | Motoare active la 50 km/h | Cuplu pe motor | η motor | η roți → baterie | Energia ciclului P3 | Rezerva bateriei |
 |---|---|---|---|---|---|
@@ -432,8 +435,7 @@ Concluzie: bateria instalată (106,0 kWh) parcurge ciclul P3 în toate cazurile.
 - Comanda vectorială din Simulink folosește o formă simplificată a aceleiași legi de slăbire, ψ_disp = k_V·U_dc/(√3·ω_e),
   fără căderea pe R_s. Ea cere un i_d puțin diferit de cel din § 4.4; diferența intră în rezerva de tensiune k_V.
 - Simulările B și C tratează partea electrică cvasistatic (justificat de simularea A) și împart cuplul egal între
-  motoare. Inerția vehiculului raportată la arbore nu include randamentul reductorului, iar inerția roților este
-  neglijată.
+  motoare. Randamentul reductorului este constant (η_rd), iar inerția roților este neglijată.
 - Convertoarele au randamente constante în simularea C (pierderile la sarcină mică nu sunt modelate), deci randamentul
   la 50 km/h este o limită superioară.
 <!-- AUTO:limitari -->

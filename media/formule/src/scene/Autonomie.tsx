@@ -253,7 +253,7 @@ export const Autonomie: React.FC = () => {
 							strokeWidth={5}
 							style={{filter: `drop-shadow(0 0 10px #cfe9ff44)`}}
 						/>
-						<text x={BX + 300} y={BORD + 54} textAnchor="end" fill="#cfe9ff" fillOpacity={0.6} fontSize={22} fontFamily="Inter" fontWeight={800}>
+						<text x={LADA.x + 30} y={BORD + 56} textAnchor="middle" fill="#cfe9ff" fillOpacity={0.6} fontSize={22} fontFamily="Inter" fontWeight={800}>
 							50 km/h · ciclul P3
 						</text>
 						{/* lada = bateria */}

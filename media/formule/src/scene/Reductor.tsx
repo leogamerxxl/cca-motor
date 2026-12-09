@@ -107,7 +107,7 @@ export const Reductor: React.FC = () => {
 	const fazaSat = (7.5 + tp) * rad;
 	const apar = pop(f, 0, 30, 12);
 
-	const nMot = track(f, [[T_N + 10, 0], [T_TURATIE, R.n_m_vmax, E.back]]);
+	const nMot = track(f, [[T_N + 10, 0], [T_TURATIE, R.n_m_vmax, E.out]] /* fără depășire: nu afișăm turații peste cea calculată */);
 
 	const voltPeSoare = (ff: number) => {
 		const a = unghiSoare(ff);

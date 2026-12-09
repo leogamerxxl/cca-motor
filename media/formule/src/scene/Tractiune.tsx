@@ -99,7 +99,7 @@ export const Tractiune: React.FC = () => {
 	const P = f < T_VMAX
 		? track(f, [
 				[T_P, 0],
-				[T_P + 14, T.P_max / 1000, E.back],
+				[T_P + 14, T.P_max / 1000, E.out], // fără depășire: cifra nu trece niciodată de P_max
 			])
 		: Math.min(T.P_max / 1000, (Ft * vms) / T.eta_rd / 1000);
 	const tranzitie = f >= T_VMAX && f < T_VMAX + 8;

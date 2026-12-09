@@ -11,6 +11,13 @@
     python3 simulink/stare_ci.py uneste simscape SECTIUNE.json
         În pasul de commit, după git pull --rebase: păstrează secțiunile celuilalt flux de pe server și pune
         secțiunea acestui flux din SECTIUNE.json (scrisă de „scrie” când STARE_CI_SECTIUNE este setată).
+    python3 simulink/stare_ci.py stare
+        Tipărește (JSON) starea fiecărui flux: commitul testat, pașii, dacă intrările s-au schimbat de atunci și
+        parametrii modelului cu PMSM care diferă de calculele actuale. Folosit de raport/genereaza_raport.js.
+
+„În verificare”: după commitul testat de un flux s-a schimbat cel puțin un fișier pe care fluxul îl citește (căile
+din „on: push: paths” ale fluxului, fără .github/). Rezultatele sunt atunci ale rulării anterioare și se refac la
+rularea următoare, pe care aceeași modificare o declanșează.
 
 Numai biblioteca standard Python, ca să ruleze direct pe mașina GitHub Actions.
 """
@@ -51,6 +58,38 @@ FLUXURI = {
     },
 }
 REZULTATE_PERMISE = {"success", "failure", "cancelled", "skipped"}
+
+
+def rezerva_energie(soc, soc_bp, ocv):
+    """Partea din energia bateriei rămasă la SOC = soc: ∫_0^soc OCV dq / ∫_0^1 OCV dq, cu OCV(SOC) liniară pe porțiuni
+    (tabelul blocului Datasheet Battery). Geamănul MATLAB: simulink/rezerva_energie.m. Cerința de 30 % din P3 este o
+    rezervă de energie, deci se compară cu această valoare, nu cu SOC-ul rămas."""
+    E = [0.0]
+    for k in range(len(soc_bp) - 1):
+        E.append(E[-1] + (soc_bp[k + 1] - soc_bp[k]) * (ocv[k] + ocv[k + 1]) / 2)
+    x = min(max(soc, soc_bp[0]), soc_bp[-1])
+    k = max(i for i in range(len(soc_bp) - 1) if soc_bp[i] <= x)
+    u = ocv[k] + (ocv[k + 1] - ocv[k]) * (x - soc_bp[k]) / (soc_bp[k + 1] - soc_bp[k])
+    return (E[k] + (ocv[k] + u) / 2 * (x - soc_bp[k])) / E[-1]
+
+
+def rezerve_autonomie(R):
+    """(SOC rămas, energie rămasă) în %, pentru 3 motoare și pentru un motor activ, din vehicul_autonomie.json.
+    Energia rămasă vine din JSON (rezerva_energie_pct, scrisă de verifica_vehicul) sau, pentru rulările mai vechi,
+    se calculează din SOC cu curba OCV a modelului (parametri_tractiune.json: soc, ocv)."""
+    a = R.get("vehicul_autonomie.json")
+    p = R.get("parametri_tractiune.json") or {}
+    if not a:
+        return None
+    out = {}
+    for cheie, sec in (("3", a), ("1", a.get("un_motor") or {})):
+        if not sec:
+            continue
+        e = sec.get("rezerva_energie_pct")
+        if e is None and p.get("soc") and p.get("ocv"):
+            e = 100 * rezerva_energie(sec["soc_final"], p["soc"], p["ocv"])
+        out[cheie] = (sec.get("rezerva_pct"), e)
+    return out
 
 
 def git(*args):
@@ -239,9 +278,12 @@ def verificari(R):
     s = R.get("vehicul_autonomie.json")
     if s:
         u = s.get("un_motor", {})
+        rz = rezerve_autonomie(R) or {}
+        e3, e1 = (rz.get(k, (None, None))[1] for k in ("3", "1"))
         out["vehicul_autonomie.json"] = (
-            f"ciclul P3 complet: {ro(s['distanta_km'], 1)} km, {ro(s['consum_Wh_km'], 1)} Wh/km, rezervă "
-            f"{ro(s['rezerva_pct'], 1)} % (3 motoare) și {ro(u.get('rezerva_pct'), 1)} % (un motor activ)",
+            f"ciclul P3 complet: {ro(s['distanta_km'], 1)} km, {ro(s['consum_Wh_km'], 1)} Wh/km; la sfârșit SOC "
+            f"{ro(s['rezerva_pct'], 1)} % și energie {ro(e3, 1)} % (3 motoare), SOC {ro(u.get('rezerva_pct'), 1)} % și "
+            f"energie {ro(e1, 1)} % (un motor activ); cerința P3: energie ≥ 30 %",
             [("550 < distanța < 565 km", 550 < s["distanta_km"] < 565),
              ("SOC final > 0", s["soc_final"] > 0),
              ("un motor activ consumă mai puțin", bool(u) and u["rezerva_pct"] > s["rezerva_pct"])])
@@ -252,8 +294,41 @@ def sha7(x):
     return f"`{x[:7]}`" if x else "necunoscut"
 
 
-def tabel_rezultate(parametri_actuali=True):
-    """parametri_actuali = False: parametrii salvați la ultima rulare diferă de calculele actuale (tabel_parametri)."""
+def cai_intrare(cheie):
+    """Căile citite de un flux: „on: push: paths” din YAML-ul lui (fără .github/), ca pathspec-uri git."""
+    txt = (RADACINA / FLUXURI[cheie]["yml"]).read_text(encoding="utf-8")
+    m = re.search(r"^\s+paths:\s*\n((?:\s+- .*\n)+)", txt, re.M)
+    spec = []
+    for c in re.findall(r"- '([^']+)'", m.group(1) if m else ""):
+        if c.lstrip("!").startswith(".github/"):
+            continue
+        spec.append(":(exclude,glob)" + c[1:] if c.startswith("!") else ":(glob)" + c)
+    return spec
+
+
+def intrari_schimbate(cheie):
+    """Fișierele citite de flux care diferă între commitul testat și copia de lucru: listă (goală = rezultate actuale)
+    sau None dacă commitul testat nu este cunoscut local."""
+    sha = ((citeste(STARE, {}) or {}).get(cheie) or {}).get("commit")
+    if not sha or git("cat-file", "-e", sha + "^{commit}")[0] != 0:
+        return None
+    cod, txt = git("diff", "--name-only", sha, "--", *cai_intrare(cheie))
+    return [x for x in txt.splitlines() if x] if cod == 0 else None
+
+
+def flux_actual(cheie):
+    """True dacă rezultatele fluxului corespund copiei de lucru. Fără istoricul git al commitului testat: pentru
+    modelul cu PMSM se compară parametrii exportați cu calculele etapelor (tabel_parametri), pentru modelul de vehicul
+    starea este necunoscută și se tratează ca „în verificare”."""
+    sch = intrari_schimbate(cheie)
+    if sch is not None:
+        return not sch
+    return tabel_parametri()[1] if cheie == "simscape" else False
+
+
+def tabel_rezultate(actual=None):
+    """actual: {flux: True/False}; False = intrările fluxului s-au schimbat după rularea testată (flux_actual)."""
+    actual = actual or {k: flux_actual(k) for k in FLUXURI}
     stare = citeste(STARE, {}) or {}
     R = {f.name: citeste(f) for f in sorted(REZ.glob("*.json")) if f.name != STARE.name}
     V = verificari(R)
@@ -270,7 +345,7 @@ def tabel_rezultate(parametri_actuali=True):
                 if f is None:
                     stare_txt = {"success": "PASS", "failure": "FAIL"}.get(rezultat, "nerulat")
                     rows.append(f"| {descriere} (`{pas}`) | — | — | — | — | {rulare} | "
-                                f"{marcaj(stare_txt, sec, parametri_actuali)} |")
+                                f"{marcaj(stare_txt, sec, actual[cheie])} |")
                     continue
                 valori, criterii = V.get(f, ("fișierul lipsește", []))
                 ok = all(c[1] for c in criterii) if criterii else None
@@ -283,7 +358,7 @@ def tabel_rezultate(parametri_actuali=True):
                     stare_txt = "nerulat"
                 rows.append(f"| {descriere} (`{pas}`) | `{f}` | {celula(valori)} | {crit} | "
                             f"{sha7(sec.get('fisiere', {}).get(f))} | {rulare} | "
-                            f"{marcaj(stare_txt, sec, parametri_actuali)} |")
+                            f"{marcaj(stare_txt, sec, actual[cheie])} |")
     note = [s.get("nota") for s in stare.values() if isinstance(s, dict) and s.get("nota")]
     return "\n".join(rows + ([""] + [f"> {n}" for n in note] if note else []))
 
@@ -295,13 +370,14 @@ def marcaj(stare_txt, sec, parametri_actuali):
     return f"**{stare_txt}** la {sha7(sec.get('commit'))}; **în verificare** la commitul curent (§ 6.1)"
 
 
-def tabel_parametri():
-    """Parametrii modelelor din ultima rulare (parametri_tractiune.json) față de calculele actuale ale etapelor 3–4."""
+def lista_parametri():
+    """(nume, ce este, valoarea din ultima rulare, valoarea actuală, zecimale, sursa) pentru parametrii modelului cu
+    PMSM care vin din etapele 3–4, sau None dacă lipsesc fișierele."""
     p = citeste(REZ / "parametri_tractiune.json")
     e3 = citeste(RADACINA / "etapa3-tema-motor" / "rezultate" / "rezultate_python.json")
     e4 = citeste(RADACINA / "etapa4-convertoare" / "rezultate" / "rezultate_python.json")
     if not (p and e3 and e4):
-        return "Lipsesc fișierele de rezultate necesare comparației.", False
+        return None
     pm, dc, inv = e3["pmsm"], e4["dcdc"], e4["invertor"]
     lista = [
         ("p.Ldc", "bobina DC-DC [µH]", p["Ldc"] * 1e6, dc["L"] * 1e6, 2, "etapa 4, `dcdc.L`"),
@@ -315,6 +391,21 @@ def tabel_parametri():
         ("p.psi", "ψ [Wb]", p["psi"], pm["psi"], 3, "etapa 3, `pmsm.psi`"),
         ("p.kV", "rezerva de tensiune k_V", p["kV"], pm["kV"], 2, "etapa 3, `pmsm.kV`"),
     ]
+    return lista
+
+
+def diferente_parametri():
+    """Parametrii din lista_parametri() care diferă (relativ > 1e-9): [(nume, ce, ultima rulare, actual, zecimale)]."""
+    return [(n, ce, a, b, d) for n, ce, a, b, d, _ in (lista_parametri() or [])
+            if abs(a - b) / max(abs(b), 1e-300) > 1e-9]
+
+
+def tabel_parametri():
+    """Parametrii modelului cu PMSM din ultima rulare (parametri_tractiune.json) față de calculele actuale ale
+    etapelor 3–4: (text Markdown, True dacă sunt aceiași)."""
+    lista = lista_parametri()
+    if lista is None:
+        return "Lipsesc fișierele de rezultate necesare comparației.", False
     rows = ["| Parametru | Ce este | În ultima rulare CI | Calculul actual | Sursa calculului | Diferență |",
             "|---|---|---|---|---|---|"]
     n_dif = 0
@@ -323,19 +414,119 @@ def tabel_parametri():
         dif = "aceeași valoare" if rel <= 1e-9 else f"{ro(100 * (a - b) / b, 2)} %"
         n_dif += rel > 1e-9
         rows.append(f"| `{nume}` | {ce} | {ro(a, d)} | {ro(b, d)} | {sursa} | {dif} |")
-    concl = ("Parametrii modelelor din ultima rulare sunt aceiași cu calculele actuale."
+    concl = ("Parametrii modelului cu PMSM din ultima rulare sunt aceiași cu calculele actuale."
              if n_dif == 0 else
              f"{n_dif} parametri diferă de calculele actuale: rezultatele de mai sus sunt ale rulării anterioare și "
              "se refac la următoarea rulare a fluxurilor din GitHub Actions.")
-    return "\n".join(rows + ["", concl]), n_dif == 0
+    sch = []
+    for k in FLUXURI:
+        lst = intrari_schimbate(k)
+        sec = (citeste(STARE, {}) or {}).get(k) or {}
+        if lst is None:
+            sch.append(f"- `{k}`: commitul testat nu este în istoricul local; starea se deduce din tabelul de mai sus."
+                       if k == "simscape" else f"- `{k}`: commitul testat nu este în istoricul local; rezultatele se "
+                       "tratează ca „în verificare”.")
+        elif not lst:
+            sch.append(f"- `{k}`: niciun fișier citit de flux nu s-a schimbat după {sha7(sec.get('commit'))}.")
+        else:
+            arata = ", ".join(f"`{x}`" for x in lst[:6]) + (f" și încă {len(lst) - 6}" if len(lst) > 6 else "")
+            sch.append(f"- `{k}`: {len(lst)} fișiere citite de flux s-au schimbat după {sha7(sec.get('commit'))} "
+                       f"({arata}): **în verificare**.")
+    return "\n".join(rows + ["", concl, "", "Fișierele citite de fiecare flux, față de commitul testat:", ""] + sch), \
+        n_dif == 0
+
+
+def date_etape():
+    """Rezultatele etapelor 3–4 și datele de intrare folosite în note (sau None)."""
+    return (citeste(RADACINA / "etapa3-tema-motor" / "rezultate" / "rezultate_python.json"),
+            citeste(RADACINA / "etapa4-convertoare" / "rezultate" / "rezultate_python.json"),
+            citeste(RADACINA / "etapa3-tema-motor" / "date" / "motor_ales.json") or {},
+            citeste(RADACINA / "etapa3-tema-motor" / "date" / "ipoteze_masina.json") or {},
+            citeste(RADACINA / "etapa4-convertoare" / "date" / "convertoare.json") or {})
+
+
+def nota_slabire(R):
+    """Cât din zona de slăbire acoperă testul Simscape și tensiunea magistralei față de motoare (din JSON)."""
+    s, p = R.get("pmsm_slabire_camp.json"), R.get("parametri_tractiune.json") or {}
+    e3, e4, mot, _, cv = date_etape()
+    if not (s and e3 and p.get("r") and p.get("gear")):
+        return None
+    import math
+    n = s["v_max_kmh"] / 3.6 / p["r"] * p["gear"] * 30 / math.pi
+    pv, pn = e3["puncte"][3], e3["puncte"][2]
+    t = (f"Testul Simscape de slăbire a câmpului acoperă începutul zonei de slăbire: până la {ro(s['v_max_kmh'], 1)} km/h "
+         f"(≈ {ro(n, 0)} rot/min din {ro(pn['n'], 0)}), cu i_d ≥ {ro(s['id_min_A'], 0)} A și |i| ≤ {ro(s['i_max_A'], 0)} A. "
+         f"Slăbirea adâncă, până la v_max (i_d = {ro(pv['id'], 0)} A la {ro(pv['n'], 0)} rot/min) și n_max (i_d = "
+         f"{ro(pn['id'], 0)} A), este verificată numai cu modelul d-q cvasistatic al etapei 3 și prin harta de pierderi "
+         "folosită de modelul de vehicul.")
+    umax = mot.get("U_dc_max_V")
+    if umax and s["Udc_max_V"] > umax:
+        mod = (cv.get("dcdc") or {}).get("modul") or {}
+        rez = (e4 or {}).get("invertor", {}).get("rezerva")
+        t += (f" În același test magistrala urcă până la {ro(s['Udc_max_V'], 0)} V, cu "
+              f"{ro(100 * (s['Udc_max_V'] / umax - 1), 1)} % peste tensiunea maximă a motoarelor ({ro(umax, 0)} V, "
+              "`motor_ales.json`). Criteriul testului este banda de ±12 %, deci testul trece, dar vârful este în afara "
+              "domeniului motorului.")
+        if mod.get("U_DS_V") and rez:
+            t += (f" Modulul SiC rămâne sub {ro(rez * mod['U_DS_V'], 0)} V ({ro(100 * rez, 0)} % din "
+                  f"{ro(mod['U_DS_V'], 0)} V). Remedii: o buclă de tensiune DC-DC mai rapidă sau limitarea puterii "
+                  "recuperate.")
+    return t
+
+
+def nota_figura_pornire(R):
+    """Figura pornirii are titlul fix „PWM 10 kHz” dacă a fost scrisă de o versiune veche a scriptului."""
+    s = R.get("pmsm_pornire.json")
+    cod, msg = git("log", "-1", "--format=%s", "--", "simulink/rezultate/pmsm_pornire_pwm.png")
+    m = re.search(r"from ([0-9a-f]{7,40})\b", msg) if cod == 0 else None
+    if not (s and m):
+        return None
+    cod, src = git("show", m.group(1) + ":simulink/verifica_tractiune.m")
+    vechi = re.search(r"title\('Ultimele 20 ms ale pornirii, PWM (\d+) kHz'\)", src) if cod == 0 else None
+    if not vechi or abs(float(vechi.group(1)) * 1e3 - s["f_PWM_invertor_Hz"]) < 1:
+        return None
+    return (f"Figura `pmsm_pornire_pwm.png` are în titlu „PWM {vechi.group(1)} kHz”, scris fix în scriptul de la "
+            f"{sha7(m.group(1))}. Rularea a folosit {ro(s['f_PWM_invertor_Hz'] / 1e3, 0)} kHz (`f_PWM_invertor_Hz` în "
+            "`pmsm_pornire.json`). Scriptul ia acum titlul din `p.finv`; figura se reface la următoarea rulare CI.")
+
+
+def nota_autonomie(R):
+    rz = rezerve_autonomie(R)
+    if not rz or "3" not in rz:
+        return None
+    (s3, e3), (s1, e1) = rz["3"], rz.get("1", (None, None))
+    t = (f"Rezerva pe ciclul P3 complet: cerința de 30 % din P3 este o rezervă de **energie** (W_bat = W_stocată/(1 − 0,3)). "
+         f"SOC-ul rămas ({ro(s3, 1)} % cu 3 motoare, {ro(s1, 1)} % cu un motor activ) nu se compară direct cu ea: la SOC mic "
+         f"tensiunea celulei este mică. Energia rămasă (∫OCV dq, `rezerva_energie.m`) este {ro(e3, 1)} %, respectiv "
+         f"{ro(e1, 1)} %.")
+    if e1 is not None and e1 < 30:
+        t += (" Nici cu un singur motor activ cerința nu este îndeplinită. Calculul static al etapei 3 nu include consumul "
+              "sistemelor auxiliare; modelul de vehicul îl include.")
+    return t
+
+
+def nota_dcdc_vehicul():
+    e3, e4, _, ip, _ = date_etape()
+    if not (e4 and ip.get("eta_dcdc")):
+        return None
+    return (f"Modelul de vehicul folosește pentru DC-DC randamentul calculat în etapa 4 ({ro(100 * e4['dcdc']['eta_calc'], 2)} %, "
+            "numai pierderile tranzistoarelor). Etapa 4 îl consideră optimist și păstrează în calcule ipoteza de "
+            f"{ro(100 * ip['eta_dcdc'], 0)} %, folosită și de etapa 3. Consumul și rezerva din modelul de vehicul sunt deci "
+            "puțin optimiste față de această ipoteză.")
+
+
+def note_rezultate():
+    R = {f.name: citeste(f) for f in sorted(REZ.glob("*.json")) if f.name != STARE.name}
+    return "\n".join(f"- {t}" for t in (nota_slabire(R), nota_autonomie(R), nota_dcdc_vehicul(),
+                                         nota_figura_pornire(R)) if t)
 
 
 def readme():
     if not README.exists():
         return
     txt = README.read_text(encoding="utf-8")
-    bloc_parametri, parametri_actuali = tabel_parametri()
-    blocuri = {"rezultate": tabel_rezultate(parametri_actuali), "parametri": bloc_parametri}
+    bloc_parametri, _ = tabel_parametri()
+    blocuri = {"rezultate": tabel_rezultate(), "parametri": bloc_parametri, "note": note_rezultate()}
     for k, bloc in blocuri.items():
         a, b = f"<!-- AUTO:{k} -->", f"<!-- /AUTO:{k} -->"
         if a in txt and b in txt:
@@ -351,5 +542,12 @@ if __name__ == "__main__":
         uneste(sys.argv[2], sys.argv[3])
     elif len(sys.argv) == 2 and sys.argv[1] == "readme":
         readme()
+    elif len(sys.argv) == 2 and sys.argv[1] == "stare":
+        st = citeste(STARE, {}) or {}
+        print(json.dumps({k: {"commit": (st.get(k) or {}).get("commit"), "pasi": (st.get(k) or {}).get("pasi", {}),
+                              "actual": flux_actual(k), "intrari_schimbate": intrari_schimbate(k)} for k in FLUXURI}
+                         | {"parametri_diferiti": [dict(nume=n, ce=ce, rulare=a, actual=b, zecimale=d)
+                                                   for n, ce, a, b, d in diferente_parametri()]},
+                         ensure_ascii=False, indent=1))
     else:
         sys.exit(__doc__)

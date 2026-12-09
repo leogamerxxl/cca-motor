@@ -239,9 +239,9 @@ export const Aer: React.FC = () => {
 				anim={(t, i) => {
 					const c = cadere(f, 6 + i * 4, 10, 260);
 					if (t.id === 'v2') {
-						const s = (1 + 0.22 * Math.log2(Math.max(1, r))) * puls(f, T100) * puls(f, T200) * puls(f, TMAX, 0.5);
+						const s = Math.min(1.8, (1 + 0.17 * Math.log2(Math.max(1, r))) * puls(f, T100) * puls(f, T200) * puls(f, TMAX, 0.3)); // crește cu v², dar exponentul rămâne în cadru
 						const caldura = Math.min(1, Math.log2(Math.max(1, r)) / 5.3);
-						return {...c, s, origin: '20% 80%', glow: 0.4 + caldura * 1.4, color: caldura > 0.75 ? C.magenta : C.cyan};
+						return {...c, s, origin: '20% 95%', glow: 0.4 + caldura * 1.4, color: caldura > 0.75 ? C.magenta : C.cyan};
 					}
 					if (t.id === 'F') return {...c, s: puls(f, T100, 0.2) * puls(f, T200, 0.2) * puls(f, TMAX, 0.3), glow: 0.5};
 					return c;

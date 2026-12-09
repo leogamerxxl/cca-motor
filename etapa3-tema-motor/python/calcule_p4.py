@@ -643,7 +643,7 @@ def tabele(R, nr_comp=None):
         "| Mărime | Valoare |",
         "|---|---|",
         f"| Cuplul cerut pe motor | min(aderență {ro(Bz['T_ad'], 1)} Nm, M_max, P_lim/Ω cu P_lim = {ro(T['P_lim_motor']/1e3, 1)} kW, T_el(Ω)) |",
-        f"| Inerția raportată la arbore | J = {ro(Bz['J'], 3)} kg·m² (J_rotor + M·r²/(N·k_rd²)) |",
+        f"| Inerția raportată la arbore | J = {ro(Bz['J'], 3)} kg·m² (J_rotor + M·r²/(N·k_rd²·η_rd)) |",
         f"| 0–100 km/h | **{ro(Bz['t_100'], 2)} s** (P2: {ro(S['R2']['ta'], 2)} s) |",
         f"| 0–200 km/h | {ro(Bz['t_200'], 2)} s |",
         f"| v_max = {ro(S['R2']['vmax']*3.6, 1)} km/h | atinsă: {da(Bz['atins_vmax'])}, în {ro(Bz['t_vmax'], 1)} s |",
@@ -653,8 +653,11 @@ def tabele(R, nr_comp=None):
         f"| Pierderile maxime ale motorului | {ro(Bz['SP_max']/1e3, 2)} kW |",
     ])
     tb["sim_B_text"] = (
-        f"Până la ≈ 100 km/h cuplul este limitat de aderență, ca în P2. Diferența față de P2 ({ro(Bz['t_100'], 2)} s față de "
-        f"{ro(S['R2']['ta'], 2)} s) vine din inerția rotoarelor, J_rotor = {ro(M['J_rotor'], 2)} kg·m² pe motor, neglijată în P2. "
+        f"Până la ≈ 100 km/h cuplul este limitat de aderență, ca în P2. Timpul 0–100 km/h este {ro(Bz['t_100'], 2)} s, față de "
+        f"{ro(S['R2']['ta'], 2)} s în P2. La roți ajunge aceeași forță ca în P2, forța de aderență: T_ad este raportat prin "
+        "reductor cu η_rd, iar inerția vehiculului este raportată cu același η_rd. Inerția rotoarelor (J_rotor = "
+        f"{ro(M['J_rotor'], 2)} kg·m² pe motor, neglijată în P2) mărește timpul. Forța aerodinamică îl micșorează: P2 o ia "
+        "la 100 km/h pe toată accelerarea, simularea o ia la viteza reală. "
         f"Peste ≈ 100 km/h cuplul este limitat de puterea sistemului, {ro(T['P_nec_max']/1e3, 0)} kW la arborii celor 3 motoare "
         f"(P_max din P2, pentru care sunt dimensionate bateria și DC-DC-ul), nu de cei {ro(N*M['P_max']/1e3, 0)} kW de vârf ai "
         f"motoarelor. Curentul cel mai mare, {ro(Bz['I_varf'], 1)} A, apare la limita de aderență, sub viteza de bază. "
@@ -704,7 +707,10 @@ def tabele(R, nr_comp=None):
         "",
         f"Calculul static de mai jos reface energia ciclului P3 complet (palierul de {ro(S['R3']['t12']/3600, 2)} h) cu randamentele "
         "de accelerare și de frânare din simulare și cu randamentul de palier din `punct_pmsm`. Motoarele decuplate mecanic nu au "
-        "pierderi.",
+        f"pierderi. Rezerva este partea din energia bateriei care rămâne la sfârșitul ciclului, ca în P3. Randamentul DC-DC-ului, "
+        f"{ro(ip['eta_dcdc'], 2)}, este ipoteza acestei etape (`ipoteze_masina.json`), iar consumul sistemelor auxiliare nu este "
+        "inclus. Modelul de vehicul din Simulink folosește randamentul DC-DC calculat în etapa 4 și adaugă consumul auxiliar, "
+        "de aceea rezervele lui diferă de cele de mai jos.",
         "",
         "| Motoare active la 50 km/h | Cuplu pe motor | η motor | η roți → baterie | Energia ciclului P3 | Rezerva bateriei |",
         "|---|---|---|---|---|---|",

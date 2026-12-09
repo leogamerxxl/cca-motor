@@ -4,6 +4,7 @@ on:
     paths:
       - 'simulink/*.m'
       - '!simulink/*vehicul*.m'
+      - '!simulink/rezerva_energie.m'
       - 'etapa*/matlab/**'
       - 'etapa*/date/**'
       - '.github/workflows/simscape.yml'

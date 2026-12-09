@@ -200,7 +200,7 @@ export const Aderenta: React.FC = () => {
 	const patina = f > T_APASA + 2 && f < T_LANSARE + 10;
 	const P = track(f, [
 		[T_APASA, 0],
-		[T_APASA + 10, A.P_disp_mec / 1000, E.back],
+		[T_APASA + 10, A.P_disp_mec / 1000, E.out],
 		[T_TC, A.P_disp_mec / 1000],
 		[T_TC + 10, A.P_max / 1000, E.out],
 		[T_100 + 20, A.P_max / 1000],
@@ -330,13 +330,13 @@ export const Aderenta: React.FC = () => {
 							max={1100}
 							pas={100}
 							etichetePas={200}
-							unit="kW la roți"
+							unit="kW la arbori"
 							color={f > T_TC ? C.amber : C.cyan}
 							marcaje={[[A.P_max / 1000, C.amber, 'P_max']]}
 						/>
 					</g>
 					<g opacity={track(f, [[T_LANSARE - 10, 0], [T_LANSARE, 1]])}>
-						<Cronometru x={1000} y={470} r={74} t={lipicios ? tCron2 : tCron} tura={5} text={`${ro(lipicios ? tCron2 : tCron, 2)} s`} color={lipicios ? C.verde : C.amber} />
+						<Cronometru x={1000} y={452} r={74} t={lipicios ? tCron2 : tCron} tura={5} text={`${ro(lipicios ? tCron2 : tCron, 2)} s`} color={lipicios ? C.verde : C.amber} />
 					</g>
 				</Lume>
 			</Camera>
@@ -383,8 +383,11 @@ export const Aderenta: React.FC = () => {
 							<Vi b="t" s="0–100" /> <Mn>=</Mn> <Fr n={<Mv>v</Mv>} d={<Mv>a</Mv>} size={0.78} /> <Mn>=</Mn>
 							<Mn color={C.amber} bold>{ro(A.ta, 2)} s</Mn>
 							<span style={{fontFamily: 'Inter', fontWeight: 800, fontSize: 40, color: C.magenta, marginLeft: 18, position: 'relative'}}>
-								nu {ro(A.ta_doc, 1)} s
-								<span style={{position: 'absolute', left: -4, right: -4, top: '52%', height: 5, background: C.magenta, rotate: '-8deg', scale: `${track(f, [[T_100 + 12, 0], [T_100 + 18, 1, E.out]])} 1`, transformOrigin: 'left center'}} />
+								nu{' '}
+								<span style={{position: 'relative'}}>
+									{ro(A.ta_doc, 1)} s
+									<span style={{position: 'absolute', left: -4, right: -4, top: '52%', height: 5, background: C.magenta, rotate: '-8deg', scale: `${track(f, [[T_100 + 12, 0], [T_100 + 18, 1, E.out]])} 1`, transformOrigin: 'left center'}} />
+								</span>
 							</span>
 						</div>
 					</div>
@@ -407,7 +410,7 @@ export const Aderenta: React.FC = () => {
 				</Eticheta>
 			) : null}
 			{lipicios ? (
-				<Eticheta x={CAR_X} y={620} color={C.verde} size={40} weight={800} scale={pop(f, T_LIPIT + 6)} anchor="center">
+				<Eticheta x={CAR_X} y={652} color={C.verde} size={40} weight={800} scale={pop(f, T_LIPIT + 6)} anchor="center">
 					μ ≈ {ro(A.mu_necesar, 2)} (GT 63: {ro(A.mu_necesar_gt63, 2)})
 				</Eticheta>
 			) : null}

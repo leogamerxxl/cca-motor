@@ -114,6 +114,7 @@ export const Tensiune: React.FC = () => {
 	const cam = shake(f, [
 		[T_ZID_SUS, 14],
 		[T_BAZA, 12],
+		[T_BAZA + 44, 8], // Volt lovit de mingea care ricoșează
 		[T_DEPASIRE + 10, 6],
 		[T_DEPASIRE + 30, 6],
 	]);
@@ -161,6 +162,58 @@ export const Tensiune: React.FC = () => {
 		);
 	})();
 
+	// ——— Volt (i_q): aruncă „curent” peste zid, în motor. Sub turația de bază mingea intră în bazin;
+	// peste ea, apa e deja la marginea zidului: mingea ricoșează și îl lovește înapoi. ———
+	const VX = 330;
+	const vs = 0.9;
+	const ARUNCARI = [T_START + 30, T_START + 66, T_START + 102];
+	const T_RICOSEU = T_BAZA + 22;
+	const T_LOVIT = T_RICOSEU + 22;
+	const mana = {x: VX + 34, y: S.sol - 150};
+	const capVolt = {x: VX + 4, y: S.sol - 176};
+	const volt = (() => {
+		if (f < T_START) return null;
+		const x = track(f, [[T_START, -120], [T_START + 16, VX, E.out]]);
+		let p = f < T_START + 16 ? mers(f / 4, 1, POZE.drept, true) : POZE.drept;
+		let sq = squashAt(f, T_START + 16, 0.3, 6);
+		let dx = 0;
+		const toate = [...ARUNCARI, T_RICOSEU];
+		for (const t of toate) {
+			if (f >= t - 8 && f < t) p = pose({torso: -14, head: -6, rua: 165, rla: 50, lua: -40, lla: -30, rul: 14, lul: -20}); // anticipare: brațul pe spate
+			else if (f >= t && f < t + 8) p = pose({torso: 22, head: 8, rua: 70, rla: 0, lua: -60, lla: -40, rul: 26, lul: -10}); // aruncă
+		}
+		if (f >= T_LOVIT) {
+			// lovit de propria minge: se prăbușește în fund, amețit
+			const t = Math.min(1, (f - T_LOVIT) / 10);
+			dx = -50 * E.out(t);
+			p = pose({y: 66 * t, torso: -22 * t, head: -16 * t + Math.sin(f * 0.4) * 8 * t, lua: -40 - 60 * t, lla: -30, rua: 40 + 50 * t, rla: 30, lul: 86 * t, lll: -8 * t, rul: 74 * t, rll: -4 * t});
+			sq = squashAt(f, T_LOVIT, 0.45, 6);
+		}
+		return (
+			<Omulet p={{...p, x: x + dx, y: S.sol - 84 * vs + p.y * vs}} scale={vs} spark frame={f} squash={sq} label={{b: 'i', s: 'q', color: C.cyan}} opacity={fin} />
+		);
+	})();
+	const minge = (() => {
+		const parabola = (a: {x: number; y: number}, b: {x: number; y: number}, h: number, t: number) => ({
+			x: a.x + (b.x - a.x) * t,
+			y: a.y + (b.y - a.y) * t - Math.sin(t * Math.PI) * h,
+		});
+		for (const [k, t0] of ARUNCARI.entries()) {
+			const dur = 18;
+			if (f >= t0 && f < t0 + dur) {
+				const tinta = {x: APA_X0 + 120 + k * 110, y: yV(S, Math.min(omegaE(turatie(t0 + dur)) * D.psi, D.V_m)) + 10};
+				const q = parabola(mana, tinta, 240, (f - t0) / dur);
+				return <circle cx={q.x} cy={q.y} r={13} fill={C.cyan} style={{filter: `drop-shadow(0 0 10px ${C.cyan})`}} />;
+			}
+		}
+		if (f >= T_RICOSEU && f < T_LOVIT) {
+			const varf = {x: ZID_X + 20, y: yV(S, D.V_m) - 16};
+			const q = f < T_RICOSEU + 10 ? parabola(mana, varf, 150, (f - T_RICOSEU) / 10) : parabola(varf, capVolt, 70, (f - T_RICOSEU - 10) / 12);
+			return <circle cx={q.x} cy={q.y} r={13} fill={f < T_RICOSEU + 10 ? C.cyan : C.magenta} style={{filter: `drop-shadow(0 0 10px ${C.magenta})`}} />;
+		}
+		return null;
+	})();
+
 	return (
 		<AbsoluteFill>
 			<Fundal />
@@ -186,6 +239,13 @@ export const Tensiune: React.FC = () => {
 					<Zid x={ZID_X} w={ZID_W} sol={S.sol} yTop={yV(S, D.V_m)} h={hZid} tremur={peste ? Math.sin(f * 1.7) * 3 : 0} />
 					{peste ? <Stropi frame={f} x={ZID_X + 30} y={yV(S, D.V_m) - 6} start={T_DEPASIRE - 10} color={C.cyan} /> : null}
 					{figInv}
+					{volt}
+					{minge}
+					{ARUNCARI.map((t, k) => (
+						<Impact key={t} frame={f} la={t + 18} x={APA_X0 + 120 + k * 110} y={yV(S, Math.min(omegaE(turatie(t + 18)) * D.psi, D.V_m))} r={40} n={8} color={C.cyan} />
+					))}
+					<Impact frame={f} la={T_RICOSEU + 10} x={ZID_X + 20} y={yV(S, D.V_m) - 16} r={60} color={C.magenta} />
+					<Impact frame={f} la={T_LOVIT} x={capVolt.x} y={capVolt.y} r={70} color={C.magenta} />
 
 					<Impact frame={f} la={T_ZID_SUS} x={ZID_X + 30} y={yV(S, D.V_m)} r={90} color={C.cyan} />
 					<Impact frame={f} la={T_BAZA} x={ZID_X + 30} y={yV(S, D.V_m)} r={130} color={C.magenta} />

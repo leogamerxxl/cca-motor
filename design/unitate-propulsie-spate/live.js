@@ -211,7 +211,7 @@ function quietTour() {
   touring = false;
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    if (inside) return quietTour();
+    if (inside || partButtons.some((button) => button.matches(":hover, :focus-visible"))) return quietTour();
     touring = !still.matches;
     tourClock = 0;
     run();

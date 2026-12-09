@@ -1,0 +1,1888 @@
+# -*- coding: utf-8 -*-
+"""
+componente.py — componentele grupului de propulsie, la calitate de randare „de reclamă”
+(Blender 4.2 LTS, Cycles; totul procedural: bpy + bmesh + noduri, fără descărcări, fără add-on-uri).
+
+Ce construiește (fiecare ansamblu sub un Empty, fiecare piesă un obiect separat):
+  (a) YM720            motorul YASA YM720 cu flux axial, Ø345 × 123 mm: două capace prelucrate cu nervuri
+                       triangulate și flanșe cu urechi, lagăre, două rotoare (disc-suport + inel cu 20 de magneți
+                       NdFeB N/S într-o colivie), statorul cu 18 segmente SMC, fiecare cu bobină din sârmă
+                       lată înfășurată pe cant (spirele se văd), carcasa neagră din compozit cu nervuri, racorduri
+                       de ulei, cutia de borne cu 3 conectori HV portocalii; varianta „secțiune” (sfert tăiat).
+  (b) Unitate_spate    YM720 + reductor planetar 1:4 (soare 24 / 3 sateliți 24 / coroană 72, dantură
+                       elicoidală) + invertor SiC (cuvă, placă rece cu știfturi, 3 module SiC 62 mm,
+                       condensator DC-link, bare laminate, senzori de curent, plăci de driver, placa de comandă,
+                       capac, conector HV portocaliu).
+  (c) Celula / Modul / Pachet
+                       celula 21700 P50B (manta, capac +, inel de evacuare, bandă de nichel sudată), modulul
+                       10s31p 760 × 212 × 82 mm (suporturi, bare de Cu cu fire de legătură, placa BMS, plăci de
+                       capăt, racorduri de ulei), pachetul 190s31p (cuvă cu cadru anti-impact, placă de răcire,
+                       19 module, BDU cu contactoare și siguranță, bare HV portocalii, capac).
+  (d) Platforma        „skateboard”-ul complet: lonjeroane și subcadre, 4 roți cu anvelope și frâne, unitatea
+                       față și cele două unități spate, pachetul în podea (opțional cu celulele luminând cyan),
+                       DC-DC-ul de 800 V și cablurile HV portocalii pachet → DC-DC → invertoare.
+
+Cotele vin din design/*/model.mjs (vezi blocul COTE). Unități: scena e în metri; în fișier totul e scris
+în milimetri și convertit cu S.
+
+Contractul pentru explodare (pentru animații):
+  * fiecare ansamblu (Empty) are proprietatea "factor_explodare" (0 = asamblat, 1 = explodat);
+  * fiecare piesă / subansamblu are "explodare" = deplasarea [x, y, z] în metri, în spațiul părintelui,
+    și "asamblat" = poziția asamblată (spațiul părintelui);
+  * poziția = asamblat + factor_explodare(ansamblul cel mai apropiat) · explodare — pusă ca DRIVER pe
+    location, deci o animație cheiază DOAR proprietatea "factor_explodare" a ansamblului;
+  * textul "explodare.py" din .blend conține și set_explodare(nume, f) pentru cine preferă Python.
+
+Utilizare (fără interfață):
+  blender42 -b -P media/blender/componente.py                                   # construiește + salvează .blend
+  blender42 -b -P media/blender/componente.py -- --shot all                     # + toate previzualizările
+  blender42 -b -P media/blender/componente.py -- --shot motor_explodat --explode 0.6 --samples 32
+  blender42 -b -P media/blender/componente.py -- --shot platforma --gpu         # pe GTX 1060 (CUDA), 256 spp
+Opțiuni: --shot a,b|all   --explode F   --samples N   --res LxH   --gpu   --optix   --noglow   --nosave
+         --suffix _x   (adăugat la numele fișierului previzualizării)
+Cadre: motor_explodat, motor_sectiune, unitate_spate, pachet_explodat, platforma, celula_macro.
+"""
+
+import bpy
+import bmesh
+import math
+import os
+import random
+import sys
+from mathutils import Matrix, Vector, Quaternion, Euler
+
+# ============================================================================================ căi / argumente
+HERE = os.path.dirname(os.path.abspath(__file__))
+BUILD_DIR = os.path.join(HERE, "build")
+PREVIEW_DIR = os.path.join(HERE, "previews")
+BLEND_PATH = os.path.join(BUILD_DIR, "componente.blend")
+
+ALL_SHOTS = ["motor_explodat", "motor_sectiune", "unitate_spate", "pachet_explodat", "platforma", "celula_macro"]
+
+
+def parse_args():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    a = dict(shots=[], explode=None, samples=None, res=None, gpu=False, optix=False, save=True, glow=True,
+             suffix="")
+    i = 0
+    while i < len(argv):
+        k = argv[i]
+        if k == "--shot":
+            v = argv[i + 1]; i += 1
+            a["shots"] = list(ALL_SHOTS) if v == "all" else [s for s in v.split(",") if s]
+        elif k == "--explode":
+            a["explode"] = float(argv[i + 1]); i += 1
+        elif k == "--samples":
+            a["samples"] = int(argv[i + 1]); i += 1
+        elif k == "--res":
+            w, h = argv[i + 1].lower().split("x"); a["res"] = (int(w), int(h)); i += 1
+        elif k == "--gpu":
+            a["gpu"] = True
+        elif k == "--optix":
+            a["gpu"] = True; a["optix"] = True
+        elif k == "--noglow":
+            a["glow"] = False
+        elif k == "--nosave":
+            a["save"] = False
+        elif k == "--suffix":
+            a["suffix"] = argv[i + 1]; i += 1
+        i += 1
+    for s in a["shots"]:
+        if s not in ALL_SHOTS:
+            raise SystemExit(f"cadru necunoscut: {s} (cunoscute: {', '.join(ALL_SHOTS)})")
+    return a
+
+
+# ============================================================================================ COTE (mm)
+S = 0.001  # mm -> m
+TAU = 2.0 * math.pi
+RNG = random.Random(720)  # determinist
+
+# design/motor-ym720/model.mjs (GEOM): doar Ø345 și 123 mm sunt publicate; restul e figura proiectului.
+YM = dict(slots=18, magnets=20, envelopeR=172.5, shellR=162.0, boreR=155.0, rotorR=158.0,
+          magnetIn=100.0, magnetOut=150.0, shoe=27.0, gap=1.0, magnet=6.0, yoke=8.0,
+          shaftR=30.0, outR=24.0, face=61.5)
+# design/unitate-propulsie-spate/model.mjs (GEAR): i = 1 + 72/24 = 4, modul 3
+GEAR = dict(Zs=24, Zp=24, Zr=72, planets=3, m=3.0, face=40.0, centre=72.0)
+# design/modul-baterie/model.mjs (LAYOUT, CELL)
+CELL = dict(d=21.55, h=70.15)
+MOD = dict(L=760.0, W=212.0, H=82.0, rows=10, perRow=31, pitch=22.4, rowPitch=22.4 * math.sin(math.pi / 3),
+           u0=26.4, v0=18.7, floor=3.0, bottomBar=8.0, lowerTop=22.0, upperBottom=64.0, upperTop=80.4,
+           topBar=82.0, endPlate=10.0)
+# design/pachet-baterie/model.mjs (GEOM × 4 mm) + design/grup-propulsie (PACK.size 2340 × 1712 × 140)
+PACK = dict(L=2340.0, W=1712.0, H=140.0, rows=10, slot=216.0, cross=12.0, lane=40.0, channel=64.0,
+            endGap=4.0, wall=16.0, floor=12.0, sillH=96.0, lidH=32.0)
+# design/grup-propulsie/model.mjs (CAR, TYRE): ampatament 3040, ecartamente 1680 / 1650, 265/35 R21, 305/30 R21
+CAR = dict(wheelbase=3040.0, trackF=1680.0, trackR=1650.0, rim=21 * 25.4 / 2,
+           tyreF=dict(w=265.0, r=(21 * 25.4 + 2 * 265 * 0.35) / 2), tyreR=dict(w=305.0, r=(21 * 25.4 + 2 * 305 * 0.30) / 2),
+           ground=130.0)
+
+
+# ============================================================================================ scenă
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.unit_settings.system = "METRIC"
+    return sc
+
+
+# ============================================================================================ materiale
+def _nodes(m):
+    return m.node_tree.nodes, m.node_tree.links
+
+
+def _P(m):
+    return m.node_tree.nodes["Principled BSDF"]
+
+
+def principled(name, base, metal=0.0, rough=0.5, aniso=0.0, coat=0.0, coat_rough=0.03, spec=0.5,
+               emis=None, emis_str=0.0, transmission=0.0, ior=1.5):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = _P(m)
+    p.inputs["Base Color"].default_value = (*base, 1.0)
+    p.inputs["Metallic"].default_value = metal
+    p.inputs["Roughness"].default_value = rough
+    p.inputs["Anisotropic"].default_value = aniso
+    p.inputs["Coat Weight"].default_value = coat
+    p.inputs["Coat Roughness"].default_value = coat_rough
+    p.inputs["Specular IOR Level"].default_value = spec
+    p.inputs["IOR"].default_value = ior
+    p.inputs["Transmission Weight"].default_value = transmission
+    if emis is not None:
+        p.inputs["Emission Color"].default_value = (*emis, 1.0)
+        p.inputs["Emission Strength"].default_value = emis_str
+    return m
+
+
+def _objco(m):
+    n, _ = _nodes(m)
+    tc = n.new("ShaderNodeTexCoord")
+    return tc.outputs["Object"]
+
+
+def _radius(m):
+    """Distanța față de axa z a obiectului (pentru urme de strunjire)."""
+    n, l = _nodes(m)
+    sep = n.new("ShaderNodeSeparateXYZ")
+    l.new(_objco(m), sep.inputs[0])
+    cmb = n.new("ShaderNodeCombineXYZ")
+    l.new(sep.outputs[0], cmb.inputs[0])
+    l.new(sep.outputs[1], cmb.inputs[1])
+    ln = n.new("ShaderNodeVectorMath")
+    ln.operation = "LENGTH"
+    l.new(cmb.outputs[0], ln.inputs[0])
+    return ln.outputs["Value"]
+
+
+def _bump_into(m, height_socket, strength, distance=0.0002):
+    n, l = _nodes(m)
+    p = _P(m)
+    bp = n.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = strength
+    bp.inputs["Distance"].default_value = distance
+    l.new(height_socket, bp.inputs["Height"])
+    if p.inputs["Normal"].is_linked:  # înlănțuie cu bump-ul existent
+        l.new(p.inputs["Normal"].links[0].from_socket, bp.inputs["Normal"])
+    l.new(bp.outputs["Normal"], p.inputs["Normal"])
+    return bp
+
+
+def _rough_from(m, fac_socket, lo, hi):
+    n, l = _nodes(m)
+    mr = n.new("ShaderNodeMapRange")
+    mr.inputs["To Min"].default_value = lo
+    mr.inputs["To Max"].default_value = hi
+    l.new(fac_socket, mr.inputs["Value"])
+    l.new(mr.outputs["Result"], _P(m).inputs["Roughness"])
+
+
+def lathe_marks(m, period_mm=0.45, strength=0.18, rough_lo=None, rough_hi=None):
+    """Urme concentrice de strunjire (zgomot 1D pe rază) + tangentă circumferențială pentru anizotropie."""
+    n, l = _nodes(m)
+    p = _P(m)
+    r = _radius(m)
+    mul = n.new("ShaderNodeMath"); mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = 1.0 / (period_mm * S)
+    l.new(r, mul.inputs[0])
+    nz = n.new("ShaderNodeTexNoise"); nz.noise_dimensions = "1D"
+    nz.inputs["Scale"].default_value = 1.0
+    nz.inputs["Detail"].default_value = 2.0
+    l.new(mul.outputs[0], nz.inputs["W"])
+    _bump_into(m, nz.outputs["Fac"], strength, 0.00008)
+    # benzi largi de rugozitate (treceri diferite ale cuțitului)
+    mul2 = n.new("ShaderNodeMath"); mul2.operation = "MULTIPLY"
+    mul2.inputs[1].default_value = 1.0 / (6.0 * S)
+    l.new(r, mul2.inputs[0])
+    nz2 = n.new("ShaderNodeTexNoise"); nz2.noise_dimensions = "1D"
+    nz2.inputs["Scale"].default_value = 1.0
+    nz2.inputs["Detail"].default_value = 1.0
+    l.new(mul2.outputs[0], nz2.inputs["W"])
+    r0 = p.inputs["Roughness"].default_value
+    _rough_from(m, nz2.outputs["Fac"], rough_lo if rough_lo is not None else max(0.02, r0 - 0.06),
+                rough_hi if rough_hi is not None else r0 + 0.06)
+    tg = n.new("ShaderNodeTangent"); tg.direction_type = "RADIAL"; tg.axis = "Z"
+    l.new(tg.outputs["Tangent"], p.inputs["Tangent"])
+    return m
+
+
+def grain(m, scale=1500.0, strength=0.06, stretch=(1, 1, 1), rough_var=0.0, detail=6.0):
+    """Granulație fină (turnat, sablat) sau periere (stretch mare pe o axă)."""
+    n, l = _nodes(m)
+    mp = n.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = stretch
+    l.new(_objco(m), mp.inputs["Vector"])
+    nz = n.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = scale
+    nz.inputs["Detail"].default_value = detail
+    l.new(mp.outputs["Vector"], nz.inputs["Vector"])
+    _bump_into(m, nz.outputs["Fac"], strength)
+    if rough_var > 0:
+        r0 = _P(m).inputs["Roughness"].default_value
+        _rough_from(m, nz.outputs["Fac"], max(0.0, r0 - rough_var), min(1.0, r0 + rough_var))
+    return m
+
+
+def tarnish(m, c_a, c_b, scale=40.0, r_a=0.2, r_b=0.4):
+    """Variație de culoare / rugozitate cu zgomot mare (oxidare ușoară a cuprului, pete de turnare)."""
+    n, l = _nodes(m)
+    p = _P(m)
+    nz = n.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = scale
+    nz.inputs["Detail"].default_value = 4.0
+    nz.inputs["Roughness"].default_value = 0.6
+    l.new(_objco(m), nz.inputs["Vector"])
+    ramp = n.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.35
+    ramp.color_ramp.elements[1].position = 0.75
+    ramp.color_ramp.elements[0].color = (*c_a, 1)
+    ramp.color_ramp.elements[1].color = (*c_b, 1)
+    l.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+    l.new(ramp.outputs["Color"], p.inputs["Base Color"])
+    _rough_from(m, nz.outputs["Fac"], r_a, r_b)
+    return m
+
+
+def wave_lines(m, period_mm, axis="Y", strength=0.25, distortion=0.0):
+    """Linii paralele (laminare SMC, spire) în spațiul obiectului."""
+    n, l = _nodes(m)
+    wv = n.new("ShaderNodeTexWave")
+    wv.wave_type = "BANDS"
+    wv.bands_direction = axis
+    wv.wave_profile = "SIN"
+    # Blender: faza = coord * scale * 20  -> perioada = 2π / (20 · scale)
+    wv.inputs["Scale"].default_value = TAU / (20.0 * period_mm * S)
+    wv.inputs["Distortion"].default_value = distortion
+    wv.inputs["Detail"].default_value = 0.0
+    l.new(_objco(m), wv.inputs["Vector"])
+    _bump_into(m, wv.outputs["Fac"], strength, 0.0002)
+    return m
+
+
+def carbon(name, tow_mm=6.0):
+    m = principled(name, (0.02, 0.02, 0.022), metal=0.4, rough=0.34, aniso=0.8, coat=1.0, coat_rough=0.02)
+    n, l = _nodes(m)
+    p = _P(m)
+    ck = n.new("ShaderNodeTexChecker")
+    ck.inputs["Scale"].default_value = 1.0 / (tow_mm * S)
+    ck.inputs["Color1"].default_value = (1, 1, 1, 1)
+    ck.inputs["Color2"].default_value = (0, 0, 0, 1)
+    l.new(_objco(m), ck.inputs["Vector"])
+    tx = n.new("ShaderNodeTangent"); tx.direction_type = "RADIAL"; tx.axis = "Y"
+    ty = n.new("ShaderNodeTangent"); ty.direction_type = "RADIAL"; ty.axis = "X"
+    mx = n.new("ShaderNodeMix"); mx.data_type = "VECTOR"
+    l.new(ck.outputs["Fac"], mx.inputs["Factor"])
+    l.new(tx.outputs["Tangent"], mx.inputs[4])
+    l.new(ty.outputs["Tangent"], mx.inputs[5])
+    l.new(mx.outputs[1], p.inputs["Tangent"])
+    cr = n.new("ShaderNodeMix"); cr.data_type = "RGBA"
+    cr.inputs[6].default_value = (0.010, 0.010, 0.012, 1)
+    cr.inputs[7].default_value = (0.030, 0.030, 0.034, 1)
+    l.new(ck.outputs["Fac"], cr.inputs["Factor"])
+    l.new(cr.outputs[2], p.inputs["Base Color"])
+    return m
+
+
+def tread(m, count=96, strength=0.9):
+    """Model de banda de rulare: benzi după unghiul din jurul axei z a obiectului (anvelopa)."""
+    n, l = _nodes(m)
+    sep = n.new("ShaderNodeSeparateXYZ")
+    l.new(_objco(m), sep.inputs[0])
+    at = n.new("ShaderNodeMath"); at.operation = "ARCTAN2"
+    l.new(sep.outputs[1], at.inputs[0]); l.new(sep.outputs[0], at.inputs[1])
+    mul = n.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = count / TAU
+    l.new(at.outputs[0], mul.inputs[0])
+    # deplasare în unghi după z (blocuri în săgeată)
+    zz = n.new("ShaderNodeMath"); zz.operation = "ABSOLUTE"
+    l.new(sep.outputs[2], zz.inputs[0])
+    zm = n.new("ShaderNodeMath"); zm.operation = "MULTIPLY"; zm.inputs[1].default_value = 6.0
+    l.new(zz.outputs[0], zm.inputs[0])
+    add = n.new("ShaderNodeMath"); add.operation = "ADD"
+    l.new(mul.outputs[0], add.inputs[0]); l.new(zm.outputs[0], add.inputs[1])
+    fr = n.new("ShaderNodeMath"); fr.operation = "FRACT"
+    l.new(add.outputs[0], fr.inputs[0])
+    st = n.new("ShaderNodeMath"); st.operation = "GREATER_THAN"; st.inputs[1].default_value = 0.82
+    l.new(fr.outputs[0], st.inputs[0])
+    inv = n.new("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0
+    l.new(st.outputs[0], inv.inputs[1])
+    _bump_into(m, inv.outputs[0], strength, 0.002)
+    return m
+
+
+def build_materials(glow=True):
+    M = {}
+    # --- aluminiu
+    M["alu_strunjit"] = lathe_marks(principled("Al_strunjit", (0.86, 0.87, 0.88), 1.0, 0.16, aniso=0.55))
+    M["alu_turnat"] = grain(principled("Al_turnat_sablat", (0.70, 0.71, 0.72), 1.0, 0.36), 2600, 0.10, rough_var=0.05)
+    M["alu_periat"] = grain(principled("Al_periat", (0.80, 0.81, 0.82), 1.0, 0.24, aniso=0.6), 700, 0.04,
+                            stretch=(1, 80, 1))
+    M["alu_periat_x"] = grain(principled("Al_periat_x", (0.80, 0.81, 0.82), 1.0, 0.26, aniso=0.6), 700, 0.04,
+                              stretch=(80, 1, 1))
+    M["alu_grafit"] = grain(principled("Al_anodizat_grafit", (0.06, 0.062, 0.068), 1.0, 0.34, aniso=0.2), 2200, 0.05,
+                            rough_var=0.04)
+    M["alu_taiat"] = grain(principled("Al_fata_taiata", (0.92, 0.92, 0.93), 1.0, 0.10, aniso=0.4), 900, 0.03,
+                           stretch=(1, 60, 1))
+    # --- oțel
+    M["otel_strunjit"] = lathe_marks(principled("Otel_strunjit", (0.62, 0.62, 0.63), 1.0, 0.16, aniso=0.6))
+    M["otel_dantura"] = grain(principled("Otel_dantura_rectificata", (0.58, 0.58, 0.59), 1.0, 0.14, aniso=0.5),
+                              1200, 0.03, stretch=(1, 1, 60))
+    M["otel_negru"] = grain(principled("Otel_brunat", (0.03, 0.03, 0.033), 1.0, 0.32), 2000, 0.04)
+    M["surub"] = principled("Surub_zincat", (0.55, 0.56, 0.58), 1.0, 0.28)
+    M["surub_negru"] = principled("Surub_negru", (0.025, 0.025, 0.028), 0.9, 0.30)
+    M["nichel"] = grain(principled("Nichel", (0.66, 0.64, 0.60), 1.0, 0.20), 1500, 0.02)
+    # --- cupru
+    M["cupru_bobina"] = tarnish(wave_lines(principled("Cupru_bobina", (0.93, 0.48, 0.28), 1.0, 0.22, coat=0.6,
+                                                      coat_rough=0.05), 0.5, "Z", 0.06),
+                                (0.95, 0.50, 0.30), (0.62, 0.26, 0.13), scale=35, r_a=0.18, r_b=0.36)
+    M["cupru_bara"] = tarnish(grain(principled("Cupru_bara", (0.94, 0.55, 0.36), 1.0, 0.2), 900, 0.03,
+                                    stretch=(60, 1, 1)), (0.96, 0.56, 0.38), (0.72, 0.36, 0.22), 20, 0.16, 0.32)
+    M["cupru_cositorit"] = principled("Cupru_cositorit", (0.80, 0.80, 0.78), 1.0, 0.28)
+    # --- magneți și fier
+    M["magnet_N"] = grain(principled("NdFeB_N_nichelat", (0.80, 0.78, 0.74), 1.0, 0.30), 1800, 0.02)
+    M["magnet_S"] = grain(principled("NdFeB_S_epoxi", (0.022, 0.023, 0.026), 0.3, 0.40),
+                          1800, 0.02)
+    M["smc"] = wave_lines(grain(principled("SMC_miez", (0.075, 0.077, 0.082), 0.75, 0.42), 3500, 0.08, rough_var=0.06),
+                          0.7, "Y", 0.15)
+    # --- plastice, compozite
+    M["compozit_negru"] = grain(principled("Compozit_negru_satinat", (0.010, 0.010, 0.011), 0.0, 0.48, spec=0.38),
+                                1600, 0.06, rough_var=0.06)
+    M["plastic_negru"] = grain(principled("Plastic_negru", (0.014, 0.014, 0.016), 0.0, 0.36), 2400, 0.03)
+    M["colivie"] = grain(principled("Colivie_PEEK", (0.62, 0.62, 0.60), 0.0, 0.40, spec=0.4), 2000, 0.04)
+    M["fildes"] = grain(principled("Izolatie_fildes", (0.80, 0.72, 0.52), 0.0, 0.45), 1500, 0.04)
+    M["portocaliu"] = grain(principled("HV_portocaliu", (0.80, 0.085, 0.004), 0.0, 0.42, coat=0.15, spec=0.4), 2500, 0.02)
+    M["cablu_hv"] = grain(principled("Cablu_HV", (0.95, 0.14, 0.01), 0.0, 0.48), 800, 0.05, stretch=(1, 1, 30))
+    M["cauciuc"] = grain(principled("Cauciuc", (0.022, 0.022, 0.024), 0.0, 0.62), 3000, 0.06)
+    M["anvelopa"] = tread(principled("Anvelopa", (0.025, 0.025, 0.027), 0.0, 0.58), 96, 0.7)
+    M["carbon"] = carbon("Fibra_carbon")
+    M["pcb"] = grain(principled("PCB_verde", (0.006, 0.045, 0.022), 0.0, 0.30, coat=0.8, coat_rough=0.12), 2500, 0.02)
+    M["cip"] = principled("Cip_epoxi", (0.018, 0.018, 0.02), 0.0, 0.42)
+    M["aur"] = principled("Aur_pad", (1.0, 0.72, 0.36), 1.0, 0.2)
+    M["ceramic"] = principled("Ceramic", (0.86, 0.85, 0.82), 0.0, 0.35)
+    M["condensator"] = grain(principled("Condensator_film", (0.05, 0.05, 0.056), 0.0, 0.34, coat=0.2), 1400, 0.03)
+    M["modul_sic"] = grain(principled("Modul_SiC_carcasa", (0.11, 0.115, 0.12), 0.0, 0.46), 1800, 0.04)
+    M["rosu"] = principled("Etrier_rosu", (0.42, 0.012, 0.01), 0.0, 0.22, coat=1.0, coat_rough=0.03)
+    M["galben"] = principled("Eticheta_galbena", (0.9, 0.62, 0.0), 0.0, 0.4)
+    M["alb"] = principled("Plastic_alb", (0.78, 0.78, 0.76), 0.0, 0.4)
+    # --- baterie
+    M["manta"] = principled("Manta_celula_PVC", (0.012, 0.075, 0.20), 0.0, 0.30, coat=1.0, coat_rough=0.06)
+    M["izolator_celula"] = principled("Inel_izolator", (0.80, 0.78, 0.70), 0.0, 0.6)
+    M["garnitura"] = principled("Garnitura_neagra", (0.02, 0.02, 0.022), 0.0, 0.5)
+    M["fir_al"] = principled("Fir_Al_bond", (0.88, 0.88, 0.9), 1.0, 0.22)
+    M["suport"] = grain(principled("Suport_celule_PC", (0.03, 0.032, 0.036), 0.0, 0.40), 2000, 0.03)
+    M["capac_pachet"] = grain(principled("Capac_pachet_vopsit", (0.05, 0.053, 0.058), 0.2, 0.36, coat=0.3,
+                                         coat_rough=0.12), 3000, 0.04)
+    # celule luminoase (opțiunea „glow”): emisie cyan pe capetele celulelor
+    glow_str = 6.0 if glow else 0.0
+    M["glow"] = principled("Celula_glow", (0.05, 0.3, 0.6), 0.0, 0.3, emis=(0.12, 0.62, 1.0), emis_str=glow_str)
+    M["manta_glow"] = principled("Manta_celula_glow", (0.015, 0.09, 0.22), 0.0, 0.3, coat=1.0, coat_rough=0.06,
+                                 emis=(0.05, 0.35, 1.0), emis_str=1.2 if glow else 0.0)
+    M["sticla_fumurie"] = principled("PC_fumuriu", (0.2, 0.22, 0.25), 0.0, 0.08, transmission=1.0, ior=1.45)
+    return M
+
+
+# ============================================================================================ geometrie 2D
+def circle(r, n, a0=0.0):
+    return [(r * math.cos(a0 + TAU * k / n), r * math.sin(a0 + TAU * k / n)) for k in range(n)]
+
+
+def rrect(w, h, r, seg=6):
+    """Dreptunghi rotunjit CCW centrat în origine."""
+    r = max(0.01, min(r, w / 2 - 0.01, h / 2 - 0.01))
+    pts = []
+    for cx, cy, a in ((w / 2 - r, -h / 2 + r, -90), (w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90),
+                      (-w / 2 + r, -h / 2 + r, 180)):
+        for k in range(seg + 1):
+            t = math.radians(a + 90.0 * k / seg)
+            pts.append((cx + r * math.cos(t), cy + r * math.sin(t)))
+    return pts
+
+
+def round_poly(pts, radius, seg=6):
+    """Rotunjește colțurile unui poligon 2D închis. radius: valoare sau listă pe vârf (0 = colț ascuțit)."""
+    n = len(pts)
+    rads = list(radius) if isinstance(radius, (list, tuple)) else [radius] * n
+    out = []
+    for i in range(n):
+        p = Vector(pts[i]); a = Vector(pts[i - 1]); b = Vector(pts[(i + 1) % n])
+        r = rads[i]
+        d1, d2 = a - p, b - p
+        l1, l2 = d1.length, d2.length
+        if r <= 0 or l1 < 1e-9 or l2 < 1e-9:
+            out.append((p.x, p.y)); continue
+        d1.normalize(); d2.normalize()
+        ang = math.acos(max(-1.0, min(1.0, d1.dot(d2))))
+        if ang > math.pi - 1e-3 or ang < 1e-3:
+            out.append((p.x, p.y)); continue
+        t = r / math.tan(ang / 2)
+        tmax = 0.48 * min(l1, l2)
+        if t > tmax:
+            t = tmax; r = t * math.tan(ang / 2)
+        c = p + (d1 + d2).normalized() * (r / math.sin(ang / 2))
+        A, B = p + d1 * t, p + d2 * t
+        a0 = math.atan2(A.y - c.y, A.x - c.x); a1 = math.atan2(B.y - c.y, B.x - c.x)
+        da = a1 - a0
+        while da > math.pi: da -= TAU
+        while da < -math.pi: da += TAU
+        for k in range(seg + 1):
+            aa = a0 + da * k / seg
+            out.append((c.x + r * math.cos(aa), c.y + r * math.sin(aa)))
+    return out
+
+
+def offset_sharp(pts, d):
+    """Decalaj cu colțuri în unghi (miter) al unui poligon CCW (d > 0 spre exterior)."""
+    n = len(pts)
+    out = []
+    for i in range(n):
+        p0, p1, p2 = Vector(pts[i - 1]), Vector(pts[i]), Vector(pts[(i + 1) % n])
+        e1, e2 = (p1 - p0).normalized(), (p2 - p1).normalized()
+        n1, n2 = Vector((e1.y, -e1.x)), Vector((e2.y, -e2.x))
+        nm = (n1 + n2).normalized()
+        out.append(tuple(p1 + nm * (d / max(0.25, nm.dot(n1)))))
+    return out
+
+
+def ccw(pts):
+    a = 0.0
+    for i in range(len(pts)):
+        x0, y0 = pts[i - 1]; x1, y1 = pts[i]
+        a += x0 * y1 - x1 * y0
+    return pts if a > 0 else pts[::-1]
+
+
+def sector(r0, r1, half, n=16, a0=0.0):
+    outer = [(r1 * math.cos(a0 - half + 2 * half * k / n), r1 * math.sin(a0 - half + 2 * half * k / n)) for k in range(n + 1)]
+    inner = [(r0 * math.cos(a0 + half - 2 * half * k / n), r0 * math.sin(a0 + half - 2 * half * k / n)) for k in range(n + 1)]
+    return outer + inner
+
+
+def toothed(n, r_tip, r_root, phase=0.0, per=14, tip=0.22, root=0.30):
+    """Contur de roată dințată (CCW). Pentru dantură interioară r_tip < r_root."""
+    pts = []
+    lo, hi = tip / 2.0, 0.5 - root / 2.0
+    for k in range(n):
+        for s in range(per):
+            t = s / per
+            d = min(t, 1.0 - t)
+            if d <= lo:
+                r = r_tip
+            elif d >= hi:
+                r = r_root
+            else:
+                u = (d - lo) / (hi - lo)
+                r = r_tip + (r_root - r_tip) * (1 - math.cos(u * math.pi / 2)) ** 0.9  # flanc evolventic aproximat
+            a = phase + TAU * (k + t) / n
+            pts.append((r * math.cos(a), r * math.sin(a)))
+    return pts
+
+
+# ============================================================================================ bmesh (mm)
+def lathe(bm, prof, seg=96, mi=0, a0=0.0):
+    """Revoluția unui profil (r, z) închis în jurul lui z. mi: indice de material sau listă pe segment."""
+    rings = []
+    for r, z in prof:
+        if r < 1e-6:
+            rings.append([bm.verts.new((0.0, 0.0, z))])
+        else:
+            rings.append([bm.verts.new((r * math.cos(a0 + TAU * k / seg), r * math.sin(a0 + TAU * k / seg), z))
+                          for k in range(seg)])
+    faces = []
+    n = len(prof)
+    for i in range(n):
+        A, B = rings[i], rings[(i + 1) % n]
+        if len(A) == 1 and len(B) == 1:
+            continue
+        m_i = mi[i] if isinstance(mi, (list, tuple)) else mi
+        for k in range(seg):
+            k2 = (k + 1) % seg
+            if len(A) == 1:
+                f = bm.faces.new((A[0], B[k2], B[k]))
+            elif len(B) == 1:
+                f = bm.faces.new((A[k], A[k2], B[0]))
+            else:
+                f = bm.faces.new((A[k], A[k2], B[k2], B[k]))
+            f.material_index = m_i
+            faces.append(f)
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    return [v for r in rings for v in r], faces
+
+
+def rlathe(bm, prof, rad, seg=96, mi=0, fseg=4):
+    """Profil cu colțuri rotunjite (rad: valoare sau listă); vârfurile de pe axă rămân ascuțite."""
+    rads = list(rad) if isinstance(rad, (list, tuple)) else [rad] * len(prof)
+    rads = [0.0 if prof[i][0] < 1e-6 else rads[i] for i in range(len(prof))]
+    mis = None
+    if isinstance(mi, (list, tuple)):  # materialul pe segment se propagă la punctele rotunjirii
+        mis = []
+        for i in range(len(prof)):
+            cnt = 1 if rads[i] <= 0 else fseg + 1
+            mis += [mi[i - 1]] * (cnt - 1) + [mi[i]]
+    pts = round_poly(prof, rads, fseg)
+    return lathe(bm, pts, seg, mis if mis else mi)
+
+
+def prism(bm, pts, z0, z1, mi=0):
+    b = [bm.verts.new((x, y, z0)) for x, y in pts]
+    t = [bm.verts.new((x, y, z1)) for x, y in pts]
+    n = len(pts)
+    faces = [bm.faces.new(b[::-1]), bm.faces.new(t)]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append(bm.faces.new((b[i], b[j], t[j], t[i])))
+    for f in faces:
+        f.material_index = mi
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    return b + t, faces
+
+
+def layered_prism(bm, pts, z0, z1, layers=1, twist=0.0, mi=0):
+    """Prismă cu straturi pe z și răsucire (dantură elicoidală)."""
+    rings = []
+    for s in range(layers + 1):
+        z = z0 + (z1 - z0) * s / layers
+        a = twist * s / layers
+        ca, sa = math.cos(a), math.sin(a)
+        rings.append([bm.verts.new((x * ca - y * sa, x * sa + y * ca, z)) for x, y in pts])
+    n = len(pts)
+    faces = [bm.faces.new(rings[0][::-1]), bm.faces.new(rings[-1])]
+    for s in range(layers):
+        A, B = rings[s], rings[s + 1]
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append(bm.faces.new((A[i], A[j], B[j], B[i])))
+    for f in faces:
+        f.material_index = mi
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    return [v for r in rings for v in r], faces
+
+
+def ring_prism(bm, outer, inner, z0, z1, mi=0, layers=1, twist=0.0):
+    assert len(outer) == len(inner)
+    n = len(outer)
+    R = []
+    for s in range(layers + 1):
+        z = z0 + (z1 - z0) * s / layers
+        a = twist * s / layers
+        ca, sa = math.cos(a), math.sin(a)
+        R.append(([bm.verts.new((x * ca - y * sa, x * sa + y * ca, z)) for x, y in outer],
+                  [bm.verts.new((x * ca - y * sa, x * sa + y * ca, z)) for x, y in inner]))
+    faces = []
+    for i in range(n):
+        j = (i + 1) % n
+        ob, ib = R[0]; ot, it = R[-1]
+        faces.append(bm.faces.new((ot[i], ot[j], it[j], it[i])))
+        faces.append(bm.faces.new((ob[j], ob[i], ib[i], ib[j])))
+        for s in range(layers):
+            o0, i0 = R[s]; o1, i1 = R[s + 1]
+            faces.append(bm.faces.new((o0[i], o0[j], o1[j], o1[i])))
+            faces.append(bm.faces.new((i0[j], i0[i], i1[i], i1[j])))
+    for f in faces:
+        f.material_index = mi
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    return [v for pair in R for ring in pair for v in ring], faces
+
+
+def box(bm, c, size, mi=0, r=0.0):
+    cx, cy, cz = c
+    sx, sy, sz = size
+    if r > 0:
+        pts = [(cx + x, cy + y) for x, y in rrect(sx, sy, r, 4)]
+    else:
+        pts = [(cx - sx / 2, cy - sy / 2), (cx + sx / 2, cy - sy / 2), (cx + sx / 2, cy + sy / 2), (cx - sx / 2, cy + sy / 2)]
+    return prism(bm, pts, cz - sz / 2, cz + sz / 2, mi)
+
+
+def cyl(bm, r, z0, z1, seg=32, mi=0, r1=None):
+    return lathe(bm, [(0, z0), (r, z0), (r if r1 is None else r1, z1), (0, z1)], seg, mi)
+
+
+def bar(bm, p, q, w, z0, z1, mi=0):
+    """Nervură dreaptă de la p la q (2D), lățime w, între z0 și z1."""
+    p, q = Vector(p), Vector(q)
+    d = (q - p).normalized()
+    nrm = Vector((-d.y, d.x)) * (w / 2)
+    pts = [tuple(p - nrm), tuple(q - nrm), tuple(q + nrm), tuple(p + nrm)]
+    return prism(bm, pts, z0, z1, mi)
+
+
+def sweep(bm, path, section, closed=True, mi=0, z=0.0):
+    """Mătură o secțiune (dn, dz) de-a lungul unui drum 2D (în planul z); dn = spre exteriorul drumului CCW."""
+    n = len(path)
+    rings = []
+    for i in range(n):
+        p = Vector(path[i])
+        if closed or 0 < i < n - 1:
+            e1 = (p - Vector(path[i - 1])).normalized()
+            e2 = (Vector(path[(i + 1) % n]) - p).normalized()
+        elif i == 0:
+            e1 = e2 = (Vector(path[1]) - p).normalized()
+        else:
+            e1 = e2 = (p - Vector(path[i - 1])).normalized()
+        n1, n2 = Vector((e1.y, -e1.x)), Vector((e2.y, -e2.x))
+        nm = (n1 + n2).normalized()
+        k = 1.0 / max(0.3, nm.dot(n1))
+        rings.append([bm.verts.new((p.x + nm.x * dn * k, p.y + nm.y * dn * k, z + dz)) for dn, dz in section])
+    m = len(section)
+    faces = []
+    for i in range(n if closed else n - 1):
+        A, B = rings[i], rings[(i + 1) % n]
+        for k in range(m):
+            k2 = (k + 1) % m
+            f = bm.faces.new((A[k], B[k], B[k2], A[k2]))
+            f.material_index = mi
+            faces.append(f)
+    if not closed:
+        for ring in (rings[0], rings[-1]):
+            f = bm.faces.new(ring); f.material_index = mi; faces.append(f)
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    return [v for r in rings for v in r], faces
+
+
+def tube(bm, pts3, r, sides=8, mi=0, caps=True):
+    """Tub (cablu, fir) de-a lungul unei polilinii 3D."""
+    n = len(pts3)
+    P = [Vector(p) for p in pts3]
+    rings = []
+    prev_nrm = None
+    for i in range(n):
+        if i == 0:
+            t = (P[1] - P[0]).normalized()
+        elif i == n - 1:
+            t = (P[-1] - P[-2]).normalized()
+        else:
+            t = ((P[i + 1] - P[i]).normalized() + (P[i] - P[i - 1]).normalized()).normalized()
+        if prev_nrm is None:
+            ref = Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))
+            nrm = t.cross(ref).normalized()
+        else:
+            nrm = (prev_nrm - t * prev_nrm.dot(t)).normalized()
+        prev_nrm = nrm
+        bin_ = t.cross(nrm)
+        rings.append([bm.verts.new(P[i] + (nrm * math.cos(TAU * k / sides) + bin_ * math.sin(TAU * k / sides)) * r)
+                      for k in range(sides)])
+    faces = []
+    for i in range(n - 1):
+        A, B = rings[i], rings[i + 1]
+        for k in range(sides):
+            k2 = (k + 1) % sides
+            f = bm.faces.new((A[k], A[k2], B[k2], B[k])); f.material_index = mi; faces.append(f)
+    if caps:
+        for ring in (rings[0], rings[-1]):
+            f = bm.faces.new(ring); f.material_index = mi; faces.append(f)
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    return [v for r in rings for v in r], faces
+
+
+def xf(bm, verts, M):
+    bmesh.ops.transform(bm, matrix=M, verts=verts)
+
+
+def T(x=0.0, y=0.0, z=0.0):
+    return Matrix.Translation((x, y, z))
+
+
+def Rz(a):
+    return Matrix.Rotation(a, 4, "Z")
+
+
+def Rx(a):
+    return Matrix.Rotation(a, 4, "X")
+
+
+def Ry(a):
+    return Matrix.Rotation(a, 4, "Y")
+
+
+def bezier3(p0, p1, p2, p3, n=16):
+    out = []
+    for k in range(n + 1):
+        t = k / n
+        a, b, c, d = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
+        out.append(tuple(a * Vector(p0) + b * Vector(p1) + c * Vector(p2) + d * Vector(p3)))
+    return out
+
+
+# ============================================================================================ plase, obiecte
+MESH_CACHE = {}
+CUR_COLL = None
+
+
+def finish(bm, name, mats, angle=32.0, bevel=None, bseg=3, bangle=32.0, smooth=True):
+    """bmesh (mm) -> Mesh (m). Dacă bevel e dat, teșitura e aplicată direct în plasă (permite instanțierea)."""
+    bmesh.ops.scale(bm, vec=(S, S, S), verts=bm.verts)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for m in mats:
+        me.materials.append(m)
+    if smooth:
+        me.shade_smooth()
+        me.set_sharp_from_angle(angle=math.radians(angle))
+    if bevel:
+        me = bake_bevel(me, bevel, bseg, bangle)
+    return me
+
+
+def bake_bevel(me, w_mm, seg, angle):
+    tmp = bpy.data.objects.new("_tmp_bevel", me)
+    bpy.context.scene.collection.objects.link(tmp)
+    md = tmp.modifiers.new("Tesitura", "BEVEL")
+    md.width = w_mm * S
+    md.segments = seg
+    md.limit_method = "ANGLE"
+    md.angle_limit = math.radians(angle)
+    md.harden_normals = True
+    md.use_clamp_overlap = True
+    md.miter_outer = "MITER_ARC"
+    dg = bpy.context.evaluated_depsgraph_get()
+    new = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+    name = me.name
+    bpy.data.objects.remove(tmp)
+    bpy.data.meshes.remove(me)
+    new.name = name
+    return new
+
+
+def cached(key, fn):
+    """Fiecare plasă se construiește o dată; obiectele o împart (instanțe în Cycles)."""
+    if key not in MESH_CACHE:
+        MESH_CACHE[key] = fn()
+    return MESH_CACHE[key]
+
+
+def _place(o, parent, loc, rot):
+    o.parent = parent
+    o.location = Vector(loc) * S
+    if rot is not None:
+        o.rotation_mode = "QUATERNION"
+        if isinstance(rot, Quaternion):
+            o.rotation_quaternion = rot
+        elif isinstance(rot, Matrix):
+            o.rotation_quaternion = rot.to_quaternion()
+        else:
+            o.rotation_quaternion = Euler(rot).to_quaternion()
+
+
+def _props(o, expl):
+    o["explodare"] = [e * S for e in expl]
+    o["asamblat"] = list(o.location)
+
+
+def part(name, me, parent, loc=(0, 0, 0), rot=None, expl=(0, 0, 0)):
+    o = bpy.data.objects.new(name, me)
+    _place(o, parent, loc, rot)
+    CUR_COLL.objects.link(o)
+    _props(o, expl)
+    return o
+
+
+def empty(name, parent=None, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), size=0.05, root=False):
+    e = bpy.data.objects.new(name, None)
+    e.empty_display_type = "PLAIN_AXES"
+    e.empty_display_size = size
+    _place(e, parent, loc, rot)
+    CUR_COLL.objects.link(e)
+    _props(e, expl)
+    if root:
+        e["factor_explodare"] = 0.0
+    return e
+
+
+def new_collection(name):
+    global CUR_COLL
+    c = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(c)
+    CUR_COLL = c
+    return c
+
+
+# ---------------------------------------------------------------------------------------- organe de asamblare
+def mesh_cap_screw(M, r=4.0, h=5.0, n=1, positions=None, key=None):
+    """Șuruburi cu cap cilindric și locaș hexagonal, capul spre +z, așezate pe z = 0 în pozițiile date."""
+    def mk():
+        bm = bmesh.new()
+        for (x, y, z, a) in positions:
+            vs, _ = rlathe(bm, [(0, h - 2.2), (r * 0.48, h - 2.2), (r * 0.48, h), (r, h), (r, 0), (0, 0)],
+                           [0, 0, 0, 0.5, 0.3, 0], 20, 0, 2)
+            hexr = r * 0.48
+            # locașul hexagonal (fund întunecat)
+            hv, _ = prism(bm, circle(hexr, 6, math.pi / 6), h - 2.0, h - 0.05, 1)
+            xf(bm, vs + hv, T(x, y, z) @ Rz(a))
+        return finish(bm, key, [M["surub_negru"], M["otel_negru"]], angle=40)
+    return cached(key, mk)
+
+
+def mesh_hex_bolts(M, af=10.0, h=5.0, positions=None, key=None, mat="surub"):
+    def mk():
+        bm = bmesh.new()
+        for (x, y, z, a) in positions:
+            vs, _ = cyl(bm, af * 0.95, 0, 1.0, 24)
+            hv, _ = prism(bm, circle(af / math.sqrt(3), 6, math.pi / 6), 1.0, 1.0 + h)
+            cv, _ = rlathe(bm, [(0, 1 + h), (af * 0.42, 1 + h), (af * 0.42, 2.6 + h), (0, 2.6 + h)], 0.4, 16)
+            xf(bm, vs + hv + cv, T(x, y, z) @ Rz(a))
+        return finish(bm, key, [M[mat]], angle=40, bevel=0.35, bseg=2)
+    return cached(key, mk)
+
+
+# ============================================================================================ (a) YASA YM720
+LUG_ANGLES = [math.radians(15 + 30 * k) for k in range(12)]  # urechile flanșelor / bosajele carcasei
+
+
+def lug_radius(a, r0=160.0, r1=177.0, half_mm=13.0, fall_mm=11.0, rc=169.0):
+    """Raza conturului flanșei cu 12 urechi (racordare cosinusoidală)."""
+    best = 0.0
+    for c in LUG_ANGLES:
+        d = abs((a - c + math.pi) % TAU - math.pi) * rc
+        if d < half_mm:
+            w = 1.0
+        elif d < half_mm + fall_mm:
+            w = 0.5 * (1 + math.cos(math.pi * (d - half_mm) / fall_mm))
+        else:
+            w = 0.0
+        best = max(best, w)
+    return r0 + (r1 - r0) * best
+
+
+def mesh_end_plate(M):
+    """Capacul spate (z negativ); capacul față e aceeași plasă rotită 180° în jurul lui x.
+    Tavă prelucrată: butuc de rulment, perete, nervuri radiale și triangulate, inel exterior înalt,
+    flanșă cu 12 urechi pentru șuruburi."""
+    def mk():
+        bm = bmesh.new()
+        A, C = 0, 1  # 0 strunjit, 1 turnat
+        # corpul (revoluție): butuc r 36..56 până la -70, perete -57..-48, inel exterior -66
+        prof = [(37.0, -70.0), (57.0, -70.0), (57.0, -57.0), (139.0, -57.0), (146.0, -66.0), (161.0, -66.0),
+                (161.0, -48.0), (37.0, -48.0)]
+        rlathe(bm, prof, [0.8, 1.5, 4.0, 4.0, 1.5, 1.5, 0.8, 0.8], 128, [A, A, C, C, A, A, A, A], 4)
+        # treapta interioară a butucului (locașul rulmentului)
+        rlathe(bm, [(42.5, -60.0), (52.0, -60.0), (52.0, -47.0), (42.5, -47.0)], 0.6, 96, A)
+        # inel intermediar al nervurilor
+        rlathe(bm, [(98.0, -64.0), (104.0, -64.0), (104.0, -56.5), (98.0, -56.5)], [1.4, 1.4, 0, 0], 128, C)
+        # nervuri radiale (12) și triangulate (24)
+        for k in range(12):
+            a = TAU * k / 12
+            p = (54.0 * math.cos(a), 54.0 * math.sin(a))
+            q = (150.0 * math.cos(a), 150.0 * math.sin(a))
+            bar(bm, p, q, 4.5, -64.0, -56.5, C)
+            for s in (-1, 1):
+                b = a + s * TAU / 24
+                p2 = (101.0 * math.cos(a), 101.0 * math.sin(a))
+                q2 = (147.0 * math.cos(b), 147.0 * math.sin(b))
+                bar(bm, p2, q2, 3.5, -63.0, -56.5, C)
+                p3 = (56.0 * math.cos(b), 56.0 * math.sin(b))
+                q3 = (101.0 * math.cos(a), 101.0 * math.sin(a))
+                bar(bm, p3, q3, 3.5, -62.0, -56.5, C)
+        # flanșa cu urechi
+        n = 720
+        outer = [(lug_radius(TAU * k / n) * math.cos(TAU * k / n), lug_radius(TAU * k / n) * math.sin(TAU * k / n))
+                 for k in range(n)]
+        inner = circle(150.0, n)
+        ring_prism(bm, outer, inner, -57.0, -48.0, A)
+        # bosaje pe urechi (fața exterioară)
+        for a in LUG_ANGLES:
+            vs, _ = rlathe(bm, [(0, -60.0), (8.5, -60.0), (10.5, -57.0), (0, -57.0)], [0, 0.8, 0, 0], 32, A)
+            xf(bm, vs, T(169.0 * math.cos(a), 169.0 * math.sin(a), 0))
+        return finish(bm, "Placa_capat", [M["alu_strunjit"], M["alu_turnat"]], angle=30, bevel=1.1, bseg=3,
+                      bangle=28)
+    return cached("placa_capat", mk)
+
+
+def mesh_plate_screws(M):
+    pos = [(169.0 * math.cos(a), 169.0 * math.sin(a), 0.0, a) for a in LUG_ANGLES]
+    me = mesh_cap_screw(M, r=6.2, h=7.0, positions=pos, key="Suruburi_flansa")
+    return me
+
+
+def mesh_housing(M, terminal="conectori"):
+    """Carcasa statorului: compozit negru, nervuri axiale de răcire, bosaje pentru șuruburi, cutia de borne
+    la θ = 0 (+x), două racorduri de ulei în partea opusă."""
+    def mk():
+        bm = bmesh.new()
+        rlathe(bm, [(155.0, -47.5), (166.0, -47.5), (166.0, 47.5), (155.0, 47.5)], 2.5, 144, 0)
+        # brâu central (flanșa de montaj Ø345, compozit)
+        rlathe(bm, [(165.0, -7.0), (171.5, -7.0), (171.5, 7.0), (165.0, 7.0)], [0, 1.5, 1.5, 0], 144, 0)
+        # nervuri axiale
+        for k in range(72):
+            a = TAU * k / 72
+            if any(abs((a - c + math.pi) % TAU - math.pi) < math.radians(5.5) for c in LUG_ANGLES):
+                continue
+            if abs((a + math.pi) % TAU - math.pi) < math.radians(29):
+                continue  # locul cutiei de borne
+            vs, _ = box(bm, (168.0, 0, 0), (7.0, 3.2, 80.0), 0)
+            xf(bm, vs, Rz(a))
+        # bosaje pentru șuruburile capacelor
+        for a in LUG_ANGLES:
+            vs, _ = rlathe(bm, [(0, -47.5), (9.5, -47.5), (9.5, 47.5), (0, 47.5)], [0, 1.2, 1.2, 0], 32, 0)
+            xf(bm, vs, T(169.0 * math.cos(a), 169.0 * math.sin(a), 0))
+        # cutia de borne (θ = 0, radial spre +x): secțiune rotunjită în planul y-z, extrudată pe x
+        pts = rrect(150.0, 88.0, 14.0, 6)
+        vs, _ = prism(bm, pts, 150.0, 198.0, 0)
+        xf(bm, vs, Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))))  # z->x, x->y, y->z
+        # racorduri de ulei (bosaje)
+        for a in (math.radians(150), math.radians(210)):
+            vs, _ = rlathe(bm, [(0, 160.0), (12.0, 160.0), (12.0, 176.0), (0, 176.0)], [0, 1.5, 1.5, 0], 32, 0)
+            xf(bm, vs, Rz(a) @ Ry(math.pi / 2))
+        return finish(bm, "Carcasa_stator", [M["compozit_negru"]], angle=30, bevel=1.0, bseg=3)
+    return cached("carcasa", mk)
+
+
+def mesh_oil_fittings(M):
+    def mk():
+        bm = bmesh.new()
+        for a in (math.radians(150), math.radians(210)):
+            vs = []
+            v, _ = prism(bm, circle(11.0, 6, math.pi / 6), 176.0, 186.0, 0); vs += v
+            v, _ = rlathe(bm, [(0, 186.0), (7.0, 186.0), (7.0, 196.0), (8.2, 198.0), (6.0, 202.0), (8.2, 206.0),
+                                (6.0, 210.0), (0, 210.0)], 0.3, 32, 0); vs += v
+            v, _ = cyl(bm, 4.0, 209.0, 210.2, 24, 1); vs += v
+            # prisma e construită pe z; se rotește radial
+            xf(bm, vs, Rz(a) @ Ry(math.pi / 2))
+        return finish(bm, "Racorduri_ulei", [M["alu_strunjit"], M["otel_negru"]], angle=35, bevel=0.4, bseg=2)
+    return cached("racorduri_ulei", mk)
+
+
+def mesh_hv_connectors(M):
+    """Blocul cu 3 conectori HV portocalii (ca la YASA), pe fața cutiei de borne (x = 198)."""
+    def mk():
+        bm = bmesh.new()
+        O, Mt, D = 0, 1, 2
+        R = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # z->x
+        allv = []
+        v, _ = prism(bm, rrect(144.0, 80.0, 12.0, 6), 198.0, 210.0, O); allv += v
+        for yy in (-46.0, 0.0, 46.0):
+            vv = []
+            v, _ = prism(bm, [(x + yy, y) for x, y in rrect(40.0, 40.0, 7.0, 4)], 210.0, 224.0, O); vv += v
+            v, _ = rlathe(bm, [(11.0, 224.0), (16.5, 224.0), (16.5, 246.0), (15.0, 248.0), (11.5, 248.0),
+                                (11.0, 244.0)], [0, 0.8, 1.5, 0.6, 0.4, 0.4], 48, O, 3)
+            xf(bm, v, T(yy, 0, 0)); vv += v
+            v, _ = cyl(bm, 11.2, 226.0, 244.5, 40, D)  # interior întunecat
+            xf(bm, v, T(yy, 0, 0)); vv += v
+            v, _ = rlathe(bm, [(0, 226.0), (3.2, 226.0), (3.2, 241.0), (2.4, 242.0), (0, 242.0)], 0.2, 20, Mt)
+            xf(bm, v, T(yy, 0, 0)); vv += v
+            v, _ = box(bm, (yy, 21.0, 232.0), (12.0, 6.0, 14.0), O, 1.5); vv += v  # zăvor
+            allv += vv
+        # șuruburi în colțurile blocului
+        for x, y in ((-64, -32), (64, -32), (-64, 32), (64, 32), (-23, -32), (23, 32)):
+            v, _ = rlathe(bm, [(0, 210.0), (4.0, 210.0), (4.0, 213.5), (0, 213.5)], [0, 0.6, 0.6, 0], 20, Mt)
+            xf(bm, v, T(x, y, 0)); allv += v
+        xf(bm, allv, R)
+        return finish(bm, "Conectori_HV", [M["portocaliu"], M["alu_strunjit"], M["plastic_negru"]], angle=35,
+                      bevel=0.8, bseg=3)
+    return cached("conectori_hv", mk)
+
+
+def mesh_bus_studs(M):
+    """Variantă de borne: 3 prezoane cu piulițe pe izolatori (pentru unitatea cu invertor deasupra)."""
+    def mk():
+        bm = bmesh.new()
+        R = Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
+        allv = []
+        for yy in (-46.0, 0.0, 46.0):
+            v, _ = rlathe(bm, [(0, 198.0), (14.0, 198.0), (14.0, 204.0), (10.0, 210.0), (0, 210.0)], 1.0, 32, 0)
+            xf(bm, v, T(yy, 0, 0)); allv += v
+            v, _ = cyl(bm, 5.0, 210.0, 232.0, 20, 1); xf(bm, v, T(yy, 0, 0)); allv += v
+            v, _ = prism(bm, circle(9.0, 6, 0), 214.0, 222.0, 1); xf(bm, v, T(yy, 0, 0)); allv += v
+        xf(bm, allv, R)
+        return finish(bm, "Borne_prezoane", [M["plastic_negru"], M["cupru_cositorit"]], angle=35, bevel=0.4, bseg=2)
+    return cached("borne_prezoane", mk)
+
+
+def core_outline():
+    """Miezul SMC al unui segment (trapez, axa radială = +x)."""
+    t = math.tan(math.radians(10.0))
+    hw = lambda r: r * t - 9.1
+    return [(112.0, -hw(112.0)), (142.0, -hw(142.0)), (142.0, hw(142.0)), (112.0, hw(112.0))]
+
+
+def mesh_core(M):
+    def mk():
+        bm = bmesh.new()
+        core = core_outline()
+        prism(bm, round_poly(core, 3.0, 4), -23.5, 23.5, 0)
+        shoe = round_poly(offset_sharp(core, 1.8), 4.5, 5)
+        prism(bm, shoe, 23.0, 27.0, 0)
+        prism(bm, shoe, -27.0, -23.0, 0)
+        return finish(bm, "Miez_SMC", [M["smc"]], angle=30, bevel=0.7, bseg=2)
+    return cached("miez", mk)
+
+
+def mesh_coil(M, turns=15, w=8.0, h=2.6, pitch=2.9):
+    """Bobina concentrată din sârmă lată înfășurată pe cant: fiecare spiră e un tub cu secțiune
+    dreptunghiulară rotunjită, deci spirele se văd pe flancuri."""
+    def mk():
+        bm = bmesh.new()
+        path = round_poly(offset_sharp(core_outline(), 0.5 + w / 2), 3.0 + 0.5 + w / 2, 8)
+        path = ccw(path)
+        sec = round_poly([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)][::-1], 0.9, 3)
+        z0 = -pitch * (turns - 1) / 2
+        for t in range(turns):
+            sweep(bm, path, sec, True, 0, z0 + t * pitch)
+        return finish(bm, "Bobina", [M["cupru_bobina"]], angle=50)
+    return cached("bobina", mk)
+
+
+def mesh_stator_hub(M):
+    def mk():
+        bm = bmesh.new()
+        rlathe(bm, [(42.5, -22.0), (60.0, -22.0), (66.0, -16.0), (96.0, -16.0), (104.0, -20.0), (110.0, -20.0),
+                    (110.0, 20.0), (104.0, 20.0), (96.0, 16.0), (66.0, 16.0), (60.0, 22.0), (42.5, 22.0)],
+               [0.5, 1.0, 3.0, 3.0, 1.0, 1.0, 1.0, 1.0, 3.0, 3.0, 1.0, 0.5], 128, 0, 3)
+        return finish(bm, "Butuc_stator", [M["alu_strunjit"]], angle=30)
+    return cached("butuc", mk)
+
+
+def mesh_bearing(M):
+    """Rulment radial cu bile (6912-ish), lățime 13, centrat pe z = 0."""
+    def mk():
+        bm = bmesh.new()
+        rlathe(bm, [(38.4, -6.5), (42.5, -6.5), (42.5, 6.5), (38.4, 6.5)], 0.6, 96, 0)
+        rlathe(bm, [(30.0, -6.5), (34.0, -6.5), (34.0, 6.5), (30.0, 6.5)], 0.6, 96, 0)
+        rlathe(bm, [(33.8, -6.0), (38.6, -6.0), (38.6, 6.0), (33.8, 6.0)], 0.3, 96, 1)
+        return finish(bm, "Rulment", [M["otel_strunjit"], M["garnitura"]], angle=30)
+    return cached("rulment", mk)
+
+
+def mesh_ivory_ring(M):
+    def mk():
+        bm = bmesh.new()
+        rlathe(bm, [(152.6, -29.0), (155.0, -29.0), (155.0, 29.0), (152.6, 29.0)], 0.5, 160, 0)
+        return finish(bm, "Inel_izolatie", [M["fildes"]], angle=30)
+    return cached("inel_fildes", mk)
+
+
+def mesh_rotor_carrier(M):
+    """Discul-suport al rotorului (oțel prelucrat), orientat spre +z (rotorul față)."""
+    def mk():
+        bm = bmesh.new()
+        prof = [(30.0, 25.0), (58.0, 25.0), (58.0, 34.0), (150.6, 34.0), (150.6, 28.3), (158.0, 28.3),
+                (158.0, 42.0), (66.0, 42.0), (66.0, 54.0), (30.0, 54.0)]
+        rlathe(bm, prof, [0.6, 1.0, 3.5, 0.4, 0.6, 1.2, 1.5, 4.0, 1.2, 0.6], 160, 0, 4)
+        # canelura interioară a butucului (dinți mici)
+        return finish(bm, "Rotor_disc", [M["otel_strunjit"]], angle=30)
+    return cached("rotor_disc", mk)
+
+
+def mesh_rotor_screws(M):
+    pos = [(46.0 * math.cos(TAU * k / 8), 46.0 * math.sin(TAU * k / 8), 54.0, TAU * k / 8) for k in range(8)]
+    return mesh_cap_screw(M, r=4.2, h=4.5, positions=pos, key="Suruburi_rotor")
+
+
+def mesh_magnet_ring(M):
+    """Inelul de magneți (z 28..34): colivie deschisă la culoare cu 20 de spițe + 20 de magneți N/S alternanți."""
+    def mk():
+        bm = bmesh.new()
+        n = 20
+        ring_prism(bm, circle(151.0, 200), circle(147.6, 200), 28.0, 34.0, 0)
+        ring_prism(bm, circle(100.6, 160), circle(96.5, 160), 28.0, 34.0, 0)
+        for k in range(n):
+            a = TAU * (k + 0.5) / n
+            bar(bm, (98.0 * math.cos(a), 98.0 * math.sin(a)), (149.5 * math.cos(a), 149.5 * math.sin(a)), 3.0,
+                28.0, 34.0, 0)
+        for k in range(n):
+            a = TAU * k / n
+            half = math.pi / n - 0.02
+            pts = []
+            for i in range(13):
+                t = -half + 2 * half * i / 12 + 2.1 / 147.0 * (1 if i == 0 else (-1 if i == 12 else 0))
+                pts.append((147.0 * math.cos(t), 147.0 * math.sin(t)))
+            for i in range(13):
+                t = half - 2 * half * i / 12 - 2.1 / 101.0 * (1 if i == 0 else (-1 if i == 12 else 0))
+                pts.append((101.2 * math.cos(t), 101.2 * math.sin(t)))
+            pts = round_poly(ccw(pts), [2.0] * len(pts), 3)
+            vs, _ = prism(bm, pts, 28.4, 33.6, 1 + (k % 2))
+            xf(bm, vs, Rz(a))
+        return finish(bm, "Inel_magneti", [M["colivie"], M["magnet_N"], M["magnet_S"]], angle=30, bevel=0.6, bseg=2)
+    return cached("inel_magneti", mk)
+
+
+def mesh_shaft(M):
+    def mk():
+        bm = bmesh.new()
+        rlathe(bm, [(16.0, -46.0), (30.0, -46.0), (30.0, 46.0), (24.0, 48.0), (24.0, 60.0), (21.6, 61.5),
+                    (21.6, 86.0), (16.0, 86.0)], [0.5, 1.0, 1.5, 0.8, 0.8, 0.5, 0.8, 0.5], 96, 0, 3)
+        # canelura exterioară (24 de dinți) pe capătul de ieșire
+        out = toothed(24, 24.2, 21.4, 0.0, 10, 0.34, 0.30)
+        inn = circle(21.0, len(out))
+        ring_prism(bm, out, inn, 62.0, 85.0, 1)
+        return finish(bm, "Arbore", [M["otel_strunjit"], M["otel_dantura"]], angle=35, bevel=0.35, bseg=2)
+    return cached("arbore", mk)
+
+
+def mesh_seal(M):
+    def mk():
+        bm = bmesh.new()
+        rlathe(bm, [(24.6, -70.0), (37.0, -70.0), (37.0, -63.0), (24.6, -63.0)], [0.5, 0.8, 0.8, 1.5], 96, 0)
+        rlathe(bm, [(30.0, -70.6), (35.0, -70.6), (35.0, -70.0), (30.0, -70.0)], 0.2, 96, 1)
+        return finish(bm, "Simering", [M["cauciuc"], M["otel_strunjit"]], angle=35)
+    return cached("simering", mk)
+
+
+def mesh_resolver_cap(M):
+    def mk():
+        bm = bmesh.new()
+        rlathe(bm, [(0, -75.0), (34.0, -75.0), (40.0, -71.0), (40.0, -69.5), (0, -69.5)], [0, 2.0, 1.0, 0.5, 0], 96, 0)
+        for k in range(6):
+            a = TAU * k / 6 + 0.3
+            vs, _ = rlathe(bm, [(0, -78.0), (3.5, -78.0), (3.5, -75.0), (0, -75.0)], [0, 0.6, 0.6, 0], 20, 1)
+            xf(bm, vs, T(31.0 * math.cos(a), 31.0 * math.sin(a), 0))
+        return finish(bm, "Capac_rezolver", [M["alu_grafit"], M["surub_negru"]], angle=35)
+    return cached("capac_rezolver", mk)
+
+
+# explodarea motorului (mm, de-a lungul axei z a motorului): centrele țintă la factor 1
+MOTOR_EXPL = dict(placaS=-470.0, rotorS=-345.0, magnetiS=-235.0, stator=-95.0, carcasa=40.0,
+                  magnetiF=150.0, rotorF=262.0, arbore=375.0, placaF=490.0)
+
+
+def build_ym720(parent, tag, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), terminal="conectori", M=None):
+    """Motorul în cadrul lui local: z = axa (s = 0 în planul median al statorului), +x = spre cutia de borne."""
+    root = empty(tag, parent, loc, rot, expl, size=0.2, root=True)
+    root["ansamblu"] = "YASA YM720 — motor sincron cu magneți permanenți și flux axial (stator segmentat, fără jug)"
+    root["date"] = "350 kW / 700 N·m vârf (30 s), 180 kW / 350 N·m continuu, 10 000 rot/min, 33 kg, Ø345 × 123 mm"
+    E = MOTOR_EXPL
+    flip = Euler((math.pi, 0, 0))  # z -> -z (y -> -y)
+    # capace
+    pS = part(f"{tag}_Capac_spate", mesh_end_plate(M), root, expl=(0, 0, E["placaS"]))
+    part(f"{tag}_Capac_spate_suruburi", mesh_plate_screws(M), pS, loc=(0, 0, -57.0), rot=flip)
+    part(f"{tag}_Capac_rezolver", mesh_resolver_cap(M), pS)
+    pF = part(f"{tag}_Capac_fata", mesh_end_plate(M), root, rot=flip, expl=(0, 0, E["placaF"]))
+    part(f"{tag}_Capac_fata_suruburi", mesh_plate_screws(M), pF, loc=(0, 0, -57.0), rot=flip)
+    part(f"{tag}_Simering", mesh_seal(M), pF)
+    # rotoare
+    rF = part(f"{tag}_Rotor_fata_disc", mesh_rotor_carrier(M), root, expl=(0, 0, E["rotorF"] - 38.0))
+    part(f"{tag}_Rotor_fata_suruburi", mesh_rotor_screws(M), rF)
+    part(f"{tag}_Rotor_fata_magneti", mesh_magnet_ring(M), root, expl=(0, 0, E["magnetiF"] - 31.0))
+    rS = part(f"{tag}_Rotor_spate_disc", mesh_rotor_carrier(M), root, rot=flip, expl=(0, 0, E["rotorS"] + 38.0))
+    part(f"{tag}_Rotor_spate_suruburi", mesh_rotor_screws(M), rS)
+    part(f"{tag}_Rotor_spate_magneti", mesh_magnet_ring(M), root, rot=Euler((math.pi, 0, TAU / 40)),
+         expl=(0, 0, E["magnetiS"] + 31.0))
+    # stator
+    st = empty(f"{tag}_Stator", root, expl=(0, 0, E["stator"]), size=0.1)
+    core, coil = mesh_core(M), mesh_coil(M)
+    for k in range(YM["slots"]):
+        a = TAU * k / YM["slots"]
+        part(f"{tag}_Stator_miez_{k:02d}", core, st, rot=Euler((0, 0, a)))
+        part(f"{tag}_Stator_bobina_{k:02d}", coil, st, rot=Euler((0, 0, a)))
+    part(f"{tag}_Stator_butuc", mesh_stator_hub(M), st)
+    part(f"{tag}_Rulment_spate", mesh_bearing(M), st, loc=(0, 0, -15.5))
+    part(f"{tag}_Rulment_fata", mesh_bearing(M), st, loc=(0, 0, 15.5))
+    # carcasa
+    ca = part(f"{tag}_Carcasa", mesh_housing(M), root, expl=(0, 0, E["carcasa"]))
+    part(f"{tag}_Racorduri_ulei", mesh_oil_fittings(M), ca)
+    part(f"{tag}_Inel_izolatie", mesh_ivory_ring(M), ca)
+    if terminal == "conectori":
+        part(f"{tag}_Conectori_HV", mesh_hv_connectors(M), ca)
+    else:
+        part(f"{tag}_Borne", mesh_bus_studs(M), ca)
+    # arbore
+    part(f"{tag}_Arbore", mesh_shaft(M), root, expl=(0, 0, E["arbore"] - 18.0))
+    return root
+
+
+# ============================================================================================ (b) reductor + invertor
+def mesh_gear(M, key, z_teeth, r_tip, r_root, z0, z1, phase, twist, bore, hub=None):
+    def mk():
+        bm = bmesh.new()
+        out = toothed(z_teeth, r_tip, r_root, phase, 14)
+        ring_prism(bm, out, circle(bore, len(out)), z0, z1, 0, layers=8, twist=twist)
+        if hub:
+            for (r0, r1, a, b) in hub:
+                rlathe(bm, [(r0, a), (r1, a), (r1, b), (r0, b)], 0.8, 64, 1)
+        return finish(bm, key, [M["otel_dantura"], M["otel_strunjit"]], angle=40, bevel=0.45, bseg=2, bangle=40)
+    return cached(key, mk)
+
+
+def gear_meshes(M):
+    g = GEAR
+    beta = math.radians(18.0)  # unghiul de înclinare al danturii (ales)
+    h = 40.0
+    tw = lambda rp: h * math.tan(beta) / rp
+    G = {}
+    # soarele: intrare pe canelura arborelui motorului; dantură z 88..128
+    G["soare"] = mesh_gear(M, "Soare_z24", g["Zs"], 39.0, 32.25, 88.0, 128.0, 0.0, tw(36.0), 21.6,
+                           hub=[(21.6, 30.0, 70.0, 88.0)])
+    G["satelit"] = mesh_gear(M, "Satelit_z24", g["Zp"], 39.0, 32.25, 89.0, 127.0, math.pi / 24, -tw(36.0), 15.0)
+    def mk_ring():
+        bm = bmesh.new()
+        inner = toothed(g["Zr"], 105.0, 111.75, 0.0, 10)
+        ring_prism(bm, circle(113.5, len(inner)), inner, 86.0, 130.0, 1, layers=8, twist=-tw(108.0))
+        # carcasa coroanei (turnată) cu flanșe la ambele capete
+        rlathe(bm, [(113.0, 72.0), (146.0, 72.0), (146.0, 82.0), (131.0, 86.0), (131.0, 128.0), (146.0, 132.0),
+                    (146.0, 140.0), (113.0, 140.0)], [0.8, 1.5, 2.0, 3.0, 3.0, 2.0, 1.5, 0.8], 144, [0, 0, 2, 2, 2, 0, 0, 0], 4)
+        for k in range(24):  # nervuri exterioare
+            vs, _ = box(bm, (133.5, 0, 107.0), (6.0, 3.5, 40.0), 2)
+            xf(bm, vs, Rz(TAU * (k + 0.5) / 24))
+        return finish(bm, "Coroana_z72", [M["alu_strunjit"], M["otel_dantura"], M["alu_turnat"]], angle=35,
+                      bevel=0.6, bseg=2, bangle=35)
+    G["coroana"] = cached("coroana", mk_ring)
+    def mk_carrier():
+        bm = bmesh.new()
+        lob = []
+        for k in range(240):
+            a = TAU * k / 240
+            w = max(0.0, max(math.cos((a - (math.pi / 2 + TAU * j / 3)) * 1.0) for j in range(3)))
+            lob.append(((56.0 + 46.0 * w ** 6) * math.cos(a), (56.0 + 46.0 * w ** 6) * math.sin(a)))
+        ring_prism(bm, lob, circle(30.0, 240), 130.0, 138.0, 0)
+        ring_prism(bm, lob, circle(44.0, 240), 78.0, 85.0, 0)
+        for j in range(3):  # bolțurile sateliților
+            a = math.pi / 2 + TAU * j / 3
+            vs, _ = rlathe(bm, [(0, 76.0), (14.6, 76.0), (14.6, 140.0), (0, 140.0)], [0, 0.6, 0.6, 0], 32, 1)
+            xf(bm, vs, T(72.0 * math.cos(a), 72.0 * math.sin(a), 0))
+            vs, _ = rlathe(bm, [(18.0, 85.0), (26.0, 85.0), (26.0, 130.0), (18.0, 130.0)], 0.6, 32, 0)
+            xf(bm, vs, T(72.0 * math.cos(a + math.pi / 3), 72.0 * math.sin(a + math.pi / 3), 0))
+        # butucul canelat de ieșire
+        rlathe(bm, [(18.0, 138.0), (40.0, 138.0), (40.0, 160.0), (18.0, 160.0)], 0.8, 64, 0)
+        return finish(bm, "Portsatelit", [M["otel_strunjit"], M["otel_dantura"]], angle=35, bevel=0.6, bseg=2)
+    G["portsatelit"] = cached("portsatelit", mk_carrier)
+    def mk_cover():
+        bm = bmesh.new()
+        rlathe(bm, [(42.0, 140.0), (146.0, 140.0), (146.0, 150.0), (120.0, 152.0), (70.0, 168.0), (52.0, 170.0),
+                    (42.0, 170.0)], [0.8, 1.5, 3.0, 10.0, 6.0, 1.5, 0.8], 144, [0, 0, 1, 1, 1, 0, 0], 4)
+        for k in range(8):
+            a = TAU * k / 8
+            vs, _ = bar(bm, (60.0 * math.cos(a), 60.0 * math.sin(a)), (138.0 * math.cos(a), 138.0 * math.sin(a)),
+                        5.0, 148.0, 160.0 - 0.0, 1)
+        return finish(bm, "Capac_reductor", [M["alu_strunjit"], M["alu_turnat"]], angle=30, bevel=0.9, bseg=3)
+    G["capac"] = cached("capac_reductor", mk_cover)
+    def mk_flange():
+        bm = bmesh.new()
+        rlathe(bm, [(0, 168.0), (40.0, 168.0), (40.0, 172.0), (82.0, 174.0), (82.0, 184.0), (30.0, 186.0),
+                    (26.0, 196.0), (0, 196.0)], [0, 1.0, 3.0, 1.2, 1.2, 4.0, 1.0, 0], 128, 0, 4)
+        return finish(bm, "Flansa_iesire", [M["otel_strunjit"]], angle=30)
+    G["flansa"] = cached("flansa", mk_flange)
+    G["sur_coroana"] = mesh_hex_bolts(M, 10.0, 6.0, [(138.0 * math.cos(TAU * (k + 0.5) / 12),
+                                                        138.0 * math.sin(TAU * (k + 0.5) / 12), 150.0, 0.2) for k in range(12)],
+                                      "Suruburi_capac_reductor")
+    G["sur_flansa"] = mesh_hex_bolts(M, 11.0, 7.0, [(62.0 * math.cos(TAU * k / 6), 62.0 * math.sin(TAU * k / 6), 184.0, 0.0)
+                                                     for k in range(6)], "Suruburi_flansa_iesire", mat="surub_negru")
+    return G
+
+
+def pcb_mesh(M, key, w, h, comps, seed, extra=None):
+    """Placă de circuit (verde, mască lucioasă) cu componente deterministe: cipuri, condensatoare, conectori."""
+    def mk():
+        rng = random.Random(seed)
+        bm = bmesh.new()
+        prism(bm, rrect(w, h, 3.0, 3), 0.0, 1.6, 0)
+        placed = []
+        for i in range(comps):
+            kind = rng.random()
+            for _ in range(20):
+                if kind < 0.35:
+                    sx, sy, sz, mi = rng.uniform(10, 22), rng.uniform(10, 22), rng.uniform(1.2, 2.2), 1
+                elif kind < 0.65:
+                    sx, sy, sz, mi = rng.uniform(2, 5), rng.uniform(1.5, 3), rng.uniform(0.8, 1.6), 3
+                elif kind < 0.85:
+                    r = rng.uniform(2.5, 5.0)
+                    sx, sy, sz, mi = 2 * r, 2 * r, rng.uniform(5, 10), 4
+                else:
+                    sx, sy, sz, mi = rng.uniform(12, 26), rng.uniform(5, 8), rng.uniform(5, 8), 5
+                x = rng.uniform(-w / 2 + sx / 2 + 4, w / 2 - sx / 2 - 4)
+                y = rng.uniform(-h / 2 + sy / 2 + 4, h / 2 - sy / 2 - 4)
+                if all(abs(x - px) > (sx + psx) / 2 + 1.5 or abs(y - py) > (sy + psy) / 2 + 1.5
+                       for px, py, psx, psy in placed):
+                    break
+            else:
+                continue
+            placed.append((x, y, sx, sy))
+            if mi == 4:
+                vs, _ = rlathe(bm, [(0, 1.6), (sx / 2, 1.6), (sx / 2, 1.6 + sz), (0, 1.6 + sz)], [0, 0.3, 0.6, 0], 16, 4)
+                xf(bm, vs, T(x, y, 0))
+            else:
+                box(bm, (x, y, 1.6 + sz / 2), (sx, sy, sz), mi, 0.4 if mi == 1 else 0.0)
+                if mi == 1:  # pini aurii pe două laturi
+                    for s_ in (-1, 1):
+                        for k in range(int(sx / 1.3)):
+                            box(bm, (x - sx / 2 + 0.8 + k * 1.3, y + s_ * (sy / 2 + 0.6), 1.9), (0.5, 1.2, 0.5), 2)
+        if extra:
+            extra(bm)
+        return finish(bm, key, [M["pcb"], M["cip"], M["aur"], M["ceramic"], M["alu_periat"], M["alb"]], angle=40)
+    return cached(key, mk)
+
+
+def mesh_sic_module(M):
+    """Modul SiC semipunte 62 mm (clasa CAB760M12HM3): 106 × 62 × 30, bază Cu nichelată, 3 borne M6, pini de comandă."""
+    def mk():
+        bm = bmesh.new()
+        box(bm, (0, 0, 1.5), (106.0, 62.0, 3.0), 0)
+        prism(bm, rrect(94.0, 58.0, 5.0, 5), 3.0, 27.0, 1)
+        prism(bm, rrect(86.0, 50.0, 4.0, 4), 27.0, 30.0, 1)
+        for x in (-30.0, 0.0, 30.0):
+            box(bm, (x, -10.0, 30.6), (16.0, 16.0, 1.2), 2)
+            vs, _ = prism(bm, circle(5.5, 6, 0), 31.2, 36.0, 3); xf(bm, vs, T(x, -10.0, 0))
+        for k in range(4):
+            vs, _ = cyl(bm, 0.6, 30.0, 40.0, 8, 4); xf(bm, vs, T(-36.0 + k * 3.0, 20.0, 0))
+        for x, y in ((-49, -27), (49, -27), (-49, 27), (49, 27)):
+            vs, _ = cyl(bm, 3.2, 3.0, 5.0, 16, 3); xf(bm, vs, T(x, y, 0))
+        return finish(bm, "Modul_SiC", [M["nichel"], M["modul_sic"], M["cupru_cositorit"], M["surub"], M["aur"]],
+                      angle=35, bevel=0.5, bseg=2)
+    return cached("modul_sic", mk)
+
+
+def inverter_meshes(M):
+    """Invertorul SiC în cadrul unității (x = axa motorului, z în sus). Cuva: x -95..115, y ±125, z 205..290."""
+    I = {}
+    def mk_tub():
+        bm = bmesh.new()
+        outer = rrect(210.0, 250.0, 16.0, 6)
+        inner = rrect(198.0, 238.0, 10.0, 6)
+        vs, _ = ring_prism(bm, outer, inner, 205.0, 290.0, 0); xf(bm, vs, T(10.0, 0, 0))
+        vs, _ = prism(bm, outer, 205.0, 211.0, 0); xf(bm, vs, T(10.0, 0, 0))
+        # nervuri exterioare pe pereții lungi
+        for k in range(9):
+            for yy in (-126.5, 126.5):
+                box(bm, (-70.0 + k * 20.0, yy, 250.0), (4.0, 3.0, 70.0), 0)
+        # picioare turnate spre carcasa motorului
+        for x in (-38.0, 38.0):
+            for y in (-92.0, 92.0):
+                prism(bm, [(x - 9 + px, y - 12 + py) for px, py in rrect(18.0, 24.0, 5.0, 4)], 120.0, 206.0, 0)
+        # bosajul conectorului HV pe peretele -x
+        prism(bm, [(-96.0, y) for y in (0,)] and [(x - 102.0, y) for x, y in rrect(16.0, 110.0, 6.0, 4)], 222.0, 272.0, 0)
+        return finish(bm, "Cuva_invertor", [M["alu_turnat"]], angle=30, bevel=1.2, bseg=3)
+    I["cuva"] = cached("cuva_inv", mk_tub)
+    def mk_cold():
+        bm = bmesh.new()
+        vs, _ = prism(bm, rrect(192.0, 232.0, 8.0, 4), 211.0, 219.0, 0); xf(bm, vs, T(10.0, 0, 0))
+        for i in range(17):
+            for j in range(20):
+                x = 10.0 - 88.0 + i * 11.0 + (5.5 if j % 2 else 0.0)
+                y = -105.0 + j * 11.0
+                if x > 10.0 + 90.0:
+                    continue
+                vs, _ = cyl(bm, 2.6, 196.0, 211.2, 10, 1); xf(bm, vs, T(x, y, 0))
+        for y in (-80.0, 80.0):  # racordurile de lichid
+            vs, _ = rlathe(bm, [(0, 0), (8.0, 0), (8.0, 30.0), (9.5, 32.0), (6.5, 40.0), (0, 40.0)], 0.4, 24, 0)
+            xf(bm, vs, T(102.0, y, 214.0) @ Ry(math.pi / 2))
+        return finish(bm, "Placa_rece", [M["alu_periat_x"], M["alu_strunjit"]], angle=35, bevel=0.4, bseg=2)
+    I["placa_rece"] = cached("placa_rece", mk_cold)
+    I["sic"] = mesh_sic_module(M)
+    def mk_cap():
+        bm = bmesh.new()
+        prism(bm, rrect(54.0, 226.0, 4.0, 4), 219.0, 274.0, 0)
+        for y in (-80.0, -40.0, 0.0, 40.0, 80.0):
+            box(bm, (-24.0, y, 276.0), (10.0, 24.0, 4.0), 1)
+        box(bm, (0.0, 0.0, 247.0), (54.4, 120.0, 20.0), 2)  # eticheta galbenă (avertizare HV)
+        return finish(bm, "Condensator_DC_link", [M["condensator"], M["cupru_cositorit"], M["galben"]], angle=35,
+                      bevel=1.0, bseg=3)
+    I["condensator"] = cached("condensator", mk_cap)
+    def mk_bus():
+        bm = bmesh.new()
+        box(bm, (25.0, 0.0, 258.0), (90.0, 216.0, 3.0), 0)
+        box(bm, (25.0, 0.0, 260.3), (94.0, 220.0, 1.6), 1)
+        box(bm, (25.0, 0.0, 262.6), (90.0, 216.0, 3.0), 0)
+        for y in (-70.0, 0.0, 70.0):
+            for x in (-14.0, 16.0):
+                vs, _ = prism(bm, circle(7.0, 6, 0), 264.0, 270.0, 2); xf(bm, vs, T(x, y - 10.0, 0))
+        return finish(bm, "Bare_DC_laminate", [M["cupru_bara"], M["portocaliu"], M["surub"]], angle=35,
+                      bevel=0.5, bseg=2)
+    I["bare_dc"] = cached("bare_dc", mk_bus)
+    def mk_ac():
+        bm = bmesh.new()
+        for y in (-70.0, 0.0, 70.0):
+            pts = [(-40.0, y - 10.0, 252.0), (-62.0, y - 10.0, 252.0), (-72.0, y - 10.0, 242.0), (-72.0, y, 205.0),
+                   (-72.0, y * 0.66, 190.0), (-72.0, y * 0.66, 160.0)]
+            for i in range(len(pts) - 1):
+                p, q = Vector(pts[i]), Vector(pts[i + 1])
+                tube(bm, [p, q], 4.5, 4, 0)
+            box(bm, (-72.0, y, 225.0), (22.0, 34.0, 26.0), 1, 3.0)  # senzor de curent
+        return finish(bm, "Bare_AC_si_senzori", [M["cupru_bara"], M["plastic_negru"]], angle=50, bevel=0.6, bseg=2)
+    I["bare_ac"] = cached("bare_ac", mk_ac)
+    I["driver"] = pcb_mesh(M, "Placa_driver", 96.0, 58.0, 26, 11)
+    I["comanda"] = pcb_mesh(M, "Placa_comanda", 186.0, 222.0, 90, 23)
+    def mk_lid():
+        bm = bmesh.new()
+        vs, _ = prism(bm, rrect(210.0, 250.0, 16.0, 6), 290.0, 296.0, 0); xf(bm, vs, T(10.0, 0, 0))
+        vs, _ = prism(bm, rrect(176.0, 214.0, 12.0, 6), 296.0, 300.0, 0); xf(bm, vs, T(10.0, 0, 0))
+        for k in range(7):
+            box(bm, (10.0, -90.0 + k * 30.0, 301.5), (150.0, 4.0, 3.0), 0)
+        box(bm, (10.0, 0.0, 300.2), (60.0, 40.0, 0.8), 1)
+        for x, y in ((-88, -116), (108, -116), (-88, 116), (108, 116), (10, -116), (10, 116), (-88, 0), (108, 0)):
+            vs, _ = rlathe(bm, [(0, 296.0), (4.5, 296.0), (4.5, 299.5), (0, 299.5)], [0, 0.6, 0.6, 0], 20, 2)
+            xf(bm, vs, T(x, y, 0))
+        return finish(bm, "Capac_invertor", [M["alu_grafit"], M["galben"], M["surub_negru"]], angle=30, bevel=1.0, bseg=3)
+    I["capac"] = cached("capac_inv", mk_lid)
+    def mk_hv():
+        bm = bmesh.new()
+        R = Matrix(((0, 0, -1, 0), (0, 1, 0, 0), (1, 0, 0, 0), (0, 0, 0, 1)))  # z -> -x
+        allv = []
+        v, _ = prism(bm, rrect(100.0, 44.0, 10.0, 5), 110.0, 124.0, 0); allv += v
+        for y in (-24.0, 24.0):
+            v, _ = rlathe(bm, [(0, 124.0), (15.0, 124.0), (15.0, 146.0), (12.0, 150.0), (0, 150.0)], [0, 1.0, 2.0, 1.0, 0], 32, 0)
+            xf(bm, v, T(y, 0, 0)); allv += v
+        xf(bm, allv, T(0, 0, 247.0) @ R)
+        # cablurile HV ies din conector și coboară spre spate
+        for y in (-24.0, 24.0):
+            pts = bezier3((-150.0, y, 247.0), (-200.0, y, 247.0), (-240.0, y * 1.4, 200.0), (-250.0, y * 1.6, 120.0), 14)
+            tube(bm, pts, 9.0, 16, 1)
+        return finish(bm, "Conector_HV_DC", [M["portocaliu"], M["cablu_hv"]], angle=40, bevel=0.8, bseg=2)
+    I["hv"] = cached("conector_hv_dc", mk_hv)
+    return I
+
+
+def build_rear_unit(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0), motor_expl=0.0, side=1):
+    """Unitatea de propulsie spate în cadrul ei: x = axa (spre roată, ieșirea reductorului), z în sus."""
+    root = empty(tag, parent, loc, rot, expl, size=0.3, root=True)
+    root["ansamblu"] = "unitate de propulsie: YM720 + reductor planetar 1:4 (24/24/72, m = 3) + invertor SiC"
+    Rm = M_rot_axis_x_up()
+    build_ym720(root, f"{tag}_motor", rot=Rm, terminal="borne", M=M)
+    G = gear_meshes(M)
+    red = empty(f"{tag}_Reductor", root, rot=Rm, size=0.1)
+    # explodare de-a lungul axei (cadrul reductorului: z = axa)
+    part(f"{tag}_Coroana", G["coroana"], red, expl=(0, 0, 120.0))
+    part(f"{tag}_Soare", G["soare"], red, expl=(0, 0, 250.0))
+    for j in range(GEAR["planets"]):
+        a = math.pi / 2 + TAU * j / 3
+        part(f"{tag}_Satelit_{j + 1}", G["satelit"], red, loc=(72.0 * math.cos(a), 72.0 * math.sin(a), 0),
+             rot=Euler((0, 0, a)), expl=(0.6 * 72.0 * math.cos(a), 0.6 * 72.0 * math.sin(a), 380.0))
+    part(f"{tag}_Portsatelit", G["portsatelit"], red, expl=(0, 0, 500.0))
+    cv = part(f"{tag}_Capac_reductor", G["capac"], red, expl=(0, 0, 620.0))
+    part(f"{tag}_Capac_reductor_suruburi", G["sur_coroana"], cv)
+    fl = part(f"{tag}_Flansa_iesire", G["flansa"], red, expl=(0, 0, 720.0))
+    part(f"{tag}_Flansa_suruburi", G["sur_flansa"], fl)
+    # invertorul: piesele urcă pe z
+    I = inverter_meshes(M)
+    inv = empty(f"{tag}_Invertor", root, size=0.1)
+    part(f"{tag}_Invertor_cuva", I["cuva"], inv)
+    part(f"{tag}_Invertor_conector_HV", I["hv"], inv)
+    part(f"{tag}_Invertor_bare_AC", I["bare_ac"], inv, expl=(0, 0, 40.0))
+    part(f"{tag}_Invertor_placa_rece", I["placa_rece"], inv, expl=(0, 0, 105.0))
+    for k, y in enumerate((-70.0, 0.0, 70.0)):
+        part(f"{tag}_Invertor_modul_SiC_{k + 1}", I["sic"], inv, loc=(-11.0, y, 219.0), expl=(0, 0, 175.0))
+    part(f"{tag}_Invertor_condensator", I["condensator"], inv, loc=(80.0, 0, 0), expl=(0, 0, 215.0))
+    part(f"{tag}_Invertor_bare_DC", I["bare_dc"], inv, expl=(0, 0, 265.0))
+    for k, y in enumerate((-70.0, 0.0, 70.0)):
+        part(f"{tag}_Invertor_driver_{k + 1}", I["driver"], inv, loc=(-15.0, y, 274.0), expl=(0, 0, 315.0))
+    part(f"{tag}_Invertor_placa_comanda", I["comanda"], inv, loc=(10.0, 0, 281.0), expl=(0, 0, 395.0))
+    part(f"{tag}_Invertor_capac", I["capac"], inv, expl=(0, 0, 500.0))
+    return root
+
+
+# ============================================================================================ explodare (drivere)
+EXPLODE_TEXT = '''# explodare.py — generat de media/blender/componente.py
+# Fiecare ansamblu are proprietatea "factor_explodare"; piesele au drivere pe location:
+#   location = asamblat + factor_explodare(ansamblul cel mai apropiat) * explodare
+# Pentru animație: cheiați obiectul ansamblului, ["factor_explodare"].
+import bpy
+
+def set_explodare(nume, f, cadru=None):
+    a = bpy.data.objects[nume]
+    a["factor_explodare"] = float(f)
+    if cadru is not None:
+        a.keyframe_insert(data_path='["factor_explodare"]', frame=cadru)
+    bpy.context.view_layer.update()
+'''
+
+
+def factor_owner(o):
+    p = o.parent
+    while p is not None:
+        if "factor_explodare" in p:
+            return p
+        p = p.parent
+    return None
+
+
+def install_drivers(objs):
+    n = 0
+    for o in objs:
+        if "explodare" not in o:
+            continue
+        e = Vector(o["explodare"])
+        if e.length < 1e-9:
+            continue
+        own = factor_owner(o)
+        if own is None:
+            continue
+        a = Vector(o["asamblat"])
+        for i in range(3):
+            fc = o.driver_add("location", i)
+            d = fc.driver
+            d.type = "SCRIPTED"
+            v = d.variables.new()
+            v.name = "f"
+            v.type = "SINGLE_PROP"
+            v.targets[0].id = own
+            v.targets[0].data_path = '["factor_explodare"]'
+            d.expression = f"{a[i]:.6f} + f * {e[i]:.6f}"
+        n += 1
+    return n
+
+
+def apply_explode(root, f):
+    """Pune factorul și (pentru siguranță) calculează direct pozițiile."""
+    root["factor_explodare"] = float(f)
+    for o in root.children_recursive:
+        if "explodare" in o and factor_owner(o) is not None:
+            own = factor_owner(o)
+            o.location = Vector(o["asamblat"]) + own["factor_explodare"] * Vector(o["explodare"])
+
+
+# ============================================================================================ studio, lumini, camere
+def look_at(o, target, up_axis="Y"):
+    d = Vector(target) - o.location
+    o.rotation_mode = "QUATERNION"
+    o.rotation_quaternion = d.to_track_quat("-Z", up_axis)
+
+
+def area(coll, name, loc, target, size, size_y=None, energy=100.0, color=(1, 1, 1), spread=180.0,
+         shape="RECTANGLE", glossy=True, diffuse=True):
+    ld = bpy.data.lights.new(name, "AREA")
+    ld.shape = shape
+    ld.size = size
+    ld.size_y = size_y if size_y is not None else size
+    ld.energy = energy
+    ld.color = color
+    ld.spread = math.radians(spread)
+    o = bpy.data.objects.new(name, ld)
+    coll.objects.link(o)
+    o.location = Vector(loc)
+    look_at(o, target)
+    o.visible_camera = False
+    o.visible_glossy = glossy
+    o.visible_diffuse = diffuse
+    return o
+
+
+def camera(coll, name, loc, target, lens=50.0, fstop=None, focus=None, shift=(0.0, 0.0)):
+    cd = bpy.data.cameras.new(name)
+    cd.lens = lens
+    cd.sensor_width = 36.0
+    cd.clip_start = 0.02
+    cd.clip_end = 200.0
+    cd.shift_x, cd.shift_y = shift
+    o = bpy.data.objects.new(name, cd)
+    coll.objects.link(o)
+    o.location = Vector(loc)
+    look_at(o, target)
+    if fstop:
+        cd.dof.use_dof = True
+        cd.dof.aperture_fstop = fstop
+        cd.dof.aperture_blades = 7
+        cd.dof.aperture_rotation = math.radians(10)
+        cd.dof.focus_distance = (Vector(focus if focus is not None else target) - Vector(loc)).length
+    return o
+
+
+def cyclorama(coll, name, mat, width=30.0, depth=14.0, height=10.0, radius=3.5, y_wall=6.0, z0=0.0):
+    """Fundal curbat: podea + racordare + perete (normală spre +z / -y)."""
+    bm = bmesh.new()
+    prof = [(-depth, z0)]
+    for k in range(17):
+        a = -math.pi / 2 + (math.pi / 2) * k / 16
+        prof.append((y_wall - radius + radius * math.cos(a) * 1.0 + 0.0, z0 + radius + radius * math.sin(a)))
+    prof.append((y_wall, z0 + height))
+    rows = []
+    for x in (-width / 2, width / 2):
+        rows.append([bm.verts.new((x, y, z)) for y, z in prof])
+    for i in range(len(prof) - 1):
+        bm.faces.new((rows[0][i], rows[1][i], rows[1][i + 1], rows[0][i + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for f in bm.faces:
+        if f.normal.z < -0.1 or f.normal.y > 0.1:
+            f.normal_flip()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me); bm.free()
+    me.materials.append(mat)
+    me.shade_smooth()
+    o = bpy.data.objects.new(name, me)
+    coll.objects.link(o)
+    return o
+
+
+def world(name, color, strength=1.0, top=None):
+    w = bpy.data.worlds.new(name)
+    w.use_nodes = True
+    n, l = w.node_tree.nodes, w.node_tree.links
+    bg = n["Background"]
+    bg.inputs["Strength"].default_value = strength
+    if top is None:
+        bg.inputs["Color"].default_value = (*color, 1)
+    else:  # gradient vertical (jos -> sus), doar pentru reflexii și fundal
+        tc = n.new("ShaderNodeTexCoord")
+        sep = n.new("ShaderNodeSeparateXYZ")
+        l.new(tc.outputs["Generated"], sep.inputs[0])
+        ramp = n.new("ShaderNodeValToRGB")
+        ramp.color_ramp.elements[0].position = 0.45
+        ramp.color_ramp.elements[1].position = 0.75
+        ramp.color_ramp.elements[0].color = (*color, 1)
+        ramp.color_ramp.elements[1].color = (*top, 1)
+        l.new(sep.outputs[2], ramp.inputs["Fac"])
+        l.new(ramp.outputs["Color"], bg.inputs["Color"])
+    return w
+
+
+def studio_mats():
+    sm = {}
+    sm["gri"] = principled("Fundal_gri", (0.42, 0.43, 0.45), 0.0, 0.75)
+    sm["albastru"] = principled("Podea_albastra_lucioasa", (0.035, 0.05, 0.07), 0.0, 0.22, spec=0.5)
+    sm["negru_lucios"] = principled("Podea_neagra_lucioasa", (0.006, 0.006, 0.007), 0.0, 0.16, spec=0.5)
+    sm["masa"] = grain(principled("Masa_aluminiu_periat", (0.25, 0.26, 0.28), 1.0, 0.32, aniso=0.6), 600, 0.05,
+                       stretch=(1, 90, 1))
+    return sm
+
+
+# ============================================================================================ randare
+def setup_render(sc, args, samples, res):
+    sc.render.engine = "CYCLES"
+    cy = sc.cycles
+    if args["gpu"]:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        kind = "OPTIX" if args["optix"] else "CUDA"  # GTX 1060 (Pascal): CUDA sigur; OptiX doar dacă driverul îl suportă
+        try:
+            prefs.compute_device_type = kind
+            prefs.get_devices()
+            for d in prefs.devices:
+                d.use = d.type == kind
+            cy.device = "GPU"
+            print(f"[componente] GPU: {kind}, {[d.name for d in prefs.devices if d.use]}", flush=True)
+        except Exception as ex:  # cade elegant pe CPU
+            print(f"[componente] GPU indisponibil ({ex}); randez pe CPU", flush=True)
+            cy.device = "CPU"
+    else:
+        cy.device = "CPU"
+    cy.samples = samples
+    cy.use_adaptive_sampling = True
+    cy.adaptive_threshold = 0.02 if args["gpu"] else 0.04
+    cy.use_denoising = True
+    cy.denoiser = "OPENIMAGEDENOISE"
+    cy.denoising_input_passes = "RGB_ALBEDO_NORMAL"
+    cy.denoising_prefilter = "ACCURATE"
+    cy.max_bounces = 10
+    cy.diffuse_bounces = 3
+    cy.glossy_bounces = 6
+    cy.transmission_bounces = 6
+    cy.transparent_max_bounces = 8
+    cy.caustics_reflective = False
+    cy.caustics_refractive = False
+    cy.blur_glossy = 0.6
+    cy.sample_clamp_indirect = 8.0
+    cy.use_light_tree = True
+    sc.render.resolution_x, sc.render.resolution_y = res
+    sc.render.resolution_percentage = 100
+    sc.render.film_transparent = False
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGB"
+    sc.render.image_settings.color_depth = "8"
+    sc.render.image_settings.compression = 90
+    sc.view_settings.view_transform = "AgX"
+    sc.view_settings.look = "AgX - Punchy"
+    sc.view_settings.exposure = 0.0
+    sc.render.use_persistent_data = False
+
+
+def setup_compositor(sc, bloom=0.5, threshold=1.0, size=7, fog=0.0, vignette=0.25, dispersion=0.0):
+    sc.use_nodes = True
+    nt = sc.node_tree
+    for nd in list(nt.nodes):
+        nt.nodes.remove(nd)
+    rl = nt.nodes.new("CompositorNodeRLayers")
+    cur = rl.outputs["Image"]
+    if bloom > 0:
+        g = nt.nodes.new("CompositorNodeGlare")
+        g.glare_type = "BLOOM"
+        g.quality = "HIGH"
+        g.mix = bloom - 1.0  # -1 = doar imaginea, 0 = jumătate
+        g.threshold = threshold
+        g.size = size
+        nt.links.new(cur, g.inputs["Image"])
+        cur = g.outputs["Image"]
+    if fog > 0:
+        g2 = nt.nodes.new("CompositorNodeGlare")
+        g2.glare_type = "FOG_GLOW"
+        g2.quality = "HIGH"
+        g2.mix = fog - 1.0
+        g2.threshold = threshold * 1.5
+        g2.size = 8
+        nt.links.new(cur, g2.inputs["Image"])
+        cur = g2.outputs["Image"]
+    if dispersion > 0:
+        ld = nt.nodes.new("CompositorNodeLensdist")
+        ld.inputs["Dispersion"].default_value = dispersion
+        ld.use_fit = True
+        nt.links.new(cur, ld.inputs["Image"])
+        cur = ld.outputs["Image"]
+    if vignette > 0:
+        em = nt.nodes.new("CompositorNodeEllipseMask")
+        em.width = 1.15
+        em.height = 1.25
+        bl = nt.nodes.new("CompositorNodeBlur")
+        bl.filter_type = "GAUSS"
+        bl.use_relative = True
+        bl.factor_x = bl.factor_y = 0.35
+        bl.size_x = bl.size_y = 200
+        nt.links.new(em.outputs["Mask"], bl.inputs["Image"])
+        mr = nt.nodes.new("CompositorNodeMapRange")
+        mr.inputs["To Min"].default_value = 1.0 - vignette
+        mr.inputs["To Max"].default_value = 1.0
+        nt.links.new(bl.outputs["Image"], mr.inputs["Value"])
+        mx = nt.nodes.new("CompositorNodeMixRGB")
+        mx.blend_type = "MULTIPLY"
+        nt.links.new(cur, mx.inputs[1])
+        nt.links.new(mr.outputs["Value"], mx.inputs[2])
+        cur = mx.outputs["Image"]
+    co = nt.nodes.new("CompositorNodeComposite")
+    nt.links.new(cur, co.inputs["Image"])
+
+
+# ============================================================================================ cadre
+SHOT = {}  # nume -> dict(coll_asm, studio, camera, world, explode, samples, comp)
+
+
+def collection_visibility(keep):
+    vl = bpy.context.view_layer
+    for lc in vl.layer_collection.children:
+        lc.exclude = lc.name not in keep
+
+
+def M_rot_axis_x_up():
+    """Cadrul motorului (z = axa, +x = borne) -> lume: axa pe +X, bornele în sus (+Z)."""
+    return Matrix(((0, 0, 1), (0, -1, 0), (1, 0, 0)))
+
+
+def shot_motor_explodat(M, SM):
+    new_collection("A_motor_explodat")
+    root = build_ym720(None, "YM720", rot=Matrix.Rotation(math.radians(9), 3, 'Y') @ M_rot_axis_x_up(), M=M)
+    st = new_collection("S_motor_explodat")
+    w = world("W_negru", (0.0, 0.0, 0.0), 1.0)
+    # lumini: softbox mare sus-stânga, benzi de contur în spate, bandă laterală, umplere slabă
+    area(st, "L_cheie", (-0.6, -1.1, 1.5), (0.0, 0.0, 0.0), 1.8, 0.7, 120.0, (1.0, 0.98, 0.96), 75)
+    area(st, "L_contur_sus", (0.3, 1.3, 1.2), (0.0, 0.0, 0.0), 2.6, 0.18, 160.0, (0.92, 0.96, 1.0), 35)
+    area(st, "L_contur_jos", (-0.2, 1.4, -0.7), (0.0, 0.0, 0.0), 2.6, 0.18, 90.0, (1.0, 0.97, 0.94), 35)
+    area(st, "L_lateral_dr", (1.9, -0.4, 0.4), (0.0, 0.0, 0.0), 0.25, 1.6, 90.0, (1.0, 0.95, 0.9), 40)
+    area(st, "L_lateral_st", (-1.9, -0.2, 0.2), (0.0, 0.0, 0.0), 0.25, 1.6, 60.0, (0.9, 0.95, 1.0), 40)
+    area(st, "L_umplere", (0.2, -2.2, -0.2), (0.0, 0.0, 0.0), 2.0, 1.0, 12.0, (1, 1, 1), 120)
+    cam = camera(st, "C_motor_explodat", (-0.80, -1.42, 0.44), (0.03, 0.0, -0.01), 50.0, 8.0, (-0.08, 0, 0))
+    SHOT["motor_explodat"] = dict(colls=["A_motor_explodat", "S_motor_explodat"], cam=cam, world=w,
+                                  roots=[(root, 1.0)], samples=40, comp=dict(bloom=0.0, threshold=1.2, vignette=0.3))
+
+
+def add_cutaway(root, M, angle_deg=0.0):
+    """Sfertul tăiat (ca în 4.webp): o cutie-cuțit în cadranul x>0, y>0 rotit cu angle_deg, de la z = -1 în față.
+    Statorul (miezuri, bobine) rămâne întreg, deci segmentele apar ca în secțiunea YASA."""
+    bm = bmesh.new()
+    box(bm, (300.0, 300.0, 150.0), (600.0, 600.0, 302.0))
+    me = finish(bm, "Cutit_sectiune", [M["alu_taiat"]], smooth=False)
+    cut = part(root.name + "_cutit", me, root, rot=Euler((0, 0, math.radians(angle_deg))))
+    cut.hide_render = True
+    cut.display_type = "WIRE"
+    names = ["_Capac_fata", "_Capac_fata_suruburi", "_Simering", "_Rotor_fata_disc", "_Rotor_fata_suruburi",
+             "_Rotor_fata_magneti", "_Arbore", "_Stator_butuc", "_Rulment_fata", "_Carcasa", "_Stator_inel_izolatie"]
+    for nm in names:
+        o = bpy.data.objects.get(root.name + nm)
+        if o is None:
+            continue
+        md = o.modifiers.new("Sectiune", "BOOLEAN")
+        md.operation = "DIFFERENCE"
+        md.solver = "EXACT"
+        md.object = cut
+        md.use_self = True
+        md.use_hole_tolerant = True
+        md.material_mode = "INDEX"
+    return cut
+
+
+def shot_motor_sectiune(M, SM):
+    new_collection("A_motor_sectiune")
+    # axa motorului spre cameră-stânga, bornele spre dreapta (ca în 4.webp)
+    R = Euler((math.radians(90), 0, math.radians(-50))).to_matrix() @ Euler((0, 0, math.radians(0))).to_matrix()
+    root = build_ym720(None, "YM720_sectiune", loc=(0, 0, 186.0), rot=R, M=M)
+    add_cutaway(root, M, angle_deg=38.0)
+    st = new_collection("S_motor_sectiune")
+    cyclorama(st, "Fundal_gri", SM["gri"], 16.0, 8.0, 8.0, 2.5, 3.5)
+    w = world("W_gri", (0.16, 0.165, 0.17), 1.0)
+    area(st, "L_cheie", (-1.2, -1.4, 1.9), (0.0, 0.0, 0.2), 2.2, 1.4, 700.0, (1.0, 0.98, 0.96), 90)
+    area(st, "L_umplere", (1.6, -1.6, 0.6), (0.0, 0.0, 0.2), 1.6, 1.6, 140.0, (0.95, 0.97, 1.0), 120)
+    area(st, "L_contur", (0.9, 1.1, 1.3), (0.0, 0.0, 0.2), 2.4, 0.25, 500.0, (1.0, 1.0, 1.0), 45)
+    area(st, "L_fundal", (0.0, 2.4, 2.6), (0.0, 3.5, 0.5), 3.0, 1.5, 400.0, (1.0, 1.0, 1.0), 120, diffuse=True)
+    cam = camera(st, "C_motor_sectiune", (-0.62, -1.38, 0.42), (0.0, 0.0, 0.19), 70.0, 5.6, (0.0, -0.02, 0.2))
+    SHOT["motor_sectiune"] = dict(colls=["A_motor_sectiune", "S_motor_sectiune"], cam=cam, world=w,
+                                  roots=[(root, 0.0)], samples=40, comp=dict(bloom=0.15, threshold=1.5, vignette=0.18))
+
+
+def shot_unitate_spate(M, SM):
+    new_collection("A_unitate_spate")
+    root = build_rear_unit(None, "Unitate_spate", M, rot=Euler((0, 0, math.radians(0))))
+    st = new_collection("S_unitate_spate")
+    w = world("W_negru_us", (0.0, 0.0, 0.0), 1.0)
+    floor = cyclorama(st, "Podea_neagra", SM["negru_lucios"], 20.0, 10.0, 8.0, 3.0, 6.0, z0=-0.20)
+    area(st, "L_cheie", (-0.4, -1.3, 2.0), (0.25, 0.0, 0.25), 2.0, 0.9, 160.0, (1.0, 0.98, 0.96), 75)
+    area(st, "L_contur_sus", (0.6, 1.6, 1.6), (0.25, 0.0, 0.3), 3.0, 0.2, 260.0, (0.92, 0.96, 1.0), 35)
+    area(st, "L_contur_st", (-1.6, 1.0, 0.6), (0.2, 0.0, 0.3), 0.2, 2.0, 160.0, (1.0, 0.96, 0.92), 35)
+    area(st, "L_lateral_dr", (2.2, -0.6, 0.6), (0.3, 0.0, 0.3), 0.3, 1.8, 150.0, (1.0, 0.95, 0.9), 40)
+    area(st, "L_umplere", (0.0, -2.4, 0.3), (0.2, 0.0, 0.2), 2.0, 1.0, 18.0, (1, 1, 1), 120)
+    cam = camera(st, "C_unitate_spate", (-0.95, -1.55, 1.05), (0.26, 0.0, 0.26), 45.0, 7.0, (0.15, 0.0, 0.2))
+    SHOT["unitate_spate"] = dict(colls=["A_unitate_spate", "S_unitate_spate"], cam=cam, world=w,
+                                 roots=[(root, 1.0)], samples=40, comp=dict(bloom=0.0, threshold=1.2, vignette=0.3))
+
+
+SHOT_BUILDERS = {
+    "motor_explodat": shot_motor_explodat,
+    "motor_sectiune": shot_motor_sectiune,
+    "unitate_spate": shot_unitate_spate,
+}
+
+
+def render_shot(sc, name, args):
+    s = SHOT[name]
+    collection_visibility(set(s["colls"]))
+    sc.world = s["world"]
+    sc.camera = s["cam"]
+    for root, f in s["roots"]:
+        apply_explode(root, args["explode"] if args["explode"] is not None else f)
+    sc.frame_set(1)
+    res = args["res"] or (960, 540)
+    samples = args["samples"] or (max(256, s["samples"] * 4) if args["gpu"] else s["samples"])
+    setup_render(sc, args, samples, res)
+    setup_compositor(sc, **s["comp"])
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    sc.render.filepath = os.path.join(PREVIEW_DIR, f"{name}{args['suffix']}.png")
+    print(f"[componente] randez {name} {res[0]}x{res[1]} @ {samples} spp -> {sc.render.filepath}", flush=True)
+    bpy.ops.render.render(write_still=True)
+
+
+def main():
+    args = parse_args()
+    sc = reset_scene()
+    M = build_materials(args["glow"])
+    SM = studio_mats()
+    shots = args["shots"] or list(ALL_SHOTS)
+    for s in shots:
+        if s in SHOT_BUILDERS:
+            SHOT_BUILDERS[s](M, SM)
+    n = install_drivers(bpy.data.objects)
+    print(f"[componente] {len(bpy.data.objects)} obiecte, {n} piese cu driver de explodare", flush=True)
+    txt = bpy.data.texts.new("explodare.py")
+    txt.write(EXPLODE_TEXT)
+    if args["save"] and set(shots) >= set(SHOT_BUILDERS):
+        os.makedirs(BUILD_DIR, exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH, compress=True)
+        print(f"[componente] salvat {BLEND_PATH}", flush=True)
+    for s in args["shots"]:
+        if s in SHOT:
+            render_shot(sc, s, args)
+    # după randare: ansamblurile înapoi asamblate, toate colecțiile vizibile
+    collection_visibility({c.name for c in bpy.data.collections})
+
+
+if __name__ == "__main__":
+    main()

@@ -388,14 +388,29 @@ def interp_lim(xp, fp, x):
 def sarcina_vehicul(S, M, T):
     C2, Vh = S["C2"], S["V"]
     N, k_rd, r = T["N"], T["k_rd"], C2["r"]
-    V = {}
-    V["J"] = M["J_rotor"] + Vh["M"] * r ** 2 / (N * k_rd ** 2)
+    eta = T["eta_rd"]
     Ff = C2["mu_f"] * Vh["M"] * C2["g"] * math.cos(C2["alpha"])
-    V["a0"] = Ff * r / (N * k_rd * T["eta_rd"])
-    V["a2"] = 0.5 * C2["rho"] * Vh["S"] * Vh["Cx"] * (r / k_rd) ** 2 * r / (N * k_rd * T["eta_rd"])
+    V = dict(eta_rd=eta, J_rotor=M["J_rotor"], J_veh=Vh["M"] * r ** 2 / (N * k_rd ** 2), b0=Ff * r / (N * k_rd),
+             b2=0.5 * C2["rho"] * Vh["S"] * Vh["Cx"] * (r / k_rd) ** 2 * r / (N * k_rd))
+    V["J"] = V["J_rotor"] + V["J_veh"] / eta
+    V["J_rec"] = V["J_rotor"] + V["J_veh"] * eta
+    V["a0"] = V["b0"] / eta
+    V["a2"] = V["b2"] / eta
     V["T_ad"] = S["R2"]["Fa"] * r / (N * k_rd * T["eta_rd"])
     V["W_vmax"] = Vh["vmax"] * k_rd / r
     return V
+
+
+# ---------------------------------------------------------------- acceleratie_arbore.m
+def acceleratie_arbore(V, T_ax, T_fm, W):
+    """Accelerația arborelui cu pierderile reductorului: tracțiune (T_arb >= 0) sau recuperare (T_arb < 0)."""
+    b = V["b0"] * (W > 0) + V["b2"] * W ** 2
+    dW = (T_ax + (T_fm - b) / V["eta_rd"]) / V["J"]
+    T_s = b / V["eta_rd"]
+    if T_ax - V["J_rotor"] * dW < 0:
+        dW = (T_ax + (T_fm - b) * V["eta_rd"]) / V["J_rec"]
+        T_s = b * V["eta_rd"]
+    return dW, T_s
 
 
 # ---------------------------------------------------------------- simulare_curent_foc.m (A)
@@ -429,8 +444,7 @@ def simulare_curent_foc(S, M, P, T):
         diq = (vq - Rs * iq - we * (Ld * id_ + psi)) / Lq
         T_em = 1.5 * pp * (psi * iq + (Ld - Lq) * id_ * iq)
         T_fv = (T_m0 + F_m * W) * (W > 0)
-        T_s = a0 * (W > 0) + a2 * W ** 2
-        dW = (T_em - T_fv - T_s) / J
+        dW, _ = acceleratie_arbore(V, T_em - T_fv, 0.0, W)
         if W <= 0 and dW < 0:
             dW = 0.0
         return [did, diq, dzd, dzq, dW], [vd, vq, U, T_em, iq_ref, float(sat)]
@@ -467,8 +481,7 @@ def simulare_accelerare(S, M, P, T, K):
         W = x[0]
         Te = interp_lim(W_el, T_el, W)
         T_ax = min([T_ad, M_max, P_lim / max(W, 1e-6), Te])
-        T_s = a0 * (W > 0) + a2 * W ** 2
-        dW = (T_ax - T_s) / J
+        dW, T_s = acceleratie_arbore(V, T_ax, 0.0, W)
         if W <= 0 and dW < 0:
             dW = 0.0
         return [dW], [T_ax, T_s]
@@ -533,8 +546,7 @@ def simulare_ciclu(S, M, P, T, K):
             dzw = 0.0
         T_ax = max(Tref, -T_rec)
         T_fm = Tref - T_ax
-        T_s = a0 * (W > 0) + a2 * W ** 2
-        dW = (T_ax + T_fm - T_s) / J
+        dW, T_s = acceleratie_arbore(V, T_ax, T_fm, W)
         if W <= 0 and dW < 0:
             dW = 0.0
         return [dW, dzw], [Tref, T_ax, T_fm, T_s]

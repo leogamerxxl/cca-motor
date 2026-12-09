@@ -1,6 +1,7 @@
 function B = simulare_accelerare(S, Mc, P, T, K)
 %SIMULARE_ACCELERARE Simularea B: accelerarea la maxim a vehiculului, 0 -> v_max, cu un PMSM pe 1/N din vehicul.
-%   Partea mecanică se integrează cu RK4:  J dW/dt = T_ax - a0 - a2*W^2  (SARCINA_VEHICUL).
+%   Partea mecanică se integrează cu RK4:  J dW/dt = T_ax - a0 - a2*W^2, J = J_rotor + J_veh/eta_rd (SARCINA_VEHICUL,
+%   ACCELERATIE_ARBORE: la tracțiune pierderile reductorului cresc și inerția vehiculului văzută de motor).
 %   Cuplul la arbore cerut de comanda vectorială este cel mai mic dintre:
 %     - cuplul care folosește toată aderența (P2), T_ad;
 %     - M_max și puterea sistemului P_lim/W (bateria și DC-DC-ul sunt dimensionate pentru P_max din P2);
@@ -34,8 +35,7 @@ function [dx, y] = derivata_acc(~, x, V, Q)
 W = x(1);
 T_el = interp1(Q.W_el, Q.T_el, min(max(W, Q.W_el(1)), Q.W_el(end)));
 T_ax = min([Q.T_ad, Q.M_max, Q.P_lim / max(W, 1e-6), T_el]);
-T_s = V.a0 * (W > 0) + V.a2 * W^2;
-dW = (T_ax - T_s) / V.J;
+[dW, T_s] = acceleratie_arbore(V, T_ax, 0, W);
 if W <= 0 && dW < 0, dW = 0; end
 dx = dW;
 y = [T_ax, T_s];
