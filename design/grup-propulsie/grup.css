@@ -173,13 +173,13 @@
   --gp-hv: #c8561c;
   --gp-hv-shine: #e07a3c;
   --gp-hv-shade: #8f3a10;
-  --gp-flow-ink: #ffe2c4;
+  --gp-flow-ink: #fff4e8;
 }
 [data-theme="light"] .gp {
   --gp-hv: #f08a3e;
   --gp-hv-shine: #ffb37a;
   --gp-hv-shade: #d06a22;
-  --gp-flow-ink: #ffffff;
+  --gp-flow-ink: #3a1503;
 }
 .gp-hv .tb-body { fill: var(--gp-hv); }
 .gp-hv .tb-shine { fill: var(--gp-hv-shine); }
@@ -191,9 +191,9 @@
 .gp-flow {
   fill: none;
   stroke: var(--gp-flow-ink);
-  stroke-width: 0.9;
+  stroke-width: 1.05;
   stroke-linecap: round;
-  stroke-dasharray: 1.6 7.4;
+  stroke-dasharray: 3.6 5.4;
   stroke-dashoffset: calc((var(--o) - var(--f, 0)) * 1px);
   opacity: var(--a, 0);
   pointer-events: none;

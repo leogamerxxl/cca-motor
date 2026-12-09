@@ -34,10 +34,14 @@
     },
     "sursa_eta": "Wolfspeed CRD-60DD12N (ridicător SiC intercalat, 99,5 % vârf) și Ni et al., IEEE TPEL 35(6) 2020 (convertor SiC de 100 kW cu condensatoare comutate, 97,4 % la 100 kW); ipoteza 98 % este între ele"
   },
-  "chopper": {
-    "f_pwm_Hz": 10000,
-    "modulatie": "unipolara",
-    "sursa_f_pwm": "Reiter et al., PWM Dead Times in Automotive Traction Inverters, IET Power Electronics 2026 (Infineon), p.1-2: 'typical automotive switching frequencies of 10 kHz' – https://www.infineon.com/assets/row/public/documents/10/54/iet-power-electronics-2026-reiter--pwm-dead-times-in-automotive-traction-inverters-using-igbt-sic-mosfet-or-si-sic.pdf"
+  "invertor": {
+    "topologie": "punte trifazată: 3 semipunți SiC (câte un modul pe fază, același modul ca la DC-DC: dcdc.modul), un invertor pe motor",
+    "modulatie": "sinusoidală cu injecție min-max (echivalentă cu SVPWM), purtătoare triunghiulară simetrică, referința eșantionată o dată pe perioada de comutație",
+    "esantioane_pe_perioada_el": 12,
+    "ondulatie_n_unghi": 180,
+    "ondulatie_n_tensiune": 41,
+    "sursa_f_pwm": "alegere de proiectare: comanda vectorială discretă primește cel puțin 12 eșantioane pe perioada electrică la n_max (aceeași regulă ca simulink/parametri_tractiune.m). Pentru comparație, frecvența tipică a invertoarelor auto este 10 kHz: Reiter et al., PWM Dead Times in Automotive Traction Inverters, IET Power Electronics 2026 (Infineon), p.1-2 – https://www.infineon.com/assets/row/public/documents/10/54/iet-power-electronics-2026-reiter--pwm-dead-times-in-automotive-traction-inverters-using-igbt-sic-mosfet-or-si-sic.pdf",
+    "ipoteze_pierderi": "conducție: R_DS(on) la 175 °C (dcdc.modul), comandă sincronă (curentul invers trece prin canal), timp mort neglijat; comutație: E_on + E_off din fișa modulului, scalate liniar cu U_dc și |i|, cu media lui |i| pe perioada electrică 2/π·I_vârf; nu sunt incluse separat recuperarea diodei, driverele și conductoarele"
   },
   "incarcator": {
     "P_AC_W": 22000,
@@ -109,6 +113,11 @@
       "Kp_R": 0.2,
       "tau_filtru_s": 0.0001,
       "tau_filtru_I_s": 0.002
+    },
+    "invertor": {
+      "pasi_pe_perioada_pwm": 1000,
+      "perioade_el": 2,
+      "salvare": 5
     }
   }
 }

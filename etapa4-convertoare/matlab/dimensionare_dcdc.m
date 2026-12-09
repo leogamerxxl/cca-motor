@@ -6,18 +6,20 @@ function D = dimensionare_dcdc(S)
 %     bobina:     dI_L = U_bat * D / (L * f_s)    (maximă pentru U_bat = U_dc/2 sau la marginea domeniului)
 %     condensator: dU_dc = I_dc * D / (C * f_s)   (o fază echivalentă – estimare acoperitoare)
 
-M = S.M;  T = S.T;  B = S.B;  cv = S.cv.dcdc;  cel = S.cel;
+T = S.T;  B = S.B;  cv = S.cv.dcdc;  cel = S.cel;
 D.U_dc = T.U_conv;
 D.U_bat_min = B.U_min;  D.U_bat_max = B.U_max;  D.U_bat_nom = B.U_nom;
 D.R_bat = B.Ns * cel.R_dc_mOhm * 1e-3 / B.Np;
 D.f_s = cv.f_s_Hz;  D.N_faze = cv.N_faze;
 
-% puterea cerută în circuitul intermediar în punctul de putere maximă (100 km/h, limita de aderență)
+% puterea cerută în circuitul intermediar în punctul de putere maximă (100 km/h, limita de aderență);
+% randamentul motorului din modelul PMSM d-q al etapei 3 (PUNCT_PMSM)
 W = T.n_m_Va * 2*pi / 60;
 D.T_motor_Pmax = T.P_nec_max / (T.N * W);
-L = punct_functionare(M, W, D.T_motor_Pmax);
+L = punct_pmsm(S.M, S.Pm, W, D.T_motor_Pmax);
 D.eta_motor_Pmax = L.eta;
 D.P1_motor_Pmax = L.P1;
+D.I_motor_Pmax = L.I;                               % curentul de fază al motorului (vârf)
 D.P_dc_max = T.N * L.P1 / cv.eta_invertor;          % puterea absorbită din circuitul intermediar
 D.P_bat_max = D.P_dc_max / cv.eta_dcdc_ipoteza;      % puterea cerută bateriei
 

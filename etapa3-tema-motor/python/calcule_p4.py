@@ -88,7 +88,8 @@ def iesire(R):
              caracteristici=dict(U_dc=K["U_dc"], n_b=K["n_b"], n_lim=K["n_lim"], T_el_nmax=list(K["T_el"][:, -1]),
                                  n_baza_anv=K["n_baza_anv"], T_baza_anv=K["T_baza_anv"], id_min_anv=K["id_min_anv"],
                                  I_max_anv=K["I_max_anv"], P_el_max=K["P_el_max"], cota_anv=K["cota_anv"],
-                                 T_el_esant=list(K["T_el"][0, [9, 49, 99]])),
+                                 T_el_esant=list(K["T_el"][0, [9, 49, 99]]), E_nmax=K["E_nmax"],
+                                 E_nmax_linie=K["E_nmax_linie"]),
              sarcina=R["V"])
     o["sim"] = dict(A={k: v for k, v in R["A"].items() if k not in SERII_A},
                     B={k: v for k, v in R["B"].items() if k not in SERII_B},
@@ -449,6 +450,35 @@ def tabele(R, nr_comp=None):
         f"| nominal (rulare cu v_max) | {ro(T['P_rn']/1e3, 1)} kW | {ro(T['n_rn'], 0)} rot/min | {ro(T['M_rn'], 1)} Nm | v_max = {ro(S['R2']['vmax']*3.6, 1)} km/h; P = M·Ω |",
         f"| maxim | {ro(T['P_rmax']/1e3, 1)} kW (la 100 km/h, {ro(T['n_r_Va'], 0)} rot/min) | {ro(T['n_rmax'], 0)} rot/min (turația maximă, la v_max) | {ro(T['M_rmax'], 1)} Nm (limita de aderență) | P_rmax și M_rmax la accelerarea 0–100 km/h; n_rmax este alt punct |",
     ])
+    C2 = S["C2"]
+    tb["tema_text"] = "\n".join([
+        "- Mărimile mașinii sunt **calculate din cerințele vehiculului** (P2: P_max este puterea la arborii motoarelor la "
+        "100 km/h, cu accelerația limitată de aderență; P_n este puterea la v_max; coloana „Cerut pe motor”) și **date de "
+        "producător** (catalogul YASA). Ele sunt corelate prin reductorul ales liber: turația motoarelor la v_max rămâne sub "
+        "n_max, cu o rezervă pentru creșterea razei roții la viteză mare.",
+        f"- **U_n = {ro(M['U_dc'], 0)} V** este tensiunea magistralei DC, menținută de convertorul DC-DC bidirecțional (bateria are "
+        f"{ro(B['U_min'], 0)}–{ro(B['U_max'], 0)} V, vezi etapa 4). Invertorul poate da motorului cel mult V_m = "
+        f"{ro(Pm['V_m'], 1)} V vârf pe fază.",
+        "- **I_n și I_max** sunt curenți de fază ai PMSM, în valori de vârf, ca în modelul d-q (valoarea efectivă este "
+        "vârf/√2). I_n este curentul i_q la punctul nominal, cu i_d = 0. I_max = M_max/K_t este limita de curent a comenzii "
+        "vectoriale. Curenții de fază nu se adună între motoare și nu sunt curentul din magistrala DC.",
+        f"- **Limita de putere a sistemului:** bateria și DC-DC-ul sunt dimensionate pentru P_max din P2 "
+        f"({ro(T['P_nec_max']/1e3, 0)} kW la arborii motoarelor), nu pentru suma puterilor de vârf ale motoarelor "
+        f"({ro(N*M['P_max']/1e3, 0)} kW). De aceea comanda de cuplu este limitată și la P_max/(3·Ω) pe motor, adică "
+        f"{ro(T['P_lim_motor']/1e3, 1)} kW (§ 9).",
+        "- Bateria (W_bat) este cea dimensionată în P3 cu celule Molicel P50B (etapa 2).",
+    ])
+    F_ad_fata = C2["mu_a"] * T["f_fata_fr"] * S["V"]["M"] * C2["g"]
+    T_fata_ad = F_ad_fata * C2["r"] * T["eta_rd"] / T["k_rd"]
+    tb["confirmari_text"] = (
+        f"Repartiția cuplului pe punți ține cont de transferul de sarcină: la accelerare f_față = 0,5 − (a/g)·(h/L) = "
+        f"{ro(T['f_fata'], 3)}, la frânare f_față = 0,5 + (a/g)·(h/L) = {ro(T['f_fata_fr'], 3)} (h/L = {ro(ip['h_L'], 2)}, "
+        "ipotezele din etapa 2). La accelerare motorul din față și cele din spate au rezervă de cuplu. La frânarea cu "
+        "decelerația din P3, motorul din față nu poate prelua toată forța pe care o permite aderența punții față (ar trebui "
+        f"≈ {ro(T_fata_ad, 0)} Nm, față de M_max = {ro(M['M_max'], 0)} Nm), iar puntea spate este limitată de aderență. Frânarea "
+        "recuperativă acoperă deci doar o parte din forța necesară; restul îl preia frâna mecanică. În simulări cuplul este "
+        "împărțit egal între cele 3 motoare (fiecare antrenează 1/3 din vehicul). Forța totală este aceeași, dar la accelerare "
+        f"motorul din față are un cuplu (deci un i_q) cu ≈ {ro(100*(T['M_nec_fata']/T['Mm_max_nec']-1), 0)} % mai mare.")
     tb["confirmari"] = "\n".join([
         "| Confirmare | Condiție | Valori | Rezultat |",
         "|---|---|---|---|",
@@ -551,7 +581,7 @@ def tabele(R, nr_comp=None):
         f"- La {ro(K['U_dc'][0], 0)} V curentul și tensiunea permit mai mult decât catalogul pe toată plaja de turații: cel mai mic "
         f"raport T_el/T_catalog este {ro(K['cota_anv'], 4)}, iar puterea maximă permisă de curent și tensiune este "
         f"{ro(K['P_el_max']/1e3, 0)} kW, față de P_max = {ro(M['P_max']/1e3, 0)} kW. Peste viteza de colț limita este deci "
-        "puterea din catalog (termică), nu invertorul.",
+        "puterea din catalog, nu curentul sau tensiunea invertorului.",
         f"- Pe anvelopa din catalog slăbirea de câmp începe la {ro(K['n_baza_anv'], 0)} rot/min (la {ro(K['T_baza_anv'], 0)} Nm). "
         f"De acolo i_d scade până la {ro(K['id_min_anv'], 0)} A la n_max; |i| rămâne sub {ro(K['I_max_anv'], 1)} A.",
         f"- Cu o tensiune mai mică viteza de bază scade aproape proporțional. Cu bateria legată direct "
@@ -689,8 +719,14 @@ def tabele(R, nr_comp=None):
         f"{ro(pal3['W_bat_nec']/3.6e6, 1)} kWh. Cu puntea față decuplată rezerva este {ro(100*pal[2]['rezerva'], 1)} %, cu un singur "
         f"motor {ro(100*pal[1]['rezerva'], 1)} %. Decuplarea motoarelor nefolosite la sarcină mică este deci o cerință a temei. "
         f"Varianta cealaltă, mărirea bateriei la {Np_nec} ramuri în paralel ({ro(W_nou/3.6e6, 1)} kWh), ar duce pachetul la "
-        f"≈ {ro(m_nou, 0)} kg, {ro(100*m_nou/S['V']['M'], 1)} % din masa vehiculului.",
+        f"≈ {ro(m_nou, 0)} kg, {ro(100*m_nou/S['V']['M'], 1)} % din masa vehiculului"
+        + (f", peste limita de {ro(100*S['C2']['k_masa_bat'], 0)} % din P3." if m_nou / S['V']['M'] > S['C2']['k_masa_bat'] else "."),
     ])
+    tb["limitari"] = (
+        f"- La n_max t.e.m. a magneților este ω_e·ψ = {ro(K['E_nmax'], 0)} V vârf pe fază, adică ≈ {ro(K['E_nmax_linie'], 0)} V "
+        f"între faze, ≈ {ro(K['E_nmax_linie']/M['U_dc'], 1)}·U_dc. La o oprire a invertorului la viteză mare este nevoie de o "
+        "protecție (de exemplu scurtcircuit activ al înfășurărilor), ca tensiunea indusă să nu depășească tensiunea "
+        "tranzistoarelor.")
     if nr_comp:
         tb["comparatie"] = (f"Implementarea Python (python/model_p4.py) refăcută independent de MATLAB/Octave: {nr_comp[0]} mărimi comparate, "
                             f"{len(nr_comp[1])} diferențe peste toleranța relativă 10⁻⁶.")

@@ -1,3 +1,5 @@
+> **Copie înghețată** a README-ului vechi al etapei 3 (echivalentul MCC). Nu mai este actualizată și nu este folosită de niciun rezultat; unele linkuri spre fișiere nu mai funcționează. Varianta actuală, cu PMSM: [`../../../etapa3-tema-motor`](../../../etapa3-tema-motor/README.md).
+
 # Etapa 3 – Tema de proiect (P4) și modelul mașinii electrice (curs C3)
 
 Calculele cerute în suportul **CCA – Proiect P4** (tema de proiect și schema bloc) și în cursul **C3 – MCC**

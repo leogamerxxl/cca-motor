@@ -201,6 +201,11 @@ export const ro = (value, digits = 0) => {
 // 1 unitate = 10 mm. x înainte, y spre stânga mașinii (partea dinspre cititor), z în sus; z = 0 e fața bancului.
 // Ce nu e publicat e ALES plauzibil și folosit consecvent: ecartamentele, garda la sol, cutiile convertoarelor,
 // cotele șasiului, ale brațelor și ale cablurilor.
+// Așezarea (ALEASĂ, nepublicată): BDU-ul stă în locul celui de-al 20-lea modul, în rândul din față, partea dreaptă,
+// ca în figura 6 (deci capacul are 19 nervuri de modul); DC-DC-ul de 800 V pe tava din față, partea dreaptă; DC-DC-ul
+// auxiliar și bateria de 12 V pe o tavă în colțul din față-dreapta; cele două invertoare spate (câte unul pe motor,
+// legate printr-o punte de bare DC) pe o placă între pachet și motoare; ieșirea încărcătorului intră printr-o cutie
+// de joncțiune în spatele capacului, legată în pachet după contactoarele principale ale BDU.
 export const U = 10;
 export const GEOM = {
   axleF: CAR.wheelbase / 2 / U, // 152
@@ -219,7 +224,7 @@ export const GEOM = {
 };
 
 // ---------------------------------------------------------------- texte
-export function sayings() {
+export function sayings({ parts = 10, moved = 7 } = {}) {
   const L = launch();
   const B = braking();
   const per = pAxleMax() / 1000 / MOTOR.count;
@@ -227,7 +232,7 @@ export function sayings() {
     t100: L.t100,
     tStop: B.t0,
     rest: `${ro(PACK.kwh, 1)} kWh · ${PACK.vNom} V → ${DCDC.bus} V · 3 × ${MOTOR.name} · ${ro(pAxleMax() / 1000, 1)} kW la axe`,
-    apart: "desfăcut · 9 subansambluri",
+    apart: `desfăcut · ${parts} subansambluri, ${moved} scoase din loc`,
     opening: "se desface",
     closing: "se asamblează",
     launch: (t, v) => {
@@ -248,13 +253,13 @@ export function sayings() {
     pieces: {
       roti: `4 roți · 265/35 R21 față, 305/30 R21 spate · r dinamic ${ro(CAR.rDyn, 2)} m · ampatament ${ro(CAR.wheelbase)} mm`,
       fata: `unitatea față · 1 × ${MOTOR.name} + reductor 1:${GEAR.ratio} + invertor · decuplare (DCU)`,
-      spate: `unitatea spate · 2 × ${MOTOR.name}, câte unul pe roată · 2 × 1:${GEAR.ratio} · vectorizarea cuplului`,
-      dcdc: `DC-DC ${DCDC.phases} faze SiC · ${DCDC.phases} × ${ro(DCDC.L, 1)} µH · ${ro(DCDC.C, 2)} mF · ${DCDC.fs} kHz · ${PACK.vMin}–${PACK.vMax} V → ${DCDC.bus} V`,
-      bdu: `BDU · ${BDU.contactors} contactoare · preîncărcare ${BDU.prechargeOhm} Ω · pirosiguranță ${BDU.pyroMs} ms · siguranță ${BDU.fuseA} A · șunt ${ro(BDU.shuntA)} A`,
-      baterie: `pachet ${PACK.s}s${PACK.p}p · ${PACK.modules} module · ${ro(PACK.cells)} celule · ${PACK.vNom} V (${PACK.vMin}–${PACK.vMax}) · ${PACK.ah} Ah · ${ro(PACK.kwh, 1)} kWh`,
-      incarcator: `încărcător ${CHARGER.power} kW · PFC ${CHARGER.pfc} V + coborâtor · CC ${ro(CHARGER.icc, 2)} A până la ${CHARGER.vcv} V`,
+      spate: `unitatea spate · 2 × ${MOTOR.name}, câte unul pe roată · 2 × 1:${GEAR.ratio} · 2 invertoare, câte unul pe motor · vectorizarea cuplului`,
+      dcdc: `DC-DC ${DCDC.phases} faze · ${DCDC.phases} × ${DCDC.module.replace("Wolfspeed ", "")} · ${DCDC.phases} × ${ro(DCDC.L, 1)} µH · ${ro(DCDC.C, 2)} mF · ${DCDC.fs} kHz · ${PACK.vMin}–${PACK.vMax} V → ${DCDC.bus} V`,
+      bdu: `BDU în locul modulului 20 · ${BDU.contactors} contactoare · preîncărcare ${BDU.prechargeOhm} Ω · pirosiguranță ${BDU.pyroMs} ms · siguranță ${BDU.fuseA} A · șunt ${ro(BDU.shuntA)} A`,
+      baterie: `pachet ${PACK.s}s${PACK.p}p · ${PACK.modules} module · ${ro(PACK.cells)} celule · ${PACK.vNom} V (${PACK.vMin}–${PACK.vMax}) · ${PACK.ah} Ah · ${ro(PACK.kwh, 1)} kWh · lanț daisy prin ${BDU.slaves} plăci slave`,
+      incarcator: `încărcător ${CHARGER.power} kW · PFC ${CHARGER.pfc} V + coborâtor · CC ${ro(CHARGER.icc, 2)} A până la ${CHARGER.vcv} V · intră după contactoarele BDU`,
       aux: `DC-DC auxiliar ${ro(AUX.pMin, 1)}–${ro(AUX.pMax, 1)} kW · ${AUX.vIn[0]}–${AUX.vIn[1]} V → ${AUX.vOut} V · bateria de 12 V`,
-      cabluri: `cabluri HV · circuitul de ${DCDC.bus} V și bateria · ecranate, portocalii`,
+      cabluri: `cabluri HV portocalii, ecranate · bateria, circuitul de ${DCDC.bus} V, încărcătorul și priza AC · 12 V: gri`,
     },
   };
 }

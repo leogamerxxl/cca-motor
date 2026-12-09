@@ -111,8 +111,8 @@ export const schelet = (props: OmuletProps) => {
 	const {p, scale = 1, facing = 1} = props;
 	const s = scale;
 	const hip = {x: p.x, y: p.y};
-	const umar = add(hip, 180 + p.torso, L.torso * s);
-	const gat = add(umar, 180 + p.torso + p.head, (L.neck + L.head) * s);
+	const umar = add(hip, 180 - p.torso, L.torso * s);
+	const gat = add(umar, 180 - p.torso - p.head, (L.neck + L.head) * s);
 
 	let {lua, lla, rua, rla, lul, lll, rul, rll} = p;
 	if (props.lHand) ({a1: lua, a2: lla} = ik(umar, props.lHand, L.ua * s, L.la * s, facing === 1 ? -1 : 1));

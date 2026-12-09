@@ -28,9 +28,12 @@ const SPRING = D.spring;
 const piece = Object.fromEntries(IDS.map((id) => [id, { x: 0, v: 0, target: 0, pending: null }]));
 const HIGHLIGHT = new Set(D.order);
 
-// roțile: spițele și piulițele de pe fețele dinspre cititor
-const spokes = D.spin.map((_, w) => [...stage.querySelectorAll(`.gp-spoke[data-w="${w}"]`)]);
-const nuts = D.spin.map((_, w) => [...(stage.querySelector(`.gp-nuts[data-w="${w}"]`)?.children ?? [])]);
+// roțile: spițele (cu volum) și piulițele de pe fețele dinspre cititor
+const spokes = D.spin.map((_, w) => [...stage.querySelectorAll(`.gp-spoke[data-w="${w}"]`)].map((g) => ({ fill: g.children[0], shade: g.children[1], top: g.children[2], edge: g.children[3] })));
+const nuts = D.spin.map((_, w) => {
+  const box = stage.querySelector(`.gp-nuts[data-w="${w}"]`);
+  return box ? { rings: [...box.querySelectorAll(".gp-nut")], dots: [...box.querySelectorAll("circle")] } : { rings: [], dots: [] };
+});
 
 let clock = 0;
 let apart = false;
@@ -176,23 +179,69 @@ function place() {
   }
 }
 
-// Spițele: 5 perechi pe cercul feței (planul x-z al roții), rotite cu unghiul roții.
+// Spițele: 5 perechi pe fața roții (planul x-z), rotite cu unghiul roții; aceeași geometrie ca în build.mjs.
+const hull2 = (points) => {
+  const p = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+    lower.push(q);
+  }
+  const upper = [];
+  for (const q of p.reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+    upper.push(q);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+};
+const poly2 = (pts) => "M" + pts.map((p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join("L") + "Z";
+function spokeGeom(S, base, i) {
+  const pair = Math.floor(i / 2);
+  const side = i % 2 ? 1 : -1;
+  const a = base + (pair / 5) * Math.PI * 2;
+  const ah = a + side * 0.17;
+  const am = a + side * 0.115;
+  const h = [S.r0 * Math.cos(ah), S.r0 * Math.sin(ah)];
+  const m = [S.r1 * Math.cos(am), S.r1 * Math.sin(am)];
+  const dl = Math.hypot(m[0] - h[0], m[1] - h[1]);
+  const n = [-(m[1] - h[1]) / dl, (m[0] - h[0]) / dl];
+  const plane = [
+    [h[0] + n[0] * 1.0, h[1] + n[1] * 1.0],
+    [m[0] + n[0] * 0.75, m[1] + n[1] * 0.75],
+    [m[0] - n[0] * 0.75, m[1] - n[1] * 0.75],
+    [h[0] - n[0] * 1.0, h[1] - n[1] * 1.0],
+  ];
+  const scr = (q, d) => [S.c[0] + S.U[0] * q[0] + S.Z[0] * q[1] + S.A[0] * d, S.c[1] + S.U[1] * q[0] + S.Z[1] * q[1] + S.A[1] * d];
+  const back = plane.map((q) => scr(q, 0));
+  const front = plane.map((q) => scr(q, S.h));
+  return { hull: poly2(hull2([...back, ...front])), front: poly2(front) };
+}
+function nutGeom(S, base, j) {
+  const a = base + Math.PI / 5 + (j / 5) * Math.PI * 2;
+  const q = [S.nut * Math.cos(a), S.nut * Math.sin(a)];
+  const at2 = (u, v) => [S.c[0] + S.U[0] * u + S.Z[0] * v + S.A[0] * S.hubH, S.c[1] + S.U[1] * u + S.Z[1] * v + S.A[1] * S.hubH];
+  const ring = Array.from({ length: 14 }, (_, t) => at2(q[0] + S.nutR * Math.cos((t / 14) * Math.PI * 2), q[1] + S.nutR * Math.sin((t / 14) * Math.PI * 2)));
+  return { ring: poly2(ring), dot: at2(q[0], q[1]) };
+}
+let drawnWheel = null;
 function drawWheels() {
+  if (drawnWheel === wheel) return;
+  drawnWheel = wheel;
   D.spin.forEach((S, w) => {
-    const pointAt = (angle, r) => [S.c[0] + (S.U[0] * Math.cos(angle) + S.Z[0] * Math.sin(angle)) * r, S.c[1] + (S.U[1] * Math.cos(angle) + S.Z[1] * Math.sin(angle)) * r];
     const base = S.flip - wheel;
-    spokes[w].forEach((path, i) => {
-      const pair = Math.floor(i / 2);
-      const side = i % 2 ? 1 : -1;
-      const a = base + (pair / 5) * Math.PI * 2;
-      const p0 = pointAt(a + side * 0.2, S.r0);
-      const p1 = pointAt(a + side * 0.07, S.r1);
-      path.setAttribute("d", `M${p0[0].toFixed(2)} ${p0[1].toFixed(2)}L${p1[0].toFixed(2)} ${p1[1].toFixed(2)}`);
+    spokes[w].forEach((el, i) => {
+      const g = spokeGeom(S, base, i);
+      el.fill.setAttribute("d", g.hull);
+      el.shade.setAttribute("d", g.hull);
+      el.top.setAttribute("d", g.front);
+      el.edge.setAttribute("d", g.hull + g.front);
     });
-    nuts[w].forEach((dot, i) => {
-      const [x, y] = pointAt(base + Math.PI / 5 + (i / 5) * Math.PI * 2, S.nut);
-      dot.setAttribute("cx", x.toFixed(2));
-      dot.setAttribute("cy", y.toFixed(2));
+    nuts[w].rings.forEach((ring, j) => {
+      const g = nutGeom(S, base, j);
+      ring.setAttribute("d", g.ring);
+      nuts[w].dots[j].setAttribute("cx", g.dot[0].toFixed(2));
+      nuts[w].dots[j].setAttribute("cy", g.dot[1].toFixed(2));
     });
   });
 }
@@ -240,7 +289,7 @@ function steerFlows(dt, calm) {
       busy = true;
     }
     stage.style.setProperty(`--f-${g}`, F.f.toFixed(2));
-    stage.style.setProperty(`--a-${g}`, (F.a.x * 0.95).toFixed(3));
+    stage.style.setProperty(`--a-${g}`, F.a.x.toFixed(3));
   }
   if (!calm && st.v > 0) wheel += (st.v / 0.35) * (dt / D.slow);
   return busy;

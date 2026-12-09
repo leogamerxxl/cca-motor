@@ -1,7 +1,7 @@
 {
   "name": "formule",
   "version": "1.0.0",
-  "description": "My Remotion video",
+  "description": "Clipuri animate cu formulele tracțiunii (Volt, omulețul electric)",
   "repository": {},
   "license": "UNLICENSED",
   "engines": {
@@ -30,7 +30,10 @@
     "dev": "remotion studio",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src && tsc"
+    "lint": "eslint src && tsc",
+    "date": "node scripts/extrage_date.mjs",
+    "still": "remotion still",
+    "render:toate": "for c in Aer Aderenta Tractiune Baterie Reductor; do remotion render $c out/$c.mp4; done"
   },
   "allowScripts": {
     "esbuild": false

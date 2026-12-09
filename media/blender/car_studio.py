@@ -71,7 +71,7 @@ TYRE_W_F = 0.275
 TYRE_W_R = 0.295
 
 XF0, XR0 = 1.950, -2.200       # where the main loft ends and the nose / tail caps begin
-CAP_F = dict(x0=XF0, sign=+1, L=0.505, zc=0.44, n=3.0, nz=3.0, nzl=6.0)   # nose -> x = 2.455
+CAP_F = dict(x0=XF0, sign=+1, L=0.505, zc=0.42, n=3.0, nz=3.0, nzl=6.0)   # nose -> x = 2.455
 CAP_R = dict(x0=XR0, sign=-1, L=0.395, zc=0.62, n=3.2, nz=4.0, nzl=6.0)   # tail -> x = -2.595
 
 # Battery floor-pack envelope (between the axles, under the cabin floor)
@@ -120,8 +120,8 @@ class Profile:
 
 # --- body side / plan profiles (x in metres) --------------------------------
 ZT = Profile([(-2.200, 1.032), (-2.00, 1.030), (-1.60, 1.008), (-1.00, 0.992),
-              (0.00, 0.985), (0.45, 0.955), (0.80, 0.910), (1.20, 0.842), (1.60, 0.768),
-              (1.950, 0.712)])                                     # top (fender crown) height
+              (0.00, 0.985), (0.45, 0.955), (0.80, 0.910), (1.20, 0.838), (1.60, 0.755),
+              (1.950, 0.690)])                                     # top (fender crown) height
 ZSH = Profile([(-2.200, 0.738), (-1.90, 0.735), (-1.475, 0.715), (-0.80, 0.680), (0.00, 0.665),
                (0.80, 0.650), (1.475, 0.635), (1.950, 0.615)])     # shoulder crease height
 ZB = Profile([(-2.200, 0.270), (-2.00, 0.240), (-1.80, 0.172), (-1.40, 0.145), (1.40, 0.145),
@@ -439,57 +439,59 @@ def tex_coord(nt):
 
 
 def build_xray_group():
-    """NG_xray_shell: see-through shell with frosted fresnel edges and a cyan rim glow."""
+    """NG_xray_shell: see-through shell.  Face-on it is almost fully transparent (the
+    powertrain inside reads clearly); towards grazing angles it turns into frosted,
+    pale-blue glass and finally a thin glowing cyan fresnel rim.  Back faces glow less
+    so the near silhouette dominates."""
     ng = bpy.data.node_groups.get("NG_xray_shell")
     if ng:
         return ng
     ng = bpy.data.node_groups.new("NG_xray_shell", "ShaderNodeTree")
     ng.interface.new_socket("Shader", in_out="OUTPUT", socket_type="NodeSocketShader")
     s = ng.interface.new_socket("Glow", in_out="INPUT", socket_type="NodeSocketFloat")
-    s.default_value = 4.0
-    N = ng.nodes
-    L = ng.links
-    gin = N.new("NodeGroupInput")
-    gout = N.new("NodeGroupOutput")
-    lw = N.new("ShaderNodeLayerWeight")
-    lw.inputs["Blend"].default_value = 0.35
-    pw = N.new("ShaderNodeMath"); pw.operation = "POWER"; pw.inputs[1].default_value = 2.2
-    L.new(lw.outputs["Facing"], pw.inputs[0])
-    # edge factor e in 0..1
+    s.default_value = 6.0
+    N, L = ng.nodes, ng.links
+    gin, gout = N.new("NodeGroupInput"), N.new("NodeGroupOutput")
+
+    def math_node(op, a=None, b=None):
+        m = N.new("ShaderNodeMath"); m.operation = op
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                m.inputs[i].default_value = v
+            else:
+                L.new(v, m.inputs[i])
+        return m.outputs[0]
+
+    lw = N.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.25
+    geo = N.new("ShaderNodeNewGeometry")
+    facing = lw.outputs["Facing"]
+    edge = math_node("POWER", facing, 2.5)                       # 0 face-on .. 1 grazing
+    frost_amt = math_node("ADD", math_node("MULTIPLY", edge, 0.40), 0.03)
     transp = N.new("ShaderNodeBsdfTransparent")
-    transp.inputs["Color"].default_value = (0.92, 0.96, 1.0, 1)
-    frost = N.new("ShaderNodeBsdfPrincipled")
-    frost.inputs["Base Color"].default_value = (0.75, 0.88, 1.0, 1)
-    frost.inputs["Roughness"].default_value = 0.30
-    frost.inputs["Transmission Weight"].default_value = 1.0
-    frost.inputs["IOR"].default_value = 1.45
-    mix1 = N.new("ShaderNodeMixShader")
-    m1f = N.new("ShaderNodeMath"); m1f.operation = "MULTIPLY"; m1f.inputs[1].default_value = 0.55
-    L.new(pw.outputs[0], m1f.inputs[0])
-    L.new(m1f.outputs[0], mix1.inputs[0])
-    L.new(transp.outputs[0], mix1.inputs[1])
-    L.new(frost.outputs[0], mix1.inputs[2])
-    # crisp clear-coat style reflection so the strip lights still trace the form
+    frost = N.new("ShaderNodeBsdfGlossy")
+    frost.inputs["Roughness"].default_value = 0.28
+    frost.inputs["Color"].default_value = (0.22, 0.36, 0.50, 1)
+    shell = N.new("ShaderNodeMixShader")
+    L.new(frost_amt, shell.inputs[0]); L.new(transp.outputs[0], shell.inputs[1])
+    L.new(frost.outputs[0], shell.inputs[2])
+    # crisp reflections (strip lights still trace the form)
     gloss = N.new("ShaderNodeBsdfGlossy")
-    gloss.inputs["Roughness"].default_value = 0.06
-    gloss.inputs["Color"].default_value = (1, 1, 1, 1)
-    fr = N.new("ShaderNodeFresnel"); fr.inputs["IOR"].default_value = 1.5
-    addg = N.new("ShaderNodeMixShader")
-    L.new(fr.outputs[0], addg.inputs[0])
-    L.new(mix1.outputs[0], addg.inputs[1])
-    L.new(gloss.outputs[0], addg.inputs[2])
-    # glowing fresnel edge
+    gloss.inputs["Roughness"].default_value = 0.04
+    fr = N.new("ShaderNodeFresnel"); fr.inputs["IOR"].default_value = 1.45
+    refl = N.new("ShaderNodeMixShader")
+    L.new(math_node("MULTIPLY", fr.outputs[0], 0.35), refl.inputs[0])
+    L.new(shell.outputs[0], refl.inputs[1]); L.new(gloss.outputs[0], refl.inputs[2])
+    # thin glowing rim; back faces at 35 %
+    rim = math_node("POWER", facing, 4.0)
+    side = math_node("SUBTRACT", 1.0, math_node("MULTIPLY", geo.outputs["Backfacing"], 0.65))
+    strength = math_node("MULTIPLY", math_node("MULTIPLY", rim, side), gin.outputs["Glow"])
     em = N.new("ShaderNodeEmission")
-    em.inputs["Color"].default_value = (0.20, 0.62, 1.0, 1)
-    emw = N.new("ShaderNodeMath"); emw.operation = "MULTIPLY"
-    pw2 = N.new("ShaderNodeMath"); pw2.operation = "POWER"; pw2.inputs[1].default_value = 3.0
-    L.new(lw.outputs["Facing"], pw2.inputs[0])
-    L.new(pw2.outputs[0], emw.inputs[0])
-    L.new(gin.outputs["Glow"], emw.inputs[1])
-    L.new(emw.outputs[0], em.inputs["Strength"])
+    em.inputs["Color"].default_value = (0.15, 0.55, 1.0, 1)
+    L.new(strength, em.inputs["Strength"])
     add = N.new("ShaderNodeAddShader")
-    L.new(addg.outputs[0], add.inputs[0])
-    L.new(em.outputs[0], add.inputs[1])
+    L.new(refl.outputs[0], add.inputs[0]); L.new(em.outputs[0], add.inputs[1])
     L.new(add.outputs[0], gout.inputs[0])
     return ng
 
@@ -497,7 +499,7 @@ def build_xray_group():
 XRAY_TARGETS = []   # (material, mix node) pairs, wired to CAR_ROOT["xray"] later
 
 
-def xray_wrap(mat, glow=4.0):
+def xray_wrap(mat, glow=6.0):
     """Insert Mix(original, NG_xray_shell) before the material output; fac driven later."""
     nt = mat.node_tree
     out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
@@ -515,8 +517,72 @@ def xray_wrap(mat, glow=4.0):
     return mat
 
 
+# Panel gaps / flush handles / charge flap, painted procedurally into the body shader.
+# Seams are planes x = a + b*z, active for z in [z0, z1] and |y| > ymin (car sides).
+SEAMS_X = [(0.70, -0.25, 0.20, 0.935, 0.55),     # front door leading edge (follows the A-pillar rake)
+           (-0.56, 0.00, 0.20, 0.975, 0.55),     # front / rear door split (B-pillar)
+           (-1.12, 0.00, 0.55, 0.975, 0.55)]     # rear door trailing edge (above the rear arch)
+SEAMS_Y = [(0.640, 0.86, 2.22, 0.62)]            # bonnet shut lines |y| = c for x in [x0, x1], z > z0
+SEAMS_XT = [(0.86, 0.64, 0.80)]                  # bonnet rear edge x = c for |y| < ymax, z > z0
+HANDLES = [(0.02, 0.20, 0.852, 0.880), (-0.98, -0.80, 0.858, 0.886)]   # x0, x1, z0, z1 (both sides)
+FLAP = (-1.96, -1.80, 0.800, 0.895)              # charge-port flap, left rear wing only
+GAP = 0.0022                                     # half gap width (m)
+
+
+def seam_mask(nt, xyz):
+    """Return a node socket = 1 inside a panel gap, 0 elsewhere (object space)."""
+    N, L = nt.nodes, nt.links
+
+    def m(op, a, b=None, clamp=False):
+        n = N.new("ShaderNodeMath"); n.operation = op; n.use_clamp = clamp
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                L.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    X, Y, Z = xyz.outputs[0], xyz.outputs[1], xyz.outputs[2]
+    AY = m("ABSOLUTE", Y)
+
+    def line(dist):                              # 1 at the seam centre, 0 beyond GAP
+        return m("SUBTRACT", 1.0, m("DIVIDE", m("ABSOLUTE", dist), GAP), clamp=True)
+
+    def between(v, lo, hi):
+        return m("MULTIPLY", m("GREATER_THAN", v, lo), m("LESS_THAN", v, hi))
+
+    terms = []
+    for a, b, z0, z1, ymin in SEAMS_X:
+        d = m("SUBTRACT", X, m("ADD", m("MULTIPLY", Z, b), a))
+        terms.append(m("MULTIPLY", m("MULTIPLY", line(d), between(Z, z0, z1)),
+                       m("GREATER_THAN", AY, ymin)))
+    for c, x0, x1, z0 in SEAMS_Y:
+        terms.append(m("MULTIPLY", m("MULTIPLY", line(m("SUBTRACT", AY, c)), between(X, x0, x1)),
+                       m("GREATER_THAN", Z, z0)))
+    for c, ymax, z0 in SEAMS_XT:
+        terms.append(m("MULTIPLY", m("MULTIPLY", line(m("SUBTRACT", X, c)), m("LESS_THAN", AY, ymax)),
+                       m("GREATER_THAN", Z, z0)))
+
+    def outline(x0, x1, z0, z1, extra=None):
+        outer = m("MULTIPLY", between(X, x0 - GAP, x1 + GAP), between(Z, z0 - GAP, z1 + GAP))
+        inner = m("MULTIPLY", between(X, x0 + GAP, x1 - GAP), between(Z, z0 + GAP, z1 - GAP))
+        o = m("MULTIPLY", m("SUBTRACT", outer, inner), m("GREATER_THAN", AY, 0.5))
+        return m("MULTIPLY", o, extra) if extra is not None else o
+
+    for x0, x1, z0, z1 in HANDLES:
+        terms.append(outline(x0, x1, z0, z1))
+    terms.append(outline(*FLAP, extra=m("GREATER_THAN", Y, 0.0)))
+    acc = terms[0]
+    for t in terms[1:]:
+        acc = m("MAXIMUM", acc, t)
+    return acc
+
+
 def mat_paint():
-    """Deep graphite metallic with metallic flake and a glassy clear coat."""
+    """Deep graphite metallic with metallic flake and a glassy clear coat, plus
+    procedural panel gaps (doors, bonnet), flush door handles and a charge flap."""
     m, nt = new_mat("MAT_body_paint")
     tc = tex_coord(nt)
     flake = nt.nodes.new("ShaderNodeTexVoronoi")
@@ -526,19 +592,53 @@ def mat_paint():
     fbump.inputs["Strength"].default_value = 0.10
     fbump.inputs["Distance"].default_value = 0.0005
     nt.links.new(flake.outputs["Distance"], fbump.inputs["Height"])
+    xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], xyz.inputs[0])
+    gap = seam_mask(nt, xyz)
+    gbump = nt.nodes.new("ShaderNodeBump")
+    gbump.invert = True
+    gbump.inputs["Strength"].default_value = 0.8
+    gbump.inputs["Distance"].default_value = 0.003
+    nt.links.new(gap, gbump.inputs["Height"])
+    nt.links.new(fbump.outputs["Normal"], gbump.inputs["Normal"])
+    cbump = nt.nodes.new("ShaderNodeBump")
+    cbump.invert = True
+    cbump.inputs["Strength"].default_value = 0.8
+    cbump.inputs["Distance"].default_value = 0.003
+    nt.links.new(gap, cbump.inputs["Height"])
     # subtle colour variation with view angle (travel) for a richer metallic
     lw = nt.nodes.new("ShaderNodeLayerWeight"); lw.inputs["Blend"].default_value = 0.4
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].color = (0.050, 0.054, 0.060, 1)   # face-on: graphite
     ramp.color_ramp.elements[1].color = (0.012, 0.013, 0.016, 1)   # flop: near black
     nt.links.new(lw.outputs["Facing"], ramp.inputs["Fac"])
+    mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
+    nt.links.new(gap, mix.inputs["Factor"])
+    nt.links.new(ramp.outputs["Color"], mix.inputs[6])
+    mix.inputs[7].default_value = (0.0, 0.0, 0.0, 1)
     b = principled(nt, **{"Metallic": 0.85, "Roughness": 0.30, "Coat Weight": 1.0,
                           "Coat Roughness": 0.018, "Coat IOR": 1.52,
                           "Specular IOR Level": 0.5})
-    nt.links.new(ramp.outputs["Color"], b.inputs["Base Color"])
-    nt.links.new(fbump.outputs["Normal"], b.inputs["Normal"])
+    nt.links.new(mix.outputs[2], b.inputs["Base Color"])
+    nt.links.new(gbump.outputs["Normal"], b.inputs["Normal"])
+    nt.links.new(cbump.outputs["Normal"], b.inputs["Coat Normal"])
     out_node(nt, b)
     return xray_wrap(m)
+
+
+def mat_arch_liner():
+    """Wheel-arch liner: satin black; in x-ray mode it vanishes completely so the
+    liners do not clutter the see-through shell."""
+    m = mat_satin_black("MAT_arch_liner", rough=0.6, color=0.01)
+    nt = m.node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    src = out.inputs["Surface"].links[0].from_socket
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader"); mix.name = "XRAY_MIX"
+    nt.links.new(src, mix.inputs[1]); nt.links.new(tr.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    XRAY_TARGETS.append((m, mix))
+    return m
 
 
 def mat_satin_black(name="MAT_trim_satin_black", rough=0.42, color=0.018):
@@ -588,7 +688,7 @@ def mat_glass_tint():
     """Dark privacy glass: very low transmission, strong clean reflections."""
     m, nt = new_mat("MAT_glass_tinted")
     b = principled(nt, **{"Base Color": (0.010, 0.012, 0.014, 1), "Roughness": 0.02,
-                          "Transmission Weight": 0.25, "IOR": 1.52, "Coat Weight": 0.0,
+                          "Transmission Weight": 0.0, "IOR": 1.52, "Coat Weight": 0.0,
                           "Specular IOR Level": 0.6})
     out_node(nt, b)
     return m
@@ -598,6 +698,16 @@ def mat_lens(name, color, rough=0.05, transmission=0.6):
     m, nt = new_mat(name)
     b = principled(nt, **{"Base Color": (*color, 1), "Roughness": rough,
                           "Transmission Weight": transmission, "IOR": 1.49})
+    out_node(nt, b)
+    return m
+
+
+def mat_headlamp():
+    """Headlamp housing seen through the cover glass: smoked chrome reflector."""
+    m, nt = new_mat("MAT_headlight_lens")
+    b = principled(nt, **{"Base Color": (0.10, 0.105, 0.11, 1), "Metallic": 0.9,
+                          "Roughness": 0.10, "Coat Weight": 1.0, "Coat Roughness": 0.01,
+                          "Coat Tint": (0.55, 0.58, 0.62, 1)})
     out_node(nt, b)
     return m
 
@@ -665,9 +775,9 @@ def mat_floor():
     nz.inputs["Detail"].default_value = 6.0
     nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
     rr = nt.nodes.new("ShaderNodeMapRange")
-    rr.inputs["To Min"].default_value = 0.20; rr.inputs["To Max"].default_value = 0.34
+    rr.inputs["To Min"].default_value = 0.11; rr.inputs["To Max"].default_value = 0.24
     nt.links.new(nz.outputs["Fac"], rr.inputs["Value"])
-    b = principled(nt, **{"Base Color": (0.012, 0.0125, 0.0135, 1), "Specular IOR Level": 0.40})
+    b = principled(nt, **{"Base Color": (0.012, 0.0125, 0.0135, 1), "Specular IOR Level": 0.22})
     nt.links.new(rr.outputs[0], b.inputs["Roughness"])
     out_node(nt, b)
     return m
@@ -684,12 +794,14 @@ def build_materials():
     M = {}
     M["paint"] = mat_paint()
     M["trim"] = xray_wrap(mat_satin_black())
+    M["liner"] = mat_arch_liner()
     M["grille"] = xray_wrap(mat_grille())
-    M["glass"] = xray_wrap(mat_glass_tint(), glow=2.0)
+    M["glass"] = xray_wrap(mat_glass_tint(), glow=3.0)
     M["piano"] = xray_wrap(mat_piano_black())
-    M["head_lens"] = xray_wrap(mat_lens("MAT_headlight_lens", (0.02, 0.022, 0.025), 0.03, 0.3), 1.5)
+    M["head_lens"] = xray_wrap(mat_headlamp(), 3.0)
     M["tail_lens"] = xray_wrap(mat_lens("MAT_taillight_lens", (0.10, 0.004, 0.004), 0.04, 0.5), 1.5)
-    M["drl"] = mat_emit("MAT_light_drl", (0.85, 0.92, 1.0), 40.0)
+    M["drl"] = mat_emit("MAT_light_drl", (0.85, 0.92, 1.0), 60.0)
+    M["beam"] = mat_emit("MAT_light_beam", (1.0, 0.97, 0.92), 12.0)
     M["tail"] = mat_emit("MAT_light_tail", (1.0, 0.02, 0.01), 30.0)
     M["tyre"] = mat_tyre()
     M["rim"] = mat_anodised("MAT_rim_anodised_alu", (0.30, 0.31, 0.33), 0.22, 0.5)
@@ -707,7 +819,7 @@ def build_materials():
 # 6. CAR SHELL
 # =============================================================================
 TH = []          # ring parameters (filled in build_body)
-PHI_GRILLE = math.radians(58.0)
+PHI_GRILLE = math.radians(63.0)
 BOT0, BOT1 = math.radians(222.0), math.radians(318.0)
 
 
@@ -775,7 +887,7 @@ def build_body(M, parent):
             bmesh.ops.transform(bm, matrix=mtx, verts=res["verts"])
     bm.to_mesh(cut_me); bm.free()
     cutter = bpy.data.objects.new("CUT_arches", cut_me)
-    cut_me.materials.append(M["trim"])
+    cut_me.materials.append(M["liner"])
     link(cutter)
     cutter.hide_render = True
     mod = body.modifiers.new("ARCHES", "BOOLEAN")
@@ -868,15 +980,19 @@ def build_lights(M, parent):
     objs = []
     for side, tag in ((+1, "L"), (-1, "R")):
         th = (lambda a: r(a)) if side > 0 else (lambda a: math.pi - r(a))
-        lo, hi = sorted((th(10.0), th(33.0)))
-        objs.append(surface_patch(f"CAR_headlight_{tag}_lens", front, r(6), r(54), lo, hi,
-                                  48, 12, 0.0018, cf, [M["head_lens"]], parent, 3.0))
-        lo, hi = sorted((th(26.0), th(29.5)))
-        objs.append(surface_patch(f"CAR_headlight_{tag}_drl", front, r(9), r(51), lo, hi,
-                                  48, 3, 0.0034, cf, [M["drl"]], parent, 6.0))
-        lo, hi = sorted((th(15.0), th(17.5)))
-        objs.append(surface_patch(f"CAR_headlight_{tag}_beam", front, r(22), r(44), lo, hi,
-                                  24, 3, 0.0034, cf, [M["drl"]], parent, 6.0))
+        # swept headlamp: starts on the front wing, wraps onto the nose corner
+        lo, hi = sorted((th(11.0), th(31.0)))
+        objs.append(surface_patch(f"CAR_headlight_{tag}_lens", front, r(20), r(70), lo, hi,
+                                  56, 14, 0.0018, cf, [M["head_lens"]], parent, 3.0))
+        lo, hi = sorted((th(24.5), th(27.0)))
+        objs.append(surface_patch(f"CAR_headlight_{tag}_drl", front, r(24), r(67), lo, hi,
+                                  56, 3, 0.0032, cf, [M["drl"]], parent, 6.0))
+        lo, hi = sorted((th(15.0), th(17.0)))
+        objs.append(surface_patch(f"CAR_headlight_{tag}_beam", front, r(36), r(62), lo, hi,
+                                  28, 3, 0.0032, cf, [M["beam"]], parent, 6.0))
+    # thin full-width light bar along the bonnet leading edge (generic EV signature)
+    objs.append(surface_patch("CAR_front_lightbar", front, r(64.0), r(65.6), r(31), r(149),
+                              3, 96, 0.0030, cf, [M["drl"]], parent, 0))
     objs.append(surface_patch("CAR_taillight_lens", rear, r(22), r(52), r(5), r(175),
                               20, 96, 0.0018, cr, [M["tail_lens"]], parent, 0))
     objs.append(surface_patch("CAR_taillight_bar", rear, r(33.5), r(38.5), r(7), r(173),
@@ -1093,6 +1209,7 @@ def build_studio(M, parent):
         prof.append((R0 + Rc * math.sin(a), Rc * (1 - math.cos(a))))
     prof.append((R0 + Rc, 11.0))
     me = revolve("STUDIO_cyclorama", prof, 192, closed_profile=False)
+    me.transform(Matrix.Rotation(math.pi / 2, 4, "X"))     # lathe axis Y -> world Z (up)
     # normals must face INTO the bowl (up / inward) -> flip if they point outward
     up_score = sum(p.normal.z for p in me.polygons if p.center.length < 10)
     if up_score < 0:
@@ -1121,7 +1238,7 @@ def build_studio(M, parent):
     L["strip_l"] = area("LIGHT_strip_top_L", (0.0, 1.7, 4.0), (0.0, 0.9, 0.0), 8.0, 0.25, 50, spread=50)
     L["strip_r"] = area("LIGHT_strip_top_R", (0.0, -1.7, 4.0), (0.0, -0.9, 0.0), 8.0, 0.25, 50, spread=50)
     # large soft key, front-left high (flagged with spread so the cyc stays dark)
-    L["key"] = area("LIGHT_key_soft", (3.0, 3.2, 4.6), (0.3, 0.0, 0.4), 3.5, 2.2, 90,
+    L["key"] = area("LIGHT_key_soft", (3.0, 3.2, 4.6), (0.3, 0.0, 0.4), 3.5, 2.2, 65,
                     color=(1.0, 0.97, 0.94), spread=55)
     # rim lights: behind the car, cool, to outline roof / haunches / tail
     L["rim_l"] = area("LIGHT_rim_rear_L", (-6.0, 3.6, 1.6), (-1.0, 0.6, 0.8), 0.6, 3.0, 160,
@@ -1129,14 +1246,14 @@ def build_studio(M, parent):
     L["rim_r"] = area("LIGHT_rim_rear_R", (-6.0, -3.6, 1.6), (-1.0, -0.6, 0.8), 0.6, 3.0, 160,
                       color=(0.80, 0.90, 1.0), spread=40)
     # broad soft pool on the floor only (light-linked to the studio) -> car sits in a glow
-    L["pool"] = area("LIGHT_floor_pool", (0.0, 0.0, 7.0), (0.0, 0.0, 0.0), 9.0, 5.0, 1800,
-                     color=(0.92, 0.95, 1.0), spread=35)
+    L["pool"] = area("LIGHT_floor_pool", (0.0, 0.0, 7.0), (0.0, 0.0, 0.0), 9.0, 5.0, 1500,
+                     color=(0.92, 0.95, 1.0), spread=75)
     # front fill: soft panel low in front of the nose (car only) so the fascia reads
-    L["front"] = area("LIGHT_front_fill", (6.5, 1.5, 1.4), (1.5, 0.0, 0.5), 2.5, 1.2, 60,
+    L["front"] = area("LIGHT_front_fill", (6.5, 1.5, 1.4), (1.5, 0.0, 0.5), 2.5, 1.2, 40,
                       color=(1.0, 0.98, 0.96), spread=60)
     # tall soft panel on the far side, high: gives the bonnet / front wing a long gradient
     # highlight in the low 3/4 hero view (car only, so it never shows on the floor)
-    L["back"] = area("LIGHT_far_panel", (-3.6, -4.6, 3.0), (1.0, 0.5, 0.7), 5.0, 2.4, 140,
+    L["back"] = area("LIGHT_far_panel", (-3.6, -4.6, 3.0), (1.0, 0.5, 0.7), 5.0, 1.2, 70,
                      color=(0.95, 0.97, 1.0), spread=70)
     # low side kicker strip for sills / wheels / lower door
     L["kick"] = area("LIGHT_kick_side_L", (0.3, 5.2, 0.45), (0.3, 0.0, 0.40), 6.0, 0.30, 12,
@@ -1181,7 +1298,7 @@ def build_cameras(parent):
         cams[name] = ob
         return ob
 
-    cam("CAM_hero_34", (5.30, 4.45, 0.72), (-0.15, 0.10, 0.62), 40.0, 2.8, (1.90, 0.80, 0.60))
+    cam("CAM_hero_34", (6.90, 6.20, 0.68), (-0.05, 0.05, 0.58), 50.0, 1.8, (1.95, 0.85, 0.55))
     cam("CAM_side", (0.0, 12.6, 0.72), (0.0, 0.0, 0.66), 70.0, 5.6, (0.0, 0.95, 0.60))
     cam("CAM_top_xray", (5.4, 5.1, 5.4), (-0.15, 0.0, 0.40), 38.0, 4.0, (0.0, 0.0, 0.50))
     return cams

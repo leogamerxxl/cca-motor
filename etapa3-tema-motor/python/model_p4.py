@@ -337,6 +337,8 @@ def caracteristici_pmsm(M, P, U_dc, n_puncte=100):
     K["id_min_anv"] = float(np.min(K["id"]))
     K["I_max_anv"] = float(np.max(K["I"]))
     K["cota_anv"] = float(np.min(K["T_el"][0] / K["T_cat"]))
+    K["E_nmax"] = P["pp"] * M["W_max"] * P["psi"]
+    K["E_nmax_linie"] = math.sqrt(3) * K["E_nmax"]
     return K
 
 

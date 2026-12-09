@@ -1,21 +1,21 @@
-%% CCA – Proiect P5-P6: convertoarele DC-DC (ridicător, coborâtor, bidirecțional) și încărcarea bateriei
+%% CCA – Proiect P5-P6: convertoarele DC-DC (ridicător, coborâtor, bidirecțional), invertorul trifazat și încărcarea bateriei
 % Rulare: din folderul matlab/, comanda  main_p5p6
 % Calcul și simulare pentru fiecare bloc din schema bloc (suport P4/P5-P6, slide 2):
 %   - convertorul DC-DC bidirecțional baterie <-> circuitul intermediar U_conv (tracțiune / frânare recuperativă)
-%   - chopperul în 4 cadrane (echivalentul MCC al invertorului) care alimentează fiecare motor
+%   - invertorul trifazat SiC care alimentează fiecare motor PMSM (modelul d-q din etapa 3)
 %   - încărcătorul AC-DC (PFC + coborâtor cu reglare de curent prin histerezis, CC-CV)
 
 if exist('GRAFICE', 'var'), grafice = GRAFICE; else, grafice = true; end
 S  = incarca_date4();
 D  = dimensionare_dcdc(S);
-H  = dimensionare_chopper(S);
+Iv = dimensionare_invertor(S);
 Ci = dimensionare_incarcator(S);
 cv = S.cv;  da = {'NU', 'DA'};
 
 %% 1. Convertorul DC-DC bidirecțional
 fprintf('\n=== P5-P6 – Convertorul DC-DC bidirecțional (%d faze intercalate, f_s = %.0f kHz) ===\n', D.N_faze, D.f_s/1e3);
-fprintf('Punctul de putere maximă: 3 motoare × %.1f Nm la %.0f rot/min, eta motor = %.2f %%\n', ...
-        D.T_motor_Pmax, S.T.n_m_Va, 100 * D.eta_motor_Pmax);
+fprintf('Punctul de putere maximă: 3 motoare × %.1f Nm la %.0f rot/min, eta motor (PMSM) = %.2f %%, |i| = %.1f A\n', ...
+        D.T_motor_Pmax, S.T.n_m_Va, 100 * D.eta_motor_Pmax, D.I_motor_Pmax);
 fprintf('P în circuitul intermediar = %.1f kW (eta invertor %.3f), P baterie = %.1f kW (eta DC-DC %.3f)\n', ...
         D.P_dc_max/1e3, cv.dcdc.eta_invertor, D.P_bat_max/1e3, cv.dcdc.eta_dcdc_ipoteza);
 fprintf('Ridicător: U_dc = %.0f V, U_bat = %.0f…%.0f V -> D = %.4f…%.4f (nominal %.3f)\n', D.U_dc, ...
@@ -34,11 +34,22 @@ fprintf('Modul: %s; U: %s, I_vârf <= %.0f %% × I_D (%d A): %s\n', D.modul, da{
 fprintf('Pierderi la P_max: conducție %.0f W + comutație %.0f W pe fază -> total %.2f kW, eta = %.2f %%\n', ...
         D.P_cond_faza, D.P_com_faza, D.P_pierderi/1e3, 100 * D.eta_calc);
 
-%% 2. Chopperul (invertorul) pe motor
-fprintf('\n=== Chopper în 4 cadrane (invertorul echivalent), f_pwm = %.0f kHz, modulație unipolară ===\n', H.f_pwm/1e3);
-fprintf('L_a = %.0f µH: ondulația maximă a curentului dI = U_dc/(8 L_a f) = %.1f A (%.1f %% din I_max), dT = %.1f Nm\n', ...
-        H.L_a * 1e6, H.dI_max, 100 * H.dI_max_rel, H.dT_max);
-fprintf('În punctele nominal / cuplu maxim / P_max la 100 km/h: m = %.3f / %.3f / %.3f, dI = %.1f / %.1f / %.1f A\n', H.m, H.dI);
+%% 2. Invertorul trifazat pe motor (PMSM)
+fprintf('\n=== Invertorul trifazat SiC (PMSM), modulație sinusoidală cu injecție min-max ===\n');
+fprintf('f_e,max = p·n_max/60 = %.0f Hz; f_pwm = %d·f_e,max rotunjit la kHz = %.0f kHz (%.1f perioade de comutație pe perioada electrică)\n', ...
+        Iv.f_e_max, Iv.n_esantioane, Iv.f_pwm/1e3, Iv.raport_f);
+fprintf('Curentul de fază la M_max (limita FOC): %.1f A vârf = %.1f A RMS (harta: %.1f A)\n', Iv.I_FOC, Iv.I_FOC_rms, Iv.I_max_harta);
+fprintf('Ondulația cu L_d = %.0f µH: maxim %.1f A vârf-vârf (la |v| = %.0f V, m = %.3f); formula semipunții U_dc/(8 L f) = %.1f A\n', ...
+        Iv.L * 1e6, Iv.dI_max, Iv.V_dI_max, Iv.m_dI_max, Iv.dI_semipunte);
+fprintf('Modul %s: I_vârf la M_max (cu dI/2) = %.1f A <= I_D = %d A: %s; <= %.0f %%·I_D: %s\n', Iv.modul, Iv.I_varf_tranz_Mmax, ...
+        Iv.I_D, da{Iv.ok_I_Mmax + 1}, 100 * Iv.rezerva, da{Iv.ok_I_Mmax_rezerva + 1});
+fprintf('%-42s %7s %7s %7s %7s %6s %8s %8s %8s\n', 'punct', 'n', 'T', '|i|', 'I_rms', 'dI', 'P_cond', 'P_com', 'eta_inv');
+for q = 1:numel(Iv.W)
+    fprintf('%-42s %7.0f %7.1f %7.1f %7.1f %6.1f %8.0f %8.0f %7.2f%%\n', Iv.nume{q}, Iv.n(q), Iv.T(q), Iv.I_varf(q), ...
+            Iv.I_rms(q), Iv.dI(q), Iv.P_cond(q), Iv.P_com(q), 100 * Iv.eta(q));
+end
+fprintf('La dimensionare: P din circuitul intermediar (3 invertoare) = %.1f kW calculat, %.1f kW cu ipoteza eta = %.3f\n', ...
+        Iv.P_dc_dim_calc/1e3, Iv.P_dc_dim_ipoteza/1e3, Iv.eta_ipoteza);
 
 %% 3. Încărcătorul
 fprintf('\n=== Încărcătorul (%.0f kW AC, 3 × %.0f V) ===\n', Ci.P_AC/1e3, Ci.U_AC);
@@ -59,6 +70,7 @@ tic;
 Im = sim_incarcare_medie(Ci, cv.incarcator.dt_medie_s);
 Ic = sim_incarcare_comutatie(Ci, sim.incarcare);
 Dc = sim_dcdc_comutatie(D, sim.dcdc);
+Ii = sim_invertor_comutatie(Iv, cv.dcdc.modul, sim.invertor);
 durata = toc;
 fprintf('\n=== Simulare: încărcarea completă (model mediu, pas %g s) ===\n', cv.incarcator.dt_medie_s);
 fprintf('t_CC = %.2f h (analitic %.2f h), total %.2f h (analitic %.2f h), SOC final %.2f %%\n', Im.t_CC/3600, ...
@@ -79,6 +91,12 @@ for nume = {'tr', 'rec'}
             X.dI_faza_teoretic, X.dI_bat, X.dU_dc);
 end
 fprintf('schimbările de sarcină (pante): U_dc min = %.1f V, U_dc max = %.1f V\n', Dc.U_dc_min, Dc.U_dc_max);
+fprintf('\n=== Simulare: invertorul trifazat cu comutație, sarcina R-L-t.e.m. în punctul de dimensionare ===\n');
+fprintf('f_e = %.1f Hz, pas %.0f ns, %d perioade de comutație; mărimile pe ultima perioadă electrică\n', Ii.f_e, Ii.dt * 1e9, Ii.n_perioade);
+fprintf('I_rms = %.1f A (calcul %.1f A); dI vârf-vârf = %.1f A (calcul %.1f A); dI_rms = %.2f A (calcul %.2f A)\n', ...
+        Ii.I_rms, Ii.I_rms_teoretic, Ii.dI_pp, Ii.dI_pp_teoretic, Ii.dI_rms, Ii.dI_rms_teoretic);
+fprintf('P_dc = %.1f kW (P_el motor %.1f kW); P_cond = %.0f W (calcul %.0f W); P_com = %.0f W (calcul %.0f W)\n', ...
+        Ii.P_dc/1e3, Ii.P_el_teoretic/1e3, Ii.P_cond, Ii.P_cond_teoretic, Ii.P_com, Ii.P_com_teoretic);
 fprintf('(durata simulărilor: %.1f s)\n', durata);
 
 if grafice
@@ -93,4 +111,7 @@ if grafice
     subplot(3, 1, 1); plot(Dc.t * 1e3, Dc.UDC); grid on; ylabel('U_{dc} [V]');
     subplot(3, 1, 2); plot(Dc.t * 1e3, Dc.IL); grid on; ylabel('i_L [A]');
     subplot(3, 1, 3); plot(Dc.t * 1e3, Dc.IB); grid on; ylabel('I_{bat} [A]'); xlabel('t [ms]');
+    figure('Name', 'Invertor trifazat cu comutație');
+    subplot(2, 1, 1); plot(Ii.t * 1e3, [Ii.IA, Ii.IB, Ii.IC]); grid on; ylabel('i_{a,b,c} [A]');
+    subplot(2, 1, 2); plot(Ii.t * 1e3, Ii.RA); grid on; ylabel('i_a - fundamentala [A]'); xlabel('t [ms]');
 end

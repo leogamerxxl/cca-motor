@@ -8,11 +8,12 @@ if grafice_implicit, clear GRAFICE; end
 
 iesire = struct();
 iesire.dcdc = D;
-iesire.chopper = H;
+iesire.invertor = Iv;
 iesire.incarcator = Ci;
 iesire.incarcare_medie = rmfield(Im, {'t', 'I', 'U', 'SOC', 'P_bat', 'P_AC'});
 iesire.incarcare_comutatie = rmfield(Ic, {'t', 'I', 'U', 'Iref', 's'});
 iesire.dcdc_comutatie = rmfield(Dc, {'t', 'IL', 'UDC', 'IB', 'UB', 'D', 'P'});
+iesire.invertor_comutatie = rmfield(Ii, {'t', 'IA', 'IB', 'IC', 'RA', 'SA'});
 aici = fileparts(mfilename('fullpath'));
 f = fopen(fullfile(aici, '..', 'rezultate', 'rezultate_matlab.json'), 'w');
 fprintf(f, '%s', jsonencode(iesire));

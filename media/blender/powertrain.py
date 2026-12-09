@@ -115,9 +115,9 @@ PLACE = dict(
     motor=(0.0, 0.0, YM["axisZ"] * S),
     inverter=(-0.72, 0.42, 0.0),
     dcdc=(-1.42, 0.62, 0.0),
-    pack=(-0.35, 3.55, 0.0),
-    module=(0.55, 2.35, 0.0),
-    cell=(0.42, 1.78, 0.0),
+    pack=(-0.55, 3.60, 0.0),
+    module=(0.30, 1.80, 0.0),
+    cell=(1.116, 0.868, 0.0),  # on a 348 mm display pedestal, in the foreground of the lineup
 )
 
 RNG = random.Random(720)  # deterministic
@@ -202,7 +202,7 @@ def add_winding_bump(m, period_mm=1.9, axis="Z", strength=0.55):
     return m
 
 
-def mat_carbon(name, tow_mm=4.0):
+def mat_carbon(name, tow_mm=7.0):
     """2x2-twill-like carbon: checker picks the tow direction (tangent X or Y), clear coat on top."""
     m = mat(name, (0.018, 0.018, 0.02), metallic=0.55, rough=0.32, aniso=0.85, coat=1.0, coat_rough=0.03)
     nt = m.node_tree
@@ -1101,13 +1101,20 @@ def build_cell(M, root):
     asm = empty("ASM_Cell", root, loc_m=PLACE["cell"], size=0.03)
     asm["assembly"] = "Molicel INR-21700-P50B class cell: Ø21.55 x 70.15 mm, 3.6 V, 5.0 Ah, 18 Wh, 60 A cont."
     h = CELL["h"]
-    # plinth (display only, not part of the cell)
+    # display pedestal + plinth (display only, not part of the cell)
+    ped = 348.0
     s_pl = sub("SUB_Cell_Plinth", asm, (0, 0, 0))
     bm = bmesh.new()
-    bm_lathe(bm, [(0, 0), (34.0, 0), (34.0, 10.0), (32.0, 12.0), (0, 12.0)], 96)
-    pl = obj("Cell_DisplayPlinth", bm_finish(bm, "ME_Cell_Plinth", [M["satin_black"]]), s_pl, bevel_mm=0.8)
+    bm_lathe(bm, [(0, 0), (60.0, 0), (60.0, 6.0), (46.0, 10.0), (44.0, ped - 10.0), (52.0, ped - 4.0),
+                  (52.0, ped), (0, ped)], 128, mats=[0, 0, 0, 0, 0, 1, 1, 1])
+    pd = obj("Cell_DisplayPedestal", bm_finish(bm, "ME_Cell_Pedestal", [M["satin_black"], M["alu"]]), s_pl,
+             bevel_mm=1.0)
+    pd["display_only"] = True
+    bm = bmesh.new()
+    bm_lathe(bm, [(0, ped), (34.0, ped), (34.0, ped + 10.0), (32.0, ped + 12.0), (0, ped + 12.0)], 96)
+    pl = obj("Cell_DisplayPlinth", bm_finish(bm, "ME_Cell_Plinth", [M["gloss_black"]]), s_pl, bevel_mm=0.8)
     pl["display_only"] = True
-    z0 = 12.0
+    z0 = ped + 12.0
     s_can = sub("SUB_Cell_Can", asm, (0, 0, 0))
     bm = bmesh.new()
     bm_lathe(bm, [(0, z0), (10.2, z0), (10.68, z0 + 0.45), (10.68, z0 + 64.4), (10.25, z0 + 65.2), (10.25, z0 + 66.0),
@@ -1242,7 +1249,7 @@ def build_module_meshes(M):
         if node in (0, 10):  # terminal tab towards the -x end, bent up
             yt = (y0 + y1) / 2
             bm_box(bm, (-inner_l / 2 - 1.0, yt, L["topBar"] - 0.8), (12.0, 16.0, 1.6))
-        tmp = bpy.data.objects.new("_bar", bm_finish(bm, "ME_tmp_bar", [M["copper_bar"]], smooth=False))
+        tmp = bpy.data.objects.new("_bar", bm_finish(bm, "ME_tmp_bar", [M["nickel"]], smooth=False))
         PT_COLLECTION.objects.link(tmp)
         mb = bool_cut(tmp, cutter(7.2, L["upperTop"] - 1, L["topBar"] + 1, "ME_cut_bar"), f"ME_Module_BusbarTop_N{node:02d}")
         bpy.data.objects.remove(tmp)
@@ -1373,7 +1380,7 @@ def place_module(M, parent, me, bars, prefix, explode=True):
 
 
 def build_module(M, root, me, bars):
-    asm = empty("ASM_BatteryModule", root, loc_m=PLACE["module"], rot=Quaternion((0, 0, 1), math.radians(-28)), size=0.15)
+    asm = empty("ASM_BatteryModule", root, loc_m=PLACE["module"], rot=Quaternion((0, 0, 1), math.radians(-40)), size=0.15)
     asm["assembly"] = "battery module 10s31p, 760 x 212 x 82 mm, 36 V nom / 42 V max, 155 Ah, 5.58 kWh, direct oil cooling"
     place_module(M, asm, me, bars, "Module", explode=True)
     return asm
@@ -1395,7 +1402,7 @@ def build_module_proto(M, me, bars):
 
 def build_pack(M, root, proto):
     P = PACK
-    asm = empty("ASM_BatteryPack", root, loc_m=PLACE["pack"], rot=Quaternion((0, 0, 1), math.radians(22)), size=0.4)
+    asm = empty("ASM_BatteryPack", root, loc_m=PLACE["pack"], rot=Quaternion((0, 0, 1), math.radians(15)), size=0.4)
     asm["assembly"] = "floor pack 190s31p, 19 modules, 5890 cells, 684 V nom (475-798 V), 155 Ah, 106 kWh"
     L, W = P["L"], P["W"]
     fl, wall, sill = P["floor"], P["wall"], P["sill"]
@@ -1564,7 +1571,7 @@ def build_studio(sc):
     me.transform(Matrix.Diagonal((1000.0, 1000.0, 1.0, 1.0)))
     fl = bpy.data.objects.new("Studio_InfiniteFloor", me)
     col.objects.link(fl)
-    m = mat("M_StudioFloor", (0.006, 0.006, 0.007), 0.0, 0.20, spec=0.06)
+    m = mat("M_StudioFloor", (0.006, 0.006, 0.007), 0.0, 0.30, spec=0.05)
     add_noise_bump(m, scale=3.0, strength=0.0, rough_var=0.06)
     # fade the floor colour into the black far away so the horizon disappears
     nt = m.node_tree; p = _p(m)
@@ -1646,31 +1653,31 @@ def build_lights_and_cameras(sc):
         area_light(col, "L_Motor_Fill", (1.6, -1.6, 0.4), tgt, 1.0, 1.0, 90.0, (1.0, 1.0, 1.0), 180),
     ]
     # ---- battery rig
-    btgt = (0.1, 2.75, 0.1)
+    btgt = (0.15, 2.5, 0.1)
     rigs["battery"] = [
-        area_light(col, "L_Bat_Key", (-1.2, 0.9, 2.6), btgt, 2.4, 1.6, 1400.0, (1.0, 0.97, 0.93), 120),
+        area_light(col, "L_Bat_Key", (-1.0, 1.2, 2.8), btgt, 2.4, 1.6, 1400.0, (1.0, 0.97, 0.93), 75),
         area_light(col, "L_Bat_StripA", (0.6, 2.2, 2.2), btgt, 3.6, 0.14, 520.0, (0.95, 0.97, 1.0), 70),
         area_light(col, "L_Bat_StripLow", (1.8, 1.0, 0.35), (0.2, 2.6, 0.1), 3.0, 0.12, 300.0, (0.95, 0.97, 1.0), 70),
-        area_light(col, "L_Bat_RimL", (-2.4, 4.8, 1.2), btgt, 0.8, 2.2, 1300.0, (0.80, 0.88, 1.0), 90),
-        area_light(col, "L_Bat_RimR", (2.2, 5.0, 1.1), btgt, 0.8, 2.2, 1100.0, (1.0, 0.9, 0.8), 90),
+        area_light(col, "L_Bat_RimL", (-2.4, 5.2, 1.8), btgt, 0.8, 2.2, 1300.0, (0.80, 0.88, 1.0), 70),
+        area_light(col, "L_Bat_RimR", (2.0, 5.2, 1.7), btgt, 0.8, 2.2, 1100.0, (1.0, 0.9, 0.8), 70),
         area_light(col, "L_Bat_Fill", (1.6, 0.4, 0.6), btgt, 1.2, 1.2, 120.0, (1.0, 1.0, 1.0), 180),
     ]
     # ---- electronics rig (inverter + DC-DC)
     etgt = (-1.05, 0.5, 0.15)
     rigs["electronics"] = [
-        area_light(col, "L_El_Key", (-1.9, -1.2, 2.2), etgt, 1.8, 1.4, 900.0, (1.0, 0.97, 0.93), 120),
+        area_light(col, "L_El_Key", (-1.4, -0.2, 2.6), etgt, 1.8, 1.4, 900.0, (1.0, 0.97, 0.93), 75),
         area_light(col, "L_El_Strip", (-0.8, -0.6, 1.8), etgt, 3.0, 0.12, 350.0, (0.95, 0.97, 1.0), 60),
-        area_light(col, "L_El_RimL", (-2.8, 1.8, 0.9), etgt, 0.6, 1.6, 650.0, (0.80, 0.88, 1.0), 90),
-        area_light(col, "L_El_RimR", (0.4, 2.0, 0.9), etgt, 0.6, 1.6, 600.0, (1.0, 0.9, 0.8), 90),
+        area_light(col, "L_El_RimL", (-2.3, 1.6, 2.4), etgt, 0.6, 1.6, 520.0, (0.80, 0.88, 1.0), 60),
+        area_light(col, "L_El_RimR", (0.2, 1.8, 2.3), etgt, 0.6, 1.6, 480.0, (1.0, 0.9, 0.8), 60),
         area_light(col, "L_El_Fill", (0.2, -1.6, 0.5), etgt, 1.0, 1.0, 90.0, (1.0, 1.0, 1.0), 180),
     ]
     cams = {
         "motor": look_cam(col, "CAM_Motor_Hero", (0.78, -1.36, 0.70), (0.05, 0.0, 0.205), 60.0, 4.0, (0.05, -0.17, 0.22)),
         "motor_exploded": look_cam(col, "CAM_Motor_Exploded", (1.12, -1.86, 0.88), (0.22, 0.0, 0.19), 40.0, 8.0,
                                    (0.10, 0.0, 0.2)),
-        "battery": look_cam(col, "CAM_Battery_Lineup", (1.45, 0.25, 0.62), (0.05, 2.75, 0.12), 40.0, 5.6,
-                            (0.5, 2.25, 0.06)),
-        "electronics": look_cam(col, "CAM_Electronics", (-0.35, -1.25, 0.95), (-1.0, 0.5, 0.22), 40.0, 8.0,
+        "battery": look_cam(col, "CAM_Battery_Lineup", (1.28, 0.30, 0.66), (-0.15, 2.75, 0.04), 32.0, 14.0,
+                            (0.92, 0.98, 0.38)),
+        "electronics": look_cam(col, "CAM_Electronics", (-0.30, -1.20, 1.10), (-1.02, 0.52, 0.20), 40.0, 8.0,
                                 (-0.75, 0.38, 0.2)),
     }
     return rigs, cams
@@ -1768,6 +1775,14 @@ def show_only(asms, keep, rigs, rig_on):
             l.hide_render = rname != rig_on
 
 
+SHOT_FILES = {
+    "motor": "ym720_assembled.png",
+    "motor_exploded": "ym720_gearbox_exploded.png",
+    "battery": "battery_pack_module_cell_lineup.png",
+    "electronics": "inverter_dcdc_exploded.png",
+}
+
+
 def render_shots(sc, args, asms, rigs, cams):
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     for shot in args["render"]:
@@ -1782,17 +1797,18 @@ def render_shots(sc, args, asms, rigs, cams):
             set_explode(asms["gearbox"], 1.0, include_self=True)
         elif shot == "battery":
             show_only(asms, {"pack", "module", "cell"}, rigs, "battery")
-            for o in bpy.data.objects:
-                if o.name == "SUB_Pack_Lid":
-                    o.location = Vector(o["assembled_location"]) + 0.62 * Vector(o["explode_offset"])
+            set_explode(asms["pack"], 0.35)  # modules / BDU float just above the tray walls
+            lid = bpy.data.objects["SUB_Pack_Lid"]
+            lid.location = Vector(lid["assembled_location"]) + 0.6 * Vector(lid["explode_offset"])
         elif shot == "electronics":
             show_only(asms, {"inverter", "dcdc"}, rigs, "electronics")
             set_explode(asms["inverter"], 0.75)
+            set_explode(asms["dcdc"], 0.7)
         else:
             print("unknown shot", shot)
             continue
         sc.camera = cams[shot]
-        sc.render.filepath = os.path.join(PREVIEW_DIR, f"{shot}.png")
+        sc.render.filepath = os.path.join(PREVIEW_DIR, SHOT_FILES[shot])
         print(f"[powertrain] rendering {shot} -> {sc.render.filepath}", flush=True)
         bpy.ops.render.render(write_still=True)
     for a in asms.values():

@@ -1,4 +1,4 @@
-"""CCA – P5-P6: convertoarele DC-DC și încărcarea bateriei – raport Python.
+"""CCA – P5-P6: convertoarele DC-DC, invertorul trifazat și încărcarea bateriei – raport Python.
 
 Rulare (din rădăcina depozitului):
     python3 etapa4-convertoare/python/calcule_p5p6.py
@@ -30,14 +30,14 @@ ro = c4.ro
 RADACINA = m5.RADACINA
 CUL, TEXT, TEXT2 = c4.CUL, c4.TEXT, c4.TEXT2
 
-SERII = {"t", "I", "U", "SOC", "P_bat", "P_AC", "Iref", "s", "IL", "UDC", "IB", "UB", "D", "P"}
+SERII = {"t", "I", "U", "SOC", "P_bat", "P_AC", "Iref", "s", "IL", "UDC", "IB", "UB", "D", "P", "IA", "IC", "RA", "SA"}
 
 
 def iesire(R):
     def fara(d):
         return {k: v for k, v in d.items() if k not in SERII}
-    o = dict(dcdc=R["D"], chopper=R["H"], incarcator=R["C"], incarcare_medie=fara(R["Im"]),
-             incarcare_comutatie=fara(R["Ic"]), dcdc_comutatie=fara(R["Dc"]))
+    o = dict(dcdc=R["D"], invertor=R["I"], incarcator=R["C"], incarcare_medie=fara(R["Im"]),
+             incarcare_comutatie=fara(R["Ic"]), dcdc_comutatie=fara(R["Dc"]), invertor_comutatie=fara(R["Ii"]))
     return c4.curata(o)
 
 
@@ -137,11 +137,63 @@ def fig_incarcare(R, d):
     plt.close(fig)
 
 
+def fig_invertor(R, d):
+    Iv, Ii = R["I"], R["Ii"]
+    t = Ii["t"]
+    m = t >= t[-1] - 1 / Ii["f_e"]                       # ultima perioadă electrică
+    tm = (t[m] - t[m][0]) * 1e3
+    fig = plt.figure(figsize=(8.4, 9.0))
+    ax1 = fig.add_subplot(3, 1, 1)
+    for q, (k, nume) in enumerate((("IA", "i_a"), ("IB", "i_b"), ("IC", "i_c"))):
+        ax1.plot(tm, Ii[k][m], color=CUL[q], lw=0.8, label=nume)
+    ax1.set(xlabel="t [ms]", ylabel="i [A]")
+    ax1.set_title(f"Curenții de fază în punctul de dimensionare ({ro(Iv['n'][0], 0)} rot/min, {ro(Iv['T'][0], 1)} Nm, "
+                  f"f_e = {ro(Ii['f_e'], 0)} Hz, f_pwm = {ro(Iv['f_pwm']/1e3, 0)} kHz)", fontsize=9.5)
+    ax1.legend(fontsize=7.5, ncol=3, loc="upper right")
+    # detaliu: 3 perioade de comutație în jurul celei mai mari abateri de la fundamentală
+    ax2 = fig.add_subplot(3, 1, 2)
+    tt, ra = t[m], Ii["RA"][m]
+    kc = int(np.argmax(np.abs(ra)))
+    Tp = 1 / Iv["f_pwm"]
+    z = (tt >= tt[kc] - 1.5 * Tp) & (tt <= tt[kc] + 1.5 * Tp)
+    tz = (tt[z] - tt[z][0]) * 1e6
+    ia = Ii["IA"][m][z]
+    ax2.plot(tz, ia, color=CUL[0], lw=1.2, label="i_a (cu comutație)")
+    ax2.plot(tz, ia - ra[z], color=TEXT, lw=1.0, ls="--", label="fundamentala (model d-q)")
+    ax2.set(xlabel="t [µs]", ylabel="i_a [A]")
+    ax2b = ax2.twinx()
+    ax2b.step(tz, Ii["SA"][m][z], where="post", color=CUL[1], lw=0.8, alpha=0.6)
+    ax2b.set_ylim(-0.2, 4)
+    ax2b.set_yticks([0, 1])
+    ax2b.set_ylabel("s_a", color=CUL[1])
+    ax2.legend(fontsize=7.5, loc="upper left")
+    ax2.set_title(f"Detaliu: ondulația vârf-vârf {ro(Ii['dI_pp'], 1)} A în simulare, {ro(Ii['dI_pp_teoretic'], 1)} A "
+                  f"în estimarea pe perioada de comutație", fontsize=9.5)
+    # ondulația în funcție de indicele de modulație
+    ax3 = fig.add_subplot(3, 1, 3)
+    mm = np.asarray(Iv["V_sweep"]) / (Iv["U_dc"] / 2)
+    ax3.plot(mm, Iv["dI_sweep"], color=CUL[0], lw=1.6, label="estimare (ONDULATIE_INVERTOR), L_d = "
+             f"{ro(Iv['L']*1e6, 0)} µH")
+    ax3.axhline(Iv["dI_semipunte"], color=TEXT2, lw=0.9, ls="--",
+                label=f"formula semipunții U_dc/(8·L_d·f) = {ro(Iv['dI_semipunte'], 1)} A")
+    ax3.plot(Iv["m"], Iv["dI"], "o", color=CUL[1], ms=5, label="punctele de funcționare (tabelul de mai sus)")
+    ax3.plot([Iv["m"][0]], [Ii["dI_pp"]], "x", color=TEXT, ms=8, mew=1.6, label="simulare (punctul de dimensionare)")
+    ax3.set(xlabel="indicele de modulație m = |v|/(U_dc/2)", ylabel="ΔI vârf-vârf [A]")
+    ax3.legend(fontsize=7.5, loc="upper left")
+    for a in (ax1, ax2, ax3):
+        c4.grila(a)
+    fig.suptitle("Invertorul trifazat SiC cu sarcina R-L-t.e.m. a PMSM (modulație cu injecție min-max)", fontsize=10.5)
+    fig.tight_layout()
+    fig.savefig(d / "p5_invertor_comutatie.png", dpi=140)
+    plt.close(fig)
+
+
 def figuri(R, d):
     d.mkdir(exist_ok=True)
     c4.stil()
     fig_dcdc(R, d)
     fig_incarcare(R, d)
+    fig_invertor(R, d)
 
 
 # ---------------------------------------------------------------- tabele README
@@ -150,14 +202,14 @@ def da(x):
 
 
 def tabele(R, nr=None):
-    D, H, C, Im, Ic, Dc, S = R["D"], R["H"], R["C"], R["Im"], R["Ic"], R["Dc"], R["S"]
+    D, Iv, C, Im, Ic, Dc, Ii, S = R["D"], R["I"], R["C"], R["Im"], R["Ic"], R["Dc"], R["Ii"], R["S"]
     cv = S["cv"]
     md, cd = cv["dcdc"]["modul"], cv["dcdc"]["condensator"]
     tb = {}
     tb["dcdc"] = "\n".join([
         "| Mărime | Valoare | Relația / observații |",
         "|---|---|---|",
-        f"| Punctul de dimensionare | 3 × {ro(D['T_motor_Pmax'], 1)} Nm la {ro(S['T']['n_m_Va'], 0)} rot/min | P_max (P2) la 100 km/h, η motor = {ro(100*D['eta_motor_Pmax'], 2)} % (harta C3) |",
+        f"| Punctul de dimensionare | 3 × {ro(D['T_motor_Pmax'], 1)} Nm la {ro(S['T']['n_m_Va'], 0)} rot/min | P_max (P2) la 100 km/h; η motor = {ro(100*D['eta_motor_Pmax'], 2)} %, \\|i\\| = {ro(D['I_motor_Pmax'], 1)} A vârf (model PMSM d-q, etapa 3) |",
         f"| P în circuitul intermediar | {ro(D['P_dc_max']/1e3, 1)} kW | 3·P1 / η_invertor (η = {ro(cv['dcdc']['eta_invertor'], 3)}) |",
         f"| P cerută bateriei | {ro(D['P_bat_max']/1e3, 1)} kW | / η_DC-DC (ipoteză {ro(cv['dcdc']['eta_dcdc_ipoteza'], 3)}) |",
         f"| U_dc / U_bat | {ro(D['U_dc'], 0)} V / {ro(D['U_bat_min'], 0)}…{ro(D['U_bat_max'], 0)} V (nominal {ro(D['U_bat_nom'], 0)} V) | – |",
@@ -171,16 +223,76 @@ def tabele(R, nr=None):
         f"| Modulul | {md['nume']} | U_DS = {md['U_DS_V']} V ≥ U_dc/0,8: {da(D['ok_U_modul'])}; I_vârf ≤ 0,8·{md['I_D_A']} A: {da(D['ok_I_modul'])} |",
         f"| Pierderi în tranzistoare la P_max | {ro(D['P_pierderi']/1e3, 2)} kW (η = {ro(100*D['eta_calc'], 2)} %) | conducție {ro(D['P_cond_faza'], 0)} W + comutație {ro(D['P_com_faza'], 0)} W pe fază |",
     ])
-    tb["chopper"] = "\n".join([
-        "| Mărime | Valoare |",
-        "|---|---|",
-        f"| f_pwm (modulație unipolară, frecvența ondulației 2·f_pwm) | {ro(H['f_pwm']/1e3, 0)} kHz |",
-        f"| L_a (= τ_a·R_a) | {ro(H['L_a']*1e3, 3)} mH |",
-        f"| Ondulația maximă ΔI = U_dc/(8·L_a·f_pwm) (m = 0,5) | {ro(H['dI_max'], 1)} A ({ro(100*H['dI_max_rel'], 1)} % din I_max) → ΔT = {ro(H['dT_max'], 1)} Nm |",
-        f"| Nominal / cuplu maxim / P_max la 100 km/h: m = U/U_dc | {ro(H['m'][0], 3)} / {ro(H['m'][1], 3)} / {ro(H['m'][2], 3)} |",
-        f"| ΔI în aceste puncte | {ro(H['dI'][0], 1)} / {ro(H['dI'][1], 1)} / {ro(H['dI'][2], 1)} A |",
-        f"| Curentul de vârf al tranzistoarelor | {ro(H['I_varf'], 1)} A |",
+    md = cv["dcdc"]["modul"]
+    pp = S["Pm"]["pp"]
+    nmax = S["M"]["n_max"]
+    tb["invertor"] = "\n".join([
+        "| Mărime | Valoare | Relația / observații |",
+        "|---|---|---|",
+        f"| Topologie | punte trifazată, 3 × {md['nume'].split(' (')[0]} (un modul pe fază), un invertor pe motor | "
+        f"modulație sinusoidală cu injecție min-max (echivalentă cu SVPWM) |",
+        f"| Frecvența electrică maximă | f_e,max = {ro(Iv['f_e_max'], 0)} Hz | p·n_max/60 = {pp}·{ro(nmax, 0)}/60 |",
+        f"| Frecvența de comutație | **{ro(Iv['f_pwm']/1e3, 0)} kHz** | {Iv['n_esantioane']}·f_e,max rotunjit în sus la kHz: "
+        f"{ro(Iv['raport_f'], 1)} perioade de comutație pe perioada electrică la n_max |",
+        f"| Tensiunea de fază maximă (vârf) | V_lin = U_dc/√3 = {ro(Iv['V_lin'], 1)} V; comanda folosește V_m = {ro(Iv['V_m'], 1)} V | "
+        f"zona liniară a modulației cu injecție min-max |",
+        f"| Curentul de fază la M_max | **{ro(Iv['I_FOC'], 1)} A vârf = {ro(Iv['I_FOC_rms'], 1)} A RMS** | limita FOC M_max/K_t; "
+        f"cu frecările, la viteza de colț: {ro(Iv['I_max_harta'], 1)} A |",
+        f"| Curentul de fază la dimensionare | {ro(Iv['I_varf'][0], 1)} A vârf = {ro(Iv['I_rms_fund'][0], 1)} A RMS | "
+        f"P_max la 100 km/h, i_d = {ro(Iv['id'][0], 1)} A |",
+        f"| Ondulația curentului (L_d = {ro(Iv['L']*1e6, 0)} µH) | cel mult **{ro(Iv['dI_max'], 1)} A** vârf-vârf "
+        f"(la m = {ro(Iv['m_dI_max'], 3)}); {ro(Iv['dI'][0], 1)} A la dimensionare, {ro(Iv['dI'][2], 1)} A la M_max | "
+        f"calcul pe perioada de comutație; formula semipunții U_dc/(8·L_d·f) = {ro(Iv['dI_semipunte'], 1)} A |",
+        f"| Modulul: tensiunea | U_DS = {md['U_DS_V']} V | ≥ U_dc/0,8 = {ro(Iv['U_dc']/0.8, 0)} V: {da(Iv['ok_U_modul'])} |",
+        f"| Modulul: curentul la M_max | I_FOC + ΔI_max/2 = {ro(Iv['I_varf_tranz_Mmax'], 1)} A | ≤ I_D = {ro(Iv['I_D'], 0)} A "
+        f"(T_C = {md['T_C_I_D_C']} °C): {da(Iv['ok_I_Mmax'])}; ≤ {ro(Iv['rezerva'], 1)}·I_D = {ro(Iv['rezerva']*Iv['I_D'], 0)} A: "
+        f"{da(Iv['ok_I_Mmax_rezerva'])} |",
+        f"| Modulul: curentul la dimensionare | {ro(Iv['I_varf_tranz_dim'], 1)} A | ≤ {ro(Iv['rezerva'], 1)}·I_D: "
+        f"{da(Iv['ok_I_dim_rezerva'])} |",
+        f"| Pierderi la dimensionare (un invertor) | {ro(Iv['P_cond'][0], 0)} W conducție + {ro(Iv['P_com'][0], 0)} W comutație = "
+        f"{ro(Iv['P_inv'][0], 0)} W | **η = {ro(100*Iv['eta'][0], 2)} %** (ipoteza din calcule: {ro(100*Iv['eta_ipoteza'], 1)} %) |",
+        f"| P din circuitul intermediar la dimensionare (3 invertoare) | {ro(Iv['P_dc_dim_calc']/1e3, 1)} kW | "
+        f"cu ipoteza η = {ro(Iv['eta_ipoteza'], 3)}: {ro(Iv['P_dc_dim_ipoteza']/1e3, 1)} kW (folosită la DC-DC) |",
     ])
+    rows = ["| Punct | n [rot/min] | T [Nm] | \\|i\\| vârf [A] | I_rms [A] | m | ΔI [A] | P_cond [W] | P_com [W] | η invertor |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
+    for q, nume in enumerate(Iv["nume"]):
+        rows.append(f"| {nume} | {ro(Iv['n'][q], 0)} | {ro(Iv['T'][q], 1)} | {ro(Iv['I_varf'][q], 1)} | {ro(Iv['I_rms'][q], 1)} | "
+                    f"{ro(Iv['m'][q], 3)} | {ro(Iv['dI'][q], 1)} | {ro(Iv['P_cond'][q], 0)} | {ro(Iv['P_com'][q], 0)} | "
+                    f"{ro(100*Iv['eta'][q], 2)} % |")
+    tb["invertor_puncte"] = "\n".join(rows)
+    e = Iv["eta"]
+    qmin, qmax = int(np.argmin(e)), int(np.argmax(e))
+    tb["invertor_text"] = (
+        f"Randamentul calculat al invertorului este între {ro(100*e[qmin], 2)} % (punctul „{Iv['nume'][qmin]}”) și "
+        f"{ro(100*e[qmax], 2)} % (punctul „{Iv['nume'][qmax]}”). În punctul de dimensionare el este {ro(100*e[0], 2)} %, "
+        f"puțin peste ipoteza de {ro(100*Iv['eta_ipoteza'], 1)} % folosită la DC-DC (etapa 4, § 1), în bilanțul etapei 3 și în "
+        f"modelul la nivel de vehicul (simulink/parametri_vehicul.m). Ipoteza rămâne: calculul de aici nu cuprinde timpul mort, "
+        f"recuperarea diodei, driverele și conductoarele. La sarcină mică (punctul „{Iv['nume'][6]}”) pierderile de comutație "
+        f"({ro(Iv['P_com'][6], 0)} W) sunt mult mai mari decât cele de conducție ({ro(Iv['P_cond'][6], 0)} W), pentru că scad doar "
+        f"liniar cu curentul, iar ondulația este mai mare decât fundamentala (ΔI/\\|i\\| = {ro(Iv['dI_rel'][6], 1)}).")
+    dur = S["mot"]["durata_varf_s"]
+    if Iv["ok_I_Mmax_rezerva"]:
+        t_mod = (f"Curentul de vârf al tranzistoarelor rămâne sub {ro(Iv['rezerva'], 1)}·I_D și la M_max "
+                 f"({ro(Iv['I_varf_tranz_Mmax'], 1)} A), deci un modul pe fază ajunge.")
+    elif Iv["ok_I_Mmax"]:
+        t_mod = (f"La M_max curentul de vârf al tranzistoarelor ({ro(Iv['I_varf_tranz_Mmax'], 1)} A, cu jumătate din cea mai mare "
+                 f"ondulație) rămâne sub I_D = {ro(Iv['I_D'], 0)} A, dar este {ro(100*Iv['I_varf_tranz_Mmax']/Iv['I_D'], 0)} % din I_D, "
+                 f"peste rezerva de {ro(100*(1-Iv['rezerva']), 0)} % folosită la DC-DC. M_max este un regim de vârf (cel mult {dur} s, "
+                 f"fișa YASA); în punctul de dimensionare curentul ({ro(Iv['I_varf_tranz_dim'], 1)} A) respectă rezerva. Pentru rezervă "
+                 f"și la M_max ar trebui două module în paralel pe fază sau un modul cu I_D mai mare.")
+    else:
+        t_mod = (f"La M_max curentul de vârf al tranzistoarelor ({ro(Iv['I_varf_tranz_Mmax'], 1)} A) depășește I_D = "
+                 f"{ro(Iv['I_D'], 0)} A: modulul ales nu ajunge pentru M_max.")
+    tb["invertor_modul_text"] = t_mod
+    Tm = S["T"]
+    Imax_cel = S["cel"]["I_max_cont"] * S["B"]["Np"]
+    tb["dcdc_baterie"] = (
+        f"Curentul maxim al bateriei ({ro(D['I_bat_max'], 0)} A, {ro(D['I_bat_max']/S['B']['Np'], 1)} A/celulă) este calculat aici "
+        f"cu randamentul motorului din modelul PMSM, cu ipotezele pentru invertor și DC-DC. În P3 și în confirmările etapei 3 "
+        f"s-a folosit randamentul global η = {ro(S['C2']['eta'], 1)}, care dă {ro(Tm['I_bat_max'], 0)} A "
+        f"({ro(Tm['I_bat_max']/S['B']['Np'], 1)} A/celulă). Ambele valori sunt sub limita celulelor ({S['B']['Np']} × "
+        f"{ro(S['cel']['I_max_cont'], 0)} A = {ro(Imax_cel, 0)} A).")
     tb["incarcator"] = "\n".join([
         "| Mărime | Valoare | Observații |",
         "|---|---|---|",
@@ -212,6 +324,11 @@ def tabele(R, nr=None):
         f"U_dc = {ro(rec['U_dc_med'], 2)} V; ΔI pe fază {ro(rec['dI_faza'], 1)} A, ΔI_bat {ro(rec['dI_bat'], 1)} A | D = {ro(rec['D_teoretic'], 4)}; ΔI pe fază = {ro(rec['dI_faza_teoretic'], 1)} A |",
         f"| DC-DC – schimbările de sarcină (pante de {ro(sc['dcdc']['t_rampa']*1e3, 0)} ms) | U_dc min {ro(Dc['U_dc_min'], 1)} V, max {ro(Dc['U_dc_max'], 1)} V (vârful la trecerea în recuperare) | "
         f"{ro(100*(Dc['U_dc_min']-D['U_dc'])/D['U_dc'], 1)} % / +{ro(100*(Dc['U_dc_max']-D['U_dc'])/D['U_dc'], 1)} % |",
+        f"| Invertor trifazat cu comutație (punctul de dimensionare, f_e = {ro(Ii['f_e'], 0)} Hz, pas {ro(Ii['dt']*1e9, 0)} ns, "
+        f"ultima perioadă electrică) | I_rms = {ro(Ii['I_rms'], 1)} A; ΔI vârf-vârf {ro(Ii['dI_pp'], 1)} A, ΔI_rms {ro(Ii['dI_rms'], 2)} A; "
+        f"P_dc = {ro(Ii['P_dc']/1e3, 2)} kW; P_cond = {ro(Ii['P_cond'], 0)} W, P_com = {ro(Ii['P_com'], 0)} W | "
+        f"calcul: {ro(Ii['I_rms_teoretic'], 1)} A; {ro(Ii['dI_pp_teoretic'], 1)} A, {ro(Ii['dI_rms_teoretic'], 2)} A; "
+        f"P_el motor = {ro(Ii['P_el_teoretic']/1e3, 2)} kW; {ro(Ii['P_cond_teoretic'], 0)} W, {ro(Ii['P_com_teoretic'], 0)} W |",
     ])
     Ptr = D["P_dc_max"]
     Pfr = sc["dcdc"]["P_franare_rel"] * Ptr
@@ -243,8 +360,9 @@ def main():
     nr = c4.compara(py, RADACINA / "rezultate" / "rezultate_matlab.json")
     figuri(R, RADACINA / "figuri")
     actualizeaza_readme(RADACINA / "README.md", tabele(R, nr))
-    D, C, Im = R["D"], R["C"], R["Im"]
-    print(f"DC-DC: L = {D['L']*1e6:.1f} µH, C = {D['C']*1e6:.0f} µF, η = {100*D['eta_calc']:.2f} % | încărcare "
+    D, C, Im, Iv = R["D"], R["C"], R["Im"], R["I"]
+    print(f"DC-DC: L = {D['L']*1e6:.1f} µH, C = {D['C']*1e6:.0f} µF, η = {100*D['eta_calc']:.2f} % | invertor "
+          f"{Iv['f_pwm']/1e3:.0f} kHz, ΔI max {Iv['dI_max']:.1f} A, η dim. {100*Iv['eta'][0]:.2f} % | încărcare "
           f"{Im['t_total']/3600:.2f} h, I_CC = {C['I_CC']:.2f} A")
     return 0
 

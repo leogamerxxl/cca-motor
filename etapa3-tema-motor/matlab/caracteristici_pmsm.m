@@ -62,4 +62,6 @@ K.T_baza_anv = min(Mc.M_max, Mc.P_max / a);
 K.id_min_anv = min(K.id);
 K.I_max_anv = max(K.I);
 K.cota_anv = min(K.T_el(1, :) ./ K.T_cat);          % >= 1: toată anvelopa din catalog este realizabilă
+K.E_nmax = P.pp * Mc.W_max * P.psi;                 % t.e.m. a magneților la n_max (vârf pe fază)
+K.E_nmax_linie = sqrt(3) * K.E_nmax;                % între faze (vârf), de comparat cu U_dc
 end

@@ -22,7 +22,8 @@ iesire.harta = struct('eta_max', H.eta_max, 'n_eta_max', H.n_eta_max, 'T_eta_max
     'cota_anvelopa', H.cota_anvelopa, 'n_baza_T0', H.n_baza_T0, 'n_baza_Tmax', H.n_baza_Tmax);
 iesire.caracteristici = struct('U_dc', K.U_dc, 'n_b', K.n_b, 'n_lim', K.n_lim, 'T_el_nmax', K.T_el(:, end).', ...
     'n_baza_anv', K.n_baza_anv, 'T_baza_anv', K.T_baza_anv, 'id_min_anv', K.id_min_anv, 'I_max_anv', K.I_max_anv, ...
-    'P_el_max', K.P_el_max, 'cota_anv', K.cota_anv, 'T_el_esant', K.T_el(1, [10 50 100]));
+    'P_el_max', K.P_el_max, 'cota_anv', K.cota_anv, 'T_el_esant', K.T_el(1, [10 50 100]), ...
+    'E_nmax', K.E_nmax, 'E_nmax_linie', K.E_nmax_linie);
 iesire.sarcina = V;
 iesire.sim.A = rmfield(A, {'t', 'id', 'iq', 'W', 'vd', 'vq', 'U', 'T_em', 'iq_ref', 'sat'});
 iesire.sim.B = rmfield(B, {'t', 'W', 'v', 'T_ax', 'T_s', 'id', 'iq', 'I', 'U', 'P_Cu', 'P_Fe', 'P_fv', 'SP', 'P1'});

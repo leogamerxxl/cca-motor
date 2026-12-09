@@ -11,7 +11,7 @@ pv.S = s.V.S; pv.Cx = s.V.Cx; pv.r = p.r; pv.gear = p.gear; pv.eta_rd = P.T.eta_
 pv.N = p.N; pv.Tdrive = p.Tdrive; pv.Tregen = p.Tregen; pv.Pdrive = p.Pdrive; pv.Jrot = p.Jrot;
 pv.wmax = s.mot.n_max_rpm*pi/30;
 pv.Mech = pv.M + pv.N*pv.Jrot*(pv.gear/pv.r)^2;     % masa echivalentă, cu inerția rotoarelor
-% Pierderile unui motor pe o grilă cuplu × turație, din harta PMSM a etapei 3 (§ 6.2: model d-q cu slăbire de
+% Pierderile unui motor pe o grilă cuplu × turație, din harta PMSM a etapei 3 (§ 4 și § 6: model d-q cu slăbire de
 % câmp, aceiași p, L_d, L_q, ψ, R_s ca modelul Simscape; pierderile în fier și mecanice calibrate în C3).
 % Peste limita de tensiune/curent (în afara anvelopei, unde vehiculul nu ajunge) se păstrează pierderile de la limită.
 pv.loss_T = linspace(0, s.mot.M_max_Nm, 36);
@@ -25,9 +25,10 @@ for j = 1:size(loss, 2)                   % pe fiecare turație: cuplurile nerea
     loss(k+1:end, j) = loss(k, j);
 end
 pv.loss_W = loss;
-pv.loss_sursa = 'harta PMSM (etapa 3, § 6.2)';
-% Convertoare: invertor SiC (ipoteză: 98,5 % mediu pe ciclu) × DC-DC (calculul P5, la puterea maximă)
-pv.eta_inv = 0.985; pv.eta_dcdc = P.D.eta_calc; pv.eta_conv = pv.eta_inv*pv.eta_dcdc;
+pv.loss_sursa = 'harta PMSM (etapa 3, § 6)';
+% Convertoare: invertor SiC (ipoteză: 98,5 % mediu pe ciclu; verificată prin calculul pierderilor în etapa 4, § 2)
+% × DC-DC (calculul P5, la puterea maximă)
+pv.eta_inv = s.cv.dcdc.eta_invertor; pv.eta_dcdc = P.D.eta_calc; pv.eta_conv = pv.eta_inv*pv.eta_dcdc;
 % Sistemele auxiliare de 12 V: consum mediu 600 W (ipoteză, ordinul de mărime al măsurătorilor INL 310–640 W)
 % alimentate printr-un DC-DC 800 V → 12 V cu randament 95 % (ipoteză, convertoare comerciale 92–96 %)
 pv.Paux = 600; pv.eta_ldc = 0.95;
