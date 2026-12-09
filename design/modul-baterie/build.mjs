@@ -9,7 +9,6 @@ import { kitScript } from "../scripts/inline-kit.mjs";
 import { CELL, MODULE, LAYOUT, moduleOf, packOf, cellsOf, busbarsOf, sayings, ro } from "./model.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const THEME = process.argv.includes("--light") ? "light" : "dark";
 const QUICK = process.argv.includes("--quick");
 
 // ---------------------------------------------------------------- truth
@@ -292,7 +291,7 @@ const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
     // cast ribs on the outer face
     for (const y of [-165, -110, 110, 165]) {
       const rib = { x: sign > 0 ? outer : outer - 4, y: y - 3, w: 4, d: 6, r: 0.8 };
-      slabItem("capete", rib, Z.cp, END_Z - 6 - Z.cp, { ride, tone: "mid", steps: 2, bevel: 0.3, name: `capete.rib-${ride}` });
+      slabItem("capete", rib, Z.cp, END_Z - Z.cp, { ride, tone: "mid", steps: 2, bevel: 0.3, name: `capete.rib-${ride}` });
     }
     // terminal insulator on top, with two creepage grooves running edge to edge
     const ins = { x: sign > 0 ? 204.5 : -216, y: -22, w: 11.5, d: 44, r: 1 };
@@ -392,6 +391,12 @@ const NTC_NODES = [1, 2, 3, 4, 6, 7, 8, 9];
   for (const zc of [31.5, 47.5]) for (const dx of [148, 153, 158]) for (const dz of [-2, 2]) pins.push(at([dx, y1 + 8.5, zc + dz]));
   // J1: 20-way sense and NTC connector on the top edge, mating from above
   comp(90, 66, 110, 76, 6.6, "hi", 0.4);
+  // eight NTC bias resistors, a 5 V regulator (SOT-223), TVS diodes by the daisy-chain connectors, status LED
+  for (let i = 0; i < 8; i++) comp(52 + i * 4.6, 28, 54 + i * 4.6, 29.4, 0.6, "lo");
+  comp(4, 52, 14, 59, 1.8, "mid", 0.2);
+  comp(6, 59, 12, 61.6, 0.4, "lo");
+  for (const z of [38.5, 54.5]) comp(140, z, 142, z + 2.6, 1, "lo");
+  comp(150, 66, 152, 68, 0.9, "hi");
   // decoupling, test points
   for (let i = 0; i < 6; i++) comp(6 + i * 3.4, 40, 8 + i * 3.4, 41.4, 0.7, "lo");
   const tps = [0, 1, 2, 3, 4].map((i) => face(2 + i * 6, 24));
@@ -446,11 +451,13 @@ const FPC = { x: -196, y: 189, w: 392, d: 8, r: 1.5 };
 
 // ---------------------------------------------------------------- HV link and the fixture's HV post
 {
-  const F = G.frameOf([POST[0], POST[1], 0], [0, 0, 1], [1, 0, 0], [0, 1, 0]);
-  const profile = [[0, 13], [4, 13], [4, 9], [18, 9], [18, 12.5], [20.5, 12.5], [20.5, 9], [36, 9], [36, 12.5], [38.5, 12.5], [38.5, 9], [54, 9], [54, 12.5], [56.5, 12.5], [56.5, 9], [70, 9], [70, 11], [Z.tb, 11]];
+  // porcelain-style insulator: a base flange, a body with three creepage sheds, a metal cap
+  const stack = [[13, 0, 4, "mid"], [9, 4, 18, "mid"], [12.5, 18, 20.5, "mid"], [9, 20.5, 36, "mid"], [12.5, 36, 38.5, "mid"], [9, 38.5, 54, "mid"], [12.5, 54, 56.5, "mid"], [9, 56.5, 70, "mid"], [11, 70, Z.tb, "hi"]];
   const id = "stand.hv-post";
-  const bolts = Dots(G.dotsOf(F, 4, 11, 4, P, { all: true, phase: Math.PI / 4 }), { size: 0.42 });
-  put("stand", [POST[0], POST[1], 40], S(G.solidOf(profile, F, P), { tone: "mid" }) + bolts, { name: id, shapes: [record(A.solid(F, profile, { name: id }))] });
+  const [px, py] = POST;
+  const bolts = Dots([45, 135, 225, 315].map((a) => at([px + 11 * Math.cos((a * Math.PI) / 180), py + 11 * Math.sin((a * Math.PI) / 180), 4])), { size: 0.42 });
+  const postSvg = stack.map(([r, z0, z1, tone]) => S(k.cylinder(px, py, r, z0, z1 - z0, P, 40, r > 10 ? 0.4 : 0), { tone })).join("") + bolts;
+  put("stand", [px, py, 40], postSvg, { name: id, shapes: stack.map(([r, z0, z1]) => record(A.cylinder(px, py, r, z0, z1 - z0, { name: id, owner: id }))) });
   const BAR = { x: 203.5, y: -10, w: POST[0] + 11 - 203.5, d: 20, r: 1.5 };
   const SLEEVE = { x: 222, y: -10.7, w: 48, d: 21.4, r: 2.2 };
   const lid = "legatura.bar";
@@ -462,7 +469,13 @@ const FPC = { x: -196, y: 189, w: 392, d: 8, r: 1.5 };
 }
 
 // ---------------------------------------------------------------- settle, emit
-A.settle(R, P, QUICK ? { states: [0, 1, ...A.prefixStates(STAGGER)] } : {});
+// depth is solved on the uniform shares, the prefix states and every 12th replayed spring frame
+// (opening, closing and reversals at every stagger boundary) on a 0.5 px raster
+const DEPTH_STATES = QUICK ? [0, 1, ...A.prefixStates(STAGGER)] : A.explodeStates(STAGGER, SPRING, { stride: 12 }).depth;
+console.log("depth states", DEPTH_STATES.length);
+console.time("settle");
+A.settle(R, P, { states: DEPTH_STATES, step: 0.5 });
+console.timeEnd("settle");
 R.items.sort((a, b) => a.key - b.key);
 const attr = (data) => Object.entries(data ?? {}).map(([key, value]) => ` data-${key}="${value}"`).join("");
 const groupsSvg = R.items.map((item, index) => {
@@ -512,11 +525,14 @@ const strip = (text) => text.replace(/^export /gm, "");
 const CSS = readFileSync(join(HERE, "modul-baterie.css"), "utf8");
 const MODEL = strip(readFileSync(join(HERE, "model.mjs"), "utf8"));
 const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA));
-const page = k
-  .pageHtml({ title: "Modul baterie 10s31p", theme: THEME, body: `<style>${CSS}</style>${body}`, script: kitScript() + MODEL + LIVE, width: 960 })
-  .replace('<html lang="en">', '<html lang="ro">');
-const name = THEME === "light" ? "modul-baterie-light.html" : "modul-baterie.html";
-writeFileSync(join(HERE, name), page);
-console.log("wrote", name, `${(page.length / 1024).toFixed(0)} KB`, `${R.items.length} items`, `${R.solids.length} solids`);
+// one settle, both themes: the drawing is the same, only the tokens differ
+for (const theme of ["dark", "light"]) {
+  const page = k
+    .pageHtml({ title: "Modul baterie 10s31p", theme, body: `<style>${CSS}</style>${body}`, script: kitScript() + MODEL + LIVE, width: 960 })
+    .replace('<html lang="en">', '<html lang="ro">');
+  const name = theme === "light" ? "modul-baterie-light.html" : "modul-baterie.html";
+  writeFileSync(join(HERE, name), page);
+  console.log("wrote", name, `${(page.length / 1024).toFixed(0)} KB`, `${R.items.length} items`, `${R.solids.length} solids`);
+}
 
 A.auditOrExit(R, P, { crowd: [] });

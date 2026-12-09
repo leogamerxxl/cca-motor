@@ -91,7 +91,7 @@ function paintSelection() {
     if (on) node.el.setAttribute("data-on", "");
     else node.el.removeAttribute("data-on");
     for (const el of node.subs) {
-      const lit = selected === "bloc" && sub && node.piece === "bloc" && Number(el.dataset.g) === sub;
+      const lit = selected === "bloc" && sub && Number(el.dataset.g) === sub;
       if (lit) el.setAttribute("data-gon", "");
       else el.removeAttribute("data-gon");
     }

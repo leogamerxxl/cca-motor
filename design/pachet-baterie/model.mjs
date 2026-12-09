@@ -133,22 +133,23 @@ export const GEOM = {
   row: (22.4 * Math.sin(Math.PI / 3)) / U, // 4.85, rânduri decalate (hexagonal)
   moduleL: 190, // 760 mm (ales)
   moduleW: 53, // 212 mm (ales)
-  moduleH: 22, // 88 mm (ales)
+  moduleH: 20.5, // 82 mm (ales)
   rows: 10, // rânduri de pachet = 10 rânduri de module (BDU + modulul 19 în față)
   slot: 54, // locașul unui rând de module în y
   cross: 3, // traversă între rânduri (12 mm)
+  lane: 10, // culoar în spate pentru bara HV de trecere și lanțul daisy (40 mm, ales)
   channel: 16, // canalul central cu distribuitorul de ulei (64 mm)
   sill: 14, // longeron lateral extrudat (56 mm)
   wall: 4, // pereți față / spate (16 mm)
   floor: 3, // podea (12 mm)
-  sillH: 26, // înălțimea cuvei (104 mm)
+  sillH: 24, // înălțimea cuvei deasupra podelei (96 mm)
   lidH: 8, // capac (32 mm)
 };
 
 // dimensiunile de ansamblu, în mm
 export function sizeOf() {
   const g = GEOM;
-  const inner = g.rows * g.slot + (g.rows - 1) * g.cross;
+  const inner = g.rows * g.slot + (g.rows - 1) * g.cross + g.lane;
   const L = (inner + 2 * g.wall) * U;
   const W = (2 * (g.moduleL + 2) + g.channel + 2 * g.sill) * U;
   const H = (g.floor + g.sillH + g.lidH) * U;

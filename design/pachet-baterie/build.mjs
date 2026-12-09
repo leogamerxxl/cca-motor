@@ -29,13 +29,13 @@ const EL = 38;
 const X_IN = 200; // fața interioară a longeronului
 const X_OUT = X_IN + GM.sill; // 214
 const Y_FRONT_IN = 283.5;
-const LANE = 10; // culoar de serviciu în spate (bara de trecere, ales)
+const LANE = GM.lane; // culoar de serviciu în spate (bara de trecere, ales)
 const yTop = (r) => Y_FRONT_IN - (GM.slot + GM.cross) * r;
 const yBot = (r) => yTop(r) - GM.slot;
 const Y_REAR_IN = yBot(9) - LANE; // -293.5
 const Y_FRONT = Y_FRONT_IN + GM.wall; // 287.5
 const Y_REAR = Y_REAR_IN - GM.wall; // -297.5
-const SILL_H = 24;
+const SILL_H = GM.sillH;
 const FLOOR = -3;
 const CH = GM.channel / 2; // 8
 
@@ -75,7 +75,7 @@ const POST_U = 184.2;
 const POST_NEG = (PLATES[0][0] + PLATES[0][1]) / 2;
 const POST_POS = (PLATES[5][0] + PLATES[5][1]) / 2;
 const BOARD = { u0: 150, u1: 178, v0: 8, v1: 45 };
-const COM_U = 170;
+const COM_U = 157;
 const COML = [17.5, 20];
 const COMH = [33, 35.5];
 const PORTS = [
@@ -385,15 +385,10 @@ function boardMarkup(m) {
   out.push(Ln(k.planOutline(k.insetPlan(chip, -0.45), z + 0.4, P, 2), { tone: "faint" }));
   out.push(slab(chip, z + 0.4, z + 0.7, { tone: "mid" }, { steps: 2 }) + Dots([at(m.p3(161.75 + 0.5 + (m.side > 0 ? 0 : 1.5), 25.75, z + 0.7))], { size: 0.25, tone: "lo" }));
   // condensatoare de izolare și componente pasive
-  for (const v0 of [COML[0], COMH[0]]) out.push(slab(m.plan(160, 164, v0, v0 + 2.5, 0.2), z + 0.4, z + 1.2, { tone: "mid" }, { steps: 2 }));
+  for (const v0 of [COML[0], COMH[0]]) out.push(slab(m.plan(165, 169, v0, v0 + 2.5, 0.2), z + 0.4, z + 1.2, { tone: "mid" }, { steps: 2 }));
   const smd = [];
   for (let i = 0; i < 6; i++) smd.push(at(m.p3(155 + i * 1.4, 30.5, z + 0.4)), at(m.p3(155 + i * 1.4, 22.5, z + 0.4)));
   out.push(Dots(smd, { size: 0.3, tone: "lo" }));
-  // conectori lanț daisy (COML spre modulul anterior, COMH spre următorul)
-  for (const [v0, v1] of [COML, COMH]) {
-    const cp = m.plan(COM_U - 3, COM_U + 3, v0, v1, 0.3);
-    out.push(slab(cp, z + 0.4, Z_CONN, { tone: "mid" }, { steps: 2, bevel: 0.2 }));
-  }
   // conectorul FPC
   out.push(slab(m.plan(148.5, 151.5, 24, 29, 0.2), Z_TOP, z, { tone: "lo" }, { steps: 2 }));
   return out.join("");
@@ -459,8 +454,7 @@ function moduleBody(m, { hero = false } = {}) {
   const zBody = hero ? Z_CELL : Z_CARRIER;
   parts.push(slab(body, 0, zBody, { tone: "mid" }, { steps: 2, inner: Ln(seam, { tone: "faint" }) }));
   const shapes = [];
-  const cellShape = m.demo ? A.cylinder(...m.xy(cellU(...m.demo), cellV(m.demo[1])), R_CELL, Z_CELL0, GM.cellH + 0.3, { name: "cell.p50b" }) : null;
-  shapes.push(A.box([body.x, body.y, 0], [body.x + body.w, body.y + body.d, zBody], { name: `${id}.body`, ...(cellShape ? { cut: [cellShape] } : {}) }));
+  shapes.push(A.box([body.x, body.y, 0], [body.x + body.w, body.y + body.d, zBody], { name: `${id}.body` }));
   if (hero) {
     // fundul vizibil: suportul inferior întunecat, vârfurile celulelor, + la grupele pare
     const inner = m.plan(3.2, ML - 3.2, 0.8, MW - 0.8, 0.4);
@@ -479,10 +473,11 @@ function moduleBody(m, { hero = false } = {}) {
     shapes.push(A.box([body.x, body.y, Z_CARRIER], [body.x + body.w, body.y + body.d, Z_TOP], { name: `${id}.plates` }));
     shapes.push(...slaveShapes(m, id));
   }
-  parts.push(nearE.svg);
+  if (!hero) parts.push(nearE.svg);
   if (m.side < 0) parts.push(nip.svg);
   shapes.push(A.box([farE.plan.x, farE.plan.y, 0], [farE.plan.x + farE.plan.w, farE.plan.y + farE.plan.d, Z_END], { name: `${id}.end` }));
-  shapes.push(A.box([nearE.plan.x, nearE.plan.y, 0], [nearE.plan.x + nearE.plan.w, nearE.plan.y + nearE.plan.d, Z_END], { name: `${id}.end` }));
+  if (!hero) shapes.push(A.box([nearE.plan.x, nearE.plan.y, 0], [nearE.plan.x + nearE.plan.w, nearE.plan.y + nearE.plan.d, Z_END], { name: `${id}.end` }));
+  else put("modules", centre(nearE.plan, 0, Z_END), nearE.svg, [record(A.box([nearE.plan.x, nearE.plan.y, 0], [nearE.plan.x + nearE.plan.w, nearE.plan.y + nearE.plan.d, Z_END], { name: `${id}.end-near` }))], { name: `${id}.end-near` });
   shapes.push(...nip.shapes);
   shapes.forEach(record);
   const c3 = m.p3(ML / 2, MW / 2, 10);
@@ -493,10 +488,6 @@ function slaveShapes(m, id) {
   const out = [];
   const bp = m.plan(BOARD.u0, BOARD.u1, BOARD.v0, BOARD.v1);
   out.push(A.box([bp.x, bp.y, Z_BOARD], [bp.x + bp.w, bp.y + bp.d, Z_BOARD + 0.4], { name: `${id}.board` }));
-  for (const [v0, v1] of [COML, COMH]) {
-    const cp = m.plan(COM_U - 3, COM_U + 3, v0, v1);
-    out.push(A.box([cp.x, cp.y, Z_BOARD + 0.4], [cp.x + cp.w, cp.y + cp.d, Z_CONN], { name: `${id}.com` }));
-  }
   const fc = m.plan(148.5, 151.5, 24, 29);
   out.push(A.box([fc.x, fc.y, Z_TOP], [fc.x + fc.w, fc.y + fc.d, Z_BOARD], { name: `${id}.fpc-conn` }));
   for (const [u, v] of [
@@ -508,6 +499,14 @@ function slaveShapes(m, id) {
     out.push(A.cylinder(...m.xy(u, v), 0.7, Z_TOP, Z_BOARD - Z_TOP, { name: `${id}.standoff` }));
   for (const v of [POST_NEG, POST_POS]) out.push(A.cylinder(...m.xy(POST_U, v), 1.6, Z_TOP, Z_POST - Z_TOP, { name: `${id}.post` }));
   return out;
+}
+
+// conectorii lanțului daisy (COML spre modulul anterior, COMH spre următorul), fiecare ca piesă proprie
+function comItems(m, piece, ride) {
+  for (const [v0, v1] of [COML, COMH]) {
+    const cp = m.plan(COM_U - 3, COM_U + 3, v0, v1, 0.3);
+    block(piece, `${piece}.com${m.n}`, cp, Z_BOARD + 0.4, Z_CONN, { tone: "mid" }, { steps: 2, bevel: 0.2, ride });
+  }
 }
 
 // placa purtătoare a modulului 2, ridicabilă (găuri reale prin mască)
@@ -553,7 +552,8 @@ function demoCell(m) {
   const clip = `M${f2(c[0] - a)} ${f2(c[1])}L${f2(c[0] - a)} ${f2(c[1] - 400)}L${f2(c[0] + a)} ${f2(c[1] - 400)}L${f2(c[0] + a)} ${f2(c[1])}A${f2(a)} ${f2(b)} 0 0 1 ${f2(c[0] - a)} ${f2(c[1])}Z`;
   const rimFront = `M${f2(c[0] - a + 0.25)} ${f2(c[1])}A${f2(a - 0.25)} ${f2(b - 0.25)} 0 0 0 ${f2(c[0] + a - 0.25)} ${f2(c[1])}`;
   const svg = `<clipPath id="pb-slot"><path data-hold d="${clip}"/></clipPath><g clip-path="url(#pb-slot)">${S(body, { tone: "hi", inner: Ln(sleeve, { tone: "faint" }) })}${vent}${cap}</g><path data-hold class="iso-line" data-tone="lo" d="${rimFront}"/>`;
-  const shape = record(A.cylinder(x, y, R_CELL, z0, z1 + 0.3 - z0, { name: "cell.p50b" }));
+  // la vedere e doar ce iese peste fața suportului: înregistrat ca o tijă care iese dintr-un locaș (A.slide)
+  const shape = record(A.slide(G.frameOf([x, y, 0], [0, 0, 1], [1, 0, 0], [0, 1, 0]), z1, z1 + 0.3, R_CELL, { name: "cell.p50b" }));
   return put("cell", [x, y, z1 - 2], svg, [shape], { name: "cell.p50b", bias: 0.2 });
 }
 
@@ -564,8 +564,12 @@ for (const m0 of MODS) {
     m.demo = [17, 5];
     moduleBody(m, { hero: true });
     heroCarrier(m);
+    comItems(m, "slave");
     demoCell(m);
-  } else moduleBody(m);
+  } else {
+    moduleBody(m);
+    comItems(m, "modules");
+  }
 }
 const modByN = (n) => MODS.find((x) => x.n === n).m;
 
@@ -625,14 +629,14 @@ for (let n = 1; n < 19; n++) {
 // ================================================================== BMS master (+ BQ79600) pe culoarul din fața rândului 1
 const BMS_PLAN = { x: 120, y: yBot(0) + 1, w: 64, d: 10, r: 1 };
 const BMS_TOP = 14;
-const BMS_CONN = [178, BMS_PLAN.y + BMS_PLAN.d / 2];
+const BMS_CONN = [CH + COM_U, BMS_PLAN.y + BMS_PLAN.d / 2];
 {
   const fins = [];
   for (let x = 124; x <= 160; x += 4) fins.push(k.planOutline({ x, y: BMS_PLAN.y + 2, w: 1.4, d: BMS_PLAN.d - 4, r: 0.6 }, BMS_TOP, P, 2));
   const screws = k.corners(BMS_PLAN, 1.6).map(([x, y]) => at([x, y, BMS_TOP]));
   block("bms", "bms.master", BMS_PLAN, 0, BMS_TOP, { tone: "hi" }, { steps: 3, bevel: 0.6, extra: Ln(fins.join(""), { tone: "faint" }) + Dots(screws, { size: 0.4, tone: "mid" }) });
   block("bms", "bms.conn-daisy", { x: BMS_CONN[0] - 2.5, y: BMS_CONN[1] - 2.5, w: 5, d: 5, r: 0.5 }, BMS_TOP, BMS_TOP + 2, { tone: "mid" }, { steps: 2, bevel: 0.2 });
-  block("bms", "bms.conn-lv", { x: 166, y: BMS_CONN[1] - 2.5, w: 7, d: 5, r: 0.5 }, BMS_TOP, BMS_TOP + 2, { tone: "mid" }, { steps: 2, bevel: 0.2 });
+  block("bms", "bms.conn-lv", { x: 128, y: BMS_CONN[1] - 2.5, w: 7, d: 5, r: 0.5 }, BMS_TOP, BMS_TOP + 2, { tone: "mid" }, { steps: 2, bevel: 0.2 });
   const m1 = modByN(1);
   const start = comFace(m1, "L");
   cable("links", [start, [start[0], BMS_CONN[1], Z_CABLE], [BMS_CONN[0], BMS_CONN[1], BMS_TOP + 2]], { name: "links.daisy-bms", bend: 3 });
@@ -704,8 +708,8 @@ const AXIS_Z = 6;
     ];
     const ribs = Ln([2.4, 23.6].map((s) => G.arcOf(F, s, 4.4, P)).join(""), { tone: "faint" });
     put(piece, [69, AXIS_Y, AXIS_Z], S(G.solidOf(prof, F, P, { steps: 40 }), { tone: "hi", inner: ribs }), [record(A.solid(F, prof, { name: "bdu.fuse" }))], { name: "bdu.fuse" });
-    block(piece, "bdu.fuse-saddle", { x: 57, y: AXIS_Y - 2.4, w: 1.5, d: 4.8, r: 0.3 }, 1, AXIS_Z - 3.4 + 0.05, { tone: "lo" }, { steps: 2 });
-    block(piece, "bdu.fuse-saddle", { x: 79.5, y: AXIS_Y - 2.4, w: 1.5, d: 4.8, r: 0.3 }, 1, AXIS_Z - 3.4 + 0.05, { tone: "lo" }, { steps: 2 });
+    block(piece, "bdu.fuse-saddle", { x: 60, y: AXIS_Y - 2.4, w: 2, d: 4.8, r: 0.3 }, 1, AXIS_Z - 4.4 + 0.05, { tone: "lo" }, { steps: 2 });
+    block(piece, "bdu.fuse-saddle", { x: 76, y: AXIS_Y - 2.4, w: 2, d: 4.8, r: 0.3 }, 1, AXIS_Z - 4.4 + 0.05, { tone: "lo" }, { steps: 2 });
   }
   block(piece, "bdu.blade", { x: 82, y: AXIS_Y - 1.4, w: 10, d: 2.8, r: 0.2 }, AXIS_Z - 0.6, AXIS_Z + 0.6, { tone: "hi" }, { steps: 2 });
   block(piece, "bdu.riser", { x: 92, y: AXIS_Y - 1.4, w: 2, d: 2.8, r: 0.2 }, AXIS_Z - 0.6, L1[0], { tone: "hi" }, { steps: 2 });
@@ -810,15 +814,15 @@ const AXIS_Z = 6;
     k.faceTextSvg(k.topMatrix([label.x + 3.5, label.y + 52], top + 0.5, P, "y"), "190s31p · 106 kWh", { size: 3.2, tone: "mid", anchor: "start" });
   const T = 1.2;
   const shapes = [
-    A.box([-X_OUT, Y_REAR, 24], [-X_IN, Y_FRONT, 25], { name: "lid.flange" }),
-    A.box([X_IN, Y_REAR, 24], [X_OUT, Y_FRONT, 25], { name: "lid.flange" }),
-    A.box([-X_IN, Y_FRONT_IN, 24], [X_IN, Y_FRONT, 25], { name: "lid.flange" }),
-    A.box([-X_IN, Y_REAR, 24], [X_IN, Y_REAR_IN, 25], { name: "lid.flange" }),
-    A.box([-X_IN, Y_REAR_IN, top - T], [X_IN, Y_FRONT_IN, top], { name: "lid.top" }),
-    A.box([-X_IN, Y_REAR_IN, 25], [-X_IN + T, Y_FRONT_IN, top], { name: "lid.wall" }),
-    A.box([X_IN - T, Y_REAR_IN, 25], [X_IN, Y_FRONT_IN, top], { name: "lid.wall" }),
-    A.box([-X_IN, Y_FRONT_IN - T, 25], [X_IN, Y_FRONT_IN, top], { name: "lid.wall" }),
-    A.box([-X_IN, Y_REAR_IN, 25], [X_IN, Y_REAR_IN + T, top], { name: "lid.wall" }),
+    A.box([-X_OUT, Y_REAR, 24], [-X_IN, Y_FRONT, 25], { name: "lid.flange", owner: "lid" }),
+    A.box([X_IN, Y_REAR, 24], [X_OUT, Y_FRONT, 25], { name: "lid.flange", owner: "lid" }),
+    A.box([-X_IN, Y_FRONT_IN, 24], [X_IN, Y_FRONT, 25], { name: "lid.flange", owner: "lid" }),
+    A.box([-X_IN, Y_REAR, 24], [X_IN, Y_REAR_IN, 25], { name: "lid.flange", owner: "lid" }),
+    A.box([-X_IN, Y_REAR_IN, top - T], [X_IN, Y_FRONT_IN, top], { name: "lid.top", owner: "lid" }),
+    A.box([-X_IN, Y_REAR_IN, 25], [-X_IN + T, Y_FRONT_IN, top], { name: "lid.wall", owner: "lid" }),
+    A.box([X_IN - T, Y_REAR_IN, 25], [X_IN, Y_FRONT_IN, top], { name: "lid.wall", owner: "lid" }),
+    A.box([-X_IN, Y_FRONT_IN - T, 25], [X_IN, Y_FRONT_IN, top], { name: "lid.wall", owner: "lid" }),
+    A.box([-X_IN, Y_REAR_IN, 25], [X_IN, Y_REAR_IN + T, top], { name: "lid.wall", owner: "lid" }),
     A.box([label.x, label.y, top], [label.x + label.w, label.y + label.d, top + 0.5], { name: "lid.label" }),
   ];
   shapes.forEach(record);
