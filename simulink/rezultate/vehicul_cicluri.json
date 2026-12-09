@@ -1,0 +1,16 @@
+{
+  "FTP75": {
+    "distanta_km": 17.769685467676904,
+    "energie_kWh": 3.6444013592061846,
+    "consum_Wh_km": 205.09093229789343,
+    "energie_descarcare_kWh": 4.7753247837484505,
+    "energie_recuperata_kWh": 1.1275288187842369,
+    "recuperare_pct": 23.611562979370152,
+    "eroare_max_kmh": 1.1882666858323008,
+    "energie_utila_kWh": 95.418,
+    "autonomie_estimata_km": 465.24728778065082,
+    "soc_final": 0.86930918443641125,
+    "soc_bloc_minus_numarare": -1.5543122344752192E-14,
+    "camp_soc": "BattSoc"
+  }
+}
