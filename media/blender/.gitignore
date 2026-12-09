@@ -1,0 +1,3 @@
+# Generated .blend files (rebuild with: blender42 -b -P car_studio.py)
+build/
+*.blend1
