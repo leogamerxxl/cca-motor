@@ -134,7 +134,7 @@ W('Randament convertoare/1','Putere baterie/1'); W('Auxiliare 12 V/1','Putere ba
 B('Tensiune anterioara','simulink/Discrete/Memory','InitialCondition','pv.Unom');
 B('Curent baterie','simulink/Math Operations/Divide','Inputs','*/');
 W('Putere baterie/1','Curent baterie/1'); W('Tensiune anterioara/1','Curent baterie/2');
-dsb=gasit({'autolibshared','autolibenergystorage','autolibbattery','autolibelectric','autolibpropulsion','autolib'},'Datasheet Battery');
+dsb=gasit({'autolibshared','autolibenergystorage','autolibbattery','autolibelectric','autolibpropulsion'},'Datasheet Battery','BattChargeMax');
 fprintf('Datasheet Battery: %s\n',dsb);
 B('Baterie P50B 190s31p',dsb);
 bat=[mdl '/Baterie P50B 190s31p'];
@@ -212,29 +212,34 @@ for k=1:2:numel(pereche)
 end
 end
 
-function cale=gasit(biblioteci,nume)
+function cale=gasit(biblioteci,nume,parametru)
 % Calea unui bloc de bibliotecă găsit după nume (căile diferă între versiuni): întâi bibliotecile date,
-% apoi toate bibliotecile Powertrain Blockset (toolbox/autoblks) din instalarea MATLAB.
-for k=1:numel(biblioteci)
-    cale=cauta(biblioteci{k},nume); if ~isempty(cale), return; end
-end
+% apoi toate bibliotecile Powertrain Blockset (toolbox/autoblks). Cu „parametru”, se acceptă doar blocul
+% mascat care îl are (bibliotecile de navigare conțin și subsisteme configurabile cu același nume).
+if nargin<3, parametru=''; end
+warning('off','Simulink:Commands:FindSystemVariantsOptionRemoval');
 fis=[dir(fullfile(matlabroot,'toolbox','autoblks','**','*lib*.slx')); dir(fullfile(matlabroot,'toolbox','autoblks','**','*lib*.mdl'))];
-incercate={};
-for k=1:numel(fis)
-    [~,lib]=fileparts(fis(k).name); incercate{end+1}=lib; %#ok<AGROW>
-    cale=cauta(lib,nume); if ~isempty(cale), return; end
+libs=biblioteci;
+for k=1:numel(fis), [~,l]=fileparts(fis(k).name); if ~any(strcmp(libs,l)), libs{end+1}=l; end, end %#ok<AGROW>
+vazute={};
+for k=1:numel(libs)
+    for r=cauta(libs{k},nume)
+        c=r{1}; vazute{end+1}=c; %#ok<AGROW>
+        if isempty(parametru) || any(strcmp(get_param(c,'MaskNames'),parametru)), cale=c; return; end
+        try, fprintf('  %s nu are %s; MemberBlocks: %s, TemplateBlock: %s\n',c,parametru, ...
+                get_param(c,'MemberBlocks'),get_param(c,'TemplateBlock')); catch, end
+    end
 end
-error('Blocul "%s" nu a fost găsit. Biblioteci încercate: %s',nume,strjoin([biblioteci incercate],', '));
+error('Blocul "%s" cu parametrul %s nu a fost găsit. Găsite: %s',nume,parametru,strjoin(vazute,' | '));
 end
 
-function cale=cauta(lib,nume)
-cale='';
+function r=cauta(lib,nume)
+r={};
 try, load_system(lib); catch, return; end
-r=find_system(lib,'LookUnderMasks','all','FollowLinks','on','Name',nume);
+r=find_system(lib,'LookUnderMasks','all','FollowLinks','on','Name',nume)';
 if isempty(r)   % numele poate conține spații multiple / newline în unele versiuni
     toate=find_system(lib,'LookUnderMasks','all','FollowLinks','on','Type','Block');
-    ix=find(strcmpi(strtrim(regexprep(get_param(toate,'Name'),'\s+',' ')),nume),1);
-    if ~isempty(ix), r=toate(ix); end
+    nm=strtrim(regexprep(get_param(toate,'Name'),'\s+',' '));
+    r=toate(strcmpi(nm,nume))';
 end
-if ~isempty(r), cale=r{1}; end
 end
