@@ -20,13 +20,14 @@ Argumente (după `--`):
     --views  listă  cam:aspect:studio separate prin virgulă
                     cam     ∈ erou_34 | sus_34 | profil | xray
                     aspect  ∈ grafit | alb | xray   (gri grafit satinat / alb mat / înveliș X-ray)
-                    studio  ∈ tunel | negru         (studioul din 3.webp / negru infinit)
+                    studio  ∈ tunel | negru | platou (studioul din 3.webp / negru infinit /
+                                                      platou în lumină de zi ca 2.webp)
     --res W H       rezoluție (implicit 960 540 pe CPU, 1920 1080 cu --gpu)
     --spp N         eșantioane Cycles (implicit 32 CPU / 256 GPU)
     --gpu           Cycles pe GPU: CUDA (GTX 1060 6 GB = Pascal; OptiX nu e garantat)
     --optix         cu --gpu: OptiX în loc de CUDA
     --paint P       aspectul salvat în .blend (grafit | alb | xray), implicit grafit
-    --studio S      studioul salvat în .blend (tunel | negru), implicit tunel
+    --studio S      studioul salvat în .blend (tunel | negru | platou), implicit tunel
     --verificare    randează previews/masina_x290_verificare.png (față, profil, sus, 3/4)
     --no-save       nu salva .blend-urile
     --tag T         sufix opțional pentru numele fișierelor de previzualizare
@@ -101,7 +102,7 @@ def parse_args():
     p.add_argument("--gpu", action="store_true")
     p.add_argument("--optix", action="store_true")
     p.add_argument("--paint", default="grafit", choices=["grafit", "alb", "xray"])
-    p.add_argument("--studio", default="tunel", choices=["tunel", "negru"])
+    p.add_argument("--studio", default="tunel", choices=["tunel", "negru", "platou"])
     p.add_argument("--verificare", action="store_true")
     p.add_argument("--no-save", action="store_true")
     p.add_argument("--tag", default="")
@@ -156,6 +157,7 @@ PIESE_STERSE = (
          "135", "136", "137", "138",
          "154", "155", "156", "157", "159")
     | M_("102")                          # ecranul de bord duplicat
+    | M_("070", "071")                   # embleme „V8 BITURBO / 4MATIC” de pe aripi (mașina e electrică)
     | M_("001")                          # parbriz „glass_invisible” (coliziune BeamNG)
     | M_("049", "050", "051", "052", "053", "054", "055", "056", "057", "058")  # decaluri „rollcage”
     | M_("040")                          # cadru BeamNG fără rol
@@ -218,7 +220,7 @@ NUME = {
     "mesh.090": "catadioptru_dr", "mesh.091": "catadioptru_st",
     "mesh.015": "stop_dr_sticla", "mesh.016": "stop_st_sticla", "mesh.017": "stop_dr",
     "mesh.019": "stop_st", "mesh.020": "stop_dr_led", "mesh.021": "stop_st_led",
-    "mesh.070": "emblema_dr", "mesh.071": "emblema_st", "mesh.174": "lamele_bara_spate",
+    "mesh.174": "lamele_bara_spate",
     "mesh.149": "podea", "mesh.009": "aparatori_roti", "mesh.114": "compartiment_fata",
     "mesh.048": "radiatoare", "mesh.079": "traversa_fata", "mesh.008": "scut_motor",
     "mesh.098": "planetare_spate", "mesh.099": "planetare_fata",
@@ -552,8 +554,8 @@ def mat_simple(name, color, rough=0.5, metal=0.0, coat=0.0, coat_rough=0.03, spe
 PAINTS = {
     # Gri grafit „magno” (satinat) ca în 2.webp: bază metalică închisă cu fulgi fini;
     # lacul satinat (rugozitate mare) dă reflexiile largi și moi, fără oglindiri dure.
-    "grafit": dict(base=(0.030, 0.031, 0.034), metal=0.75, rough=0.42, flake=0.14,
-                   flake_col=(0.085, 0.088, 0.094), coat=1.0, coat_rough=0.30, scale=1500.0),
+    "grafit": dict(base=(0.042, 0.043, 0.046), metal=0.60, rough=0.42, flake=0.14,
+                   flake_col=(0.095, 0.098, 0.104), coat=1.0, coat_rough=0.30, scale=1500.0),
     # Alb mat „magno” ca în 3.webp: bază albă dielectrică, perle fine, lac satinat.
     "alb": dict(base=(0.74, 0.75, 0.76), metal=0.0, rough=0.48, flake=0.05,
                 flake_col=(0.84, 0.85, 0.87), coat=1.0, coat_rough=0.32, scale=1500.0),
@@ -836,8 +838,8 @@ def build_materials():
                       bump=(1400.0, 0.12, 0.0003))
     # Janta cu spițe în cruce: A = fața spițelor (negru metalizat lucios, ca în 2/3.webp),
     # B = butucul / interiorul barilului (gri închis satinat).
-    M["janta_A"] = S("MAT_janta_fata", (0.012, 0.012, 0.013), 0.22, 0.55, coat=1.0, coat_rough=0.04)
-    M["janta_B"] = S("MAT_janta_interior", (0.035, 0.035, 0.037), 0.35, 0.8, coat=0.6, coat_rough=0.08)
+    M["janta_A"] = S("MAT_janta_fata", (0.010, 0.010, 0.011), 0.30, 0.25, coat=1.0, coat_rough=0.05)
+    M["janta_B"] = S("MAT_janta_interior", (0.018, 0.018, 0.019), 0.40, 0.35, coat=0.5, coat_rough=0.10)
     M["disc"] = mat_rotor()
     M["etrier"] = S("MAT_etrier", (0.78, 0.50, 0.015), 0.30, 0.0, coat=1.0, coat_rough=0.06)
     M["oglinda"] = S("MAT_oglinda", (0.85, 0.85, 0.85), 0.02, 1.0)
@@ -1172,10 +1174,10 @@ def build_studio_tunel():
              color=(1.0, 0.98, 0.95), spread=180.0, camera=True)
     # benzi lungi deasupra mașinii (invizibile în cameră): liniile de reflexie pe capotă / plafon
     for i, y in enumerate((-0.55, 0.55)):
-        area("STRIP_sus_%d" % i, coll, (0.2, y, 2.9), (0, 0, 0), 4.8, 0.10, 18.0,
+        area("STRIP_sus_%d" % i, coll, (0.2, y, 2.9), (0, 0, 0), 4.8, 0.10, 9.0,
              spread=60.0, only_car=True)
     # cheie: softbox mare deasupra (gradientul moale de pe capotă / plafon + bazin pe asfalt)
-    area("KEY_sus", coll, (0.8, -0.3, 3.6), (0, 0, 0), 3.6, 1.8, 120.0, spread=55.0)
+    area("KEY_sus", coll, (0.8, side * 0.3, 3.6), (0, 0, 0), 3.6, 1.8, 55.0, spread=55.0)
     rx = bpy.data.collections.new("RX_podea_tunel")
     rx.objects.link(bpy.data.objects["STUDIO_tunel_podea"])
     for o in coll.objects:
@@ -1187,22 +1189,22 @@ def build_studio_tunel():
     sd.spot_blend = 1.0
     sd.shadow_soft_size = 1.5
     sp = bpy.data.objects.new("POOL_podea", sd)
-    sp.location = (2.8, -2.3, 5.5)
-    aim(sp, (1.7, -1.4, 0.0))
+    sp.location = (2.8, -side * 2.3, 5.5)
+    aim(sp, (1.7, -side * 1.4, 0.0))
     sp.light_linking.receiver_collection = rx
     coll.objects.link(sp)
     # panou lateral mare pe partea camerei (reflexie moale pe uși)
-    o = area("FILL_flanc", coll, (0.0, -side * 4.8, 1.2), (0, 0, 0), 6.0, 1.4, 40.0, spread=70.0,
+    o = area("FILL_flanc", coll, (0.0, -side * 4.8, 1.2), (0, 0, 0), 6.0, 1.4, 18.0, spread=70.0,
              only_car=True)
     aim(o, (0.0, 0, 0.6))
     for sgn in (+1, -1):
         o = area("RIM_spate_%s" % ("st" if sgn > 0 else "dr"), coll, (-4.8, sgn * 3.0, 1.6), (0, 0, 0),
-                 0.25, 2.2, 22.0, spread=50.0, only_car=True)
+                 0.25, 2.2, 14.0, spread=50.0, only_car=True)
         aim(o, (-0.5, 0, 0.7))
-    o = area("RIM_sus_spate", coll, (-3.7, side * 1.0, 3.0), (0, 0, 0), 2.5, 0.3, 30.0, spread=50.0,
+    o = area("RIM_sus_spate", coll, (-3.7, side * 1.0, 3.0), (0, 0, 0), 2.5, 0.3, 18.0, spread=50.0,
              only_car=True)
     aim(o, (0.0, -side * 0.3, 1.0))
-    o = area("KICK_fata", coll, (5.6, -side * 1.8, 0.5), (0, 0, 0), 1.8, 0.4, 9.0, spread=60.0,
+    o = area("KICK_fata", coll, (5.6, -side * 1.8, 0.5), (0, 0, 0), 1.8, 0.4, 6.0, spread=60.0,
              only_car=True)
     aim(o, (1.8, 0, 0.4))
     return coll
@@ -1213,16 +1215,16 @@ def build_studio_negru():
     coll = bpy.data.collections.new("STUDIO_negru")
     bpy.context.scene.collection.children.link(coll)
     make_plane("STUDIO_negru_podea", 60.0, (0, 0, 0), mat_black_floor(), coll)
-    area("N_KEY_sus", coll, (0.0, 0.0, 3.8), (0, 0, 0), 4.8, 2.2, 150.0, spread=60.0)
+    area("N_KEY_sus", coll, (0.0, 0.0, 3.8), (0, 0, 0), 4.8, 2.2, 70.0, spread=60.0)
     for i, y in enumerate((-1.0, 1.0)):
-        area("N_STRIP_%d" % i, coll, (0.0, y, 3.1), (0, 0, 0), 5.8, 0.12, 32.0, spread=70.0,
+        area("N_STRIP_%d" % i, coll, (0.0, y, 3.1), (0, 0, 0), 5.8, 0.12, 14.0, spread=70.0,
              only_car=True)
     for sgn in (+1, -1):
         o = area("N_RIM_%s" % ("st" if sgn > 0 else "dr"), coll, (-4.0, sgn * 3.6, 1.3), (0, 0, 0),
-                 0.3, 2.4, 24.0, spread=50.0, only_car=True)
+                 0.3, 2.4, 16.0, spread=50.0, only_car=True)
         aim(o, (-0.4, 0, 0.6))
         o = area("N_SIDE_%s" % ("st" if sgn > 0 else "dr"), coll, (0.8, sgn * 5.0, 1.0), (0, 0, 0),
-                 5.4, 1.4, 45.0, spread=70.0, only_car=True)
+                 5.4, 1.4, 20.0, spread=70.0, only_car=True)
         aim(o, (0.4, 0, 0.6))
     o = area("N_KICK_fata", coll, (5.4, 0.0, 0.5), (0, 0, 0), 2.0, 0.5, 10.0, spread=60.0,
              only_car=True)
@@ -1230,11 +1232,79 @@ def build_studio_negru():
     return coll
 
 
+def mat_tiles():
+    """Dale de piatră gri-deschis (ca pavajul din 2.webp): plăci 0.60 x 0.40 m decalate,
+    rosturi fine întunecate, variație de ton pe placă + granulație și rugozitate."""
+    m = new_mat("MAT_dale_piatra")
+    nt = NT(m)
+    b = principled(nt, 500, 0, **{"Roughness": 0.6})
+    tc = nt.node("ShaderNodeTexCoord", -1500, 0)
+    br = nt.node("ShaderNodeTexBrick", -1100, 150)
+    br.offset = 0.5
+    br.squash = 1.0
+    br.inputs["Scale"].default_value = 1.0
+    br.inputs["Mortar Size"].default_value = 0.006
+    br.inputs["Mortar Smooth"].default_value = 0.3
+    br.inputs["Brick Width"].default_value = 0.60
+    br.inputs["Row Height"].default_value = 0.40
+    br.inputs["Bias"].default_value = 0.0
+    br.inputs["Color1"].default_value = (0.36, 0.36, 0.37, 1)
+    br.inputs["Color2"].default_value = (0.46, 0.46, 0.47, 1)
+    br.inputs["Mortar"].default_value = (0.10, 0.10, 0.10, 1)
+    nt.link(tc.outputs["Object"], br.inputs["Vector"])
+    n = nt.node("ShaderNodeTexNoise", -1100, -250)
+    n.inputs["Scale"].default_value = 60.0
+    n.inputs["Detail"].default_value = 8.0
+    nt.link(tc.outputs["Object"], n.inputs["Vector"])
+    mx = nt.node("ShaderNodeMix", -700, 150, data_type="RGBA", blend_type="OVERLAY")
+    mx.inputs["Factor"].default_value = 0.35
+    nt.link(br.outputs["Color"], mx.inputs["A"])
+    nt.link(n.outputs["Color"], mx.inputs["B"])
+    nt.link(mx.outputs["Result"], b.inputs["Base Color"])
+    rr = nt.node("ShaderNodeMapRange", -700, -150)
+    rr.inputs["To Min"].default_value = 0.45
+    rr.inputs["To Max"].default_value = 0.75
+    nt.link(n.outputs["Fac"], rr.inputs["Value"])
+    nt.link(rr.outputs["Result"], b.inputs["Roughness"])
+    bp = nt.node("ShaderNodeBump", -300, -350)
+    bp.inputs["Strength"].default_value = 0.35
+    bp.inputs["Distance"].default_value = 0.003
+    nt.link(br.outputs["Fac"], bp.inputs["Height"])
+    nt.link(bp.outputs["Normal"], b.inputs["Normal"])
+    output(nt, b.outputs[0], 850)
+    return m
+
+
+def build_studio_platou():
+    """Platou în lumină de zi (ca 2.webp): dale de piatră deschise, cer înnorat luminos
+    (lumea „LUME_platou”), soare moale lateral-spate pentru umbra de contact și un perete
+    întunecat departe (reflexia „orizontului” în geamuri și în vopseaua satinată)."""
+    coll = bpy.data.collections.new("STUDIO_platou")
+    bpy.context.scene.collection.children.link(coll)
+    make_plane("STUDIO_platou_podea", 80.0, (0, 0, 0), mat_tiles(), coll)
+    sd = bpy.data.lights.new("P_soare", "SUN")
+    sd.energy = 2.2
+    sd.angle = math.radians(18.0)
+    sd.color = (1.0, 0.97, 0.92)
+    o = bpy.data.objects.new("P_soare", sd)
+    o.rotation_euler = (math.radians(38), 0, math.radians(-35))
+    coll.objects.link(o)
+    o["glossy_ok"] = False                   # discul soarelui nu se oglindește ca o pată pe lac
+    wall = mat_simple("MAT_perete_cladire", (0.05, 0.05, 0.055), 0.8)
+    w = make_plane("STUDIO_platou_cladire", 1, (14.0, 9.0, 3.5), wall, coll, sx=30.0, sy=7.0)
+    w.rotation_euler = (math.radians(90), 0, math.radians(-30))
+    return coll
+
+
+STUDIOS = ("tunel", "negru", "platou")
+
+
 def set_studio(name):
-    for nm in ("tunel", "negru"):
+    for nm in STUDIOS:
         c = bpy.data.collections["STUDIO_" + nm]
         c.hide_render = nm != name
         c.hide_viewport = nm != name
+    bpy.context.scene.world = bpy.data.worlds["LUME_platou" if name == "platou" else "LUME_studio"]
 
 
 def build_world():
@@ -1244,6 +1314,31 @@ def build_world():
     bg.inputs["Color"].default_value = (0.0015, 0.0016, 0.0018, 1)
     bg.inputs["Strength"].default_value = 1.0
     bpy.context.scene.world = w
+    # cer înnorat: gradient vertical (zenit albastru-gri deschis, orizont alb-cald), fără HDRI
+    w2 = bpy.data.worlds.new("LUME_platou")
+    w2.use_nodes = True
+    t = w2.node_tree
+    bg2 = t.nodes["Background"]
+    bg2.inputs["Strength"].default_value = 1.0
+    tc = t.nodes.new("ShaderNodeTexCoord")
+    sep = t.nodes.new("ShaderNodeSeparateXYZ")
+    t.links.new(tc.outputs["Generated"], sep.inputs[0])
+    cr = t.nodes.new("ShaderNodeValToRGB")
+    cr.color_ramp.elements[0].position = 0.0
+    cr.color_ramp.elements[0].color = (0.30, 0.30, 0.30, 1)     # sub orizont (sol difuz)
+    cr.color_ramp.elements[1].position = 1.0
+    cr.color_ramp.elements[1].color = (0.42, 0.50, 0.62, 1)     # zenit
+    e = cr.color_ramp.elements.new(0.52)
+    e.color = (0.95, 0.93, 0.88, 1)                             # orizont luminos
+    e2 = cr.color_ramp.elements.new(0.50)
+    e2.color = (0.40, 0.39, 0.37, 1)
+    fz = t.nodes.new("ShaderNodeMath")          # direcția z ∈ [-1, 1]  ->  [0, 1]
+    fz.operation = "MULTIPLY_ADD"
+    fz.inputs[1].default_value = 0.5
+    fz.inputs[2].default_value = 0.5
+    t.links.new(sep.outputs["Z"], fz.inputs[0])
+    t.links.new(fz.outputs[0], cr.inputs["Fac"])
+    t.links.new(cr.outputs["Color"], bg2.inputs["Color"])
 
 
 # =============================================================================
@@ -1252,9 +1347,10 @@ def build_world():
 CAMS = {
     #  nume        poziție              țintă              focală  f-stop  focus
     # erou: jos, 3/4 față dreapta, ca 3.webp (mașina „privește” spre stânga cadrului)
-    "erou_34": ((4.75, -3.95, 0.60), (0.10, -0.05, 0.64), 33.0, 2.8, (1.55, -1.05, 0.45)),
-    # sus: 3/4 spate stânga, de sus, ca 2.webp (spatele spre stânga-jos)
-    "sus_34": ((-4.95, 4.55, 3.85), (0.05, 0.0, 0.45), 42.0, 4.0, (-0.4, 0.6, 0.6)),
+    # (botul spre stânga cadrului => se vede flancul STÂNG al mașinii, +Y)
+    "erou_34": ((4.30, 3.40, 0.52), (0.25, 0.05, 0.66), 30.0, 2.8, (1.70, 0.95, 0.45)),
+    # sus: 3/4 spate, de sus, ca 2.webp (spatele spre stânga-jos => flancul DREPT, -Y)
+    "sus_34": ((-5.10, -4.55, 4.05), (0.15, 0.05, 0.42), 42.0, 4.0, (-0.6, -0.7, 0.7)),
     # profil: lateral dreapta, botul spre dreapta cadrului
     "profil": ((0.0, -8.6, 0.74), (0.0, 0.0, 0.66), 50.0, 5.6, (0.0, -1.0, 0.6)),
     # x-ray: 3/4 față, de sus
@@ -1403,14 +1499,17 @@ def render_view(cam, look, studio, M, paints, xr, glare):
     # În X-ray, reflexiile lămpilor în zecile de straturi transparente suprapuse se adună în
     # pete albe: toate lămpile studioului devin invizibile pentru glossy; conturul vine din
     # emisia Fresnel a învelișului; roțile / suspensia rămân luminate difuz.
-    for c in ("STUDIO_tunel", "STUDIO_negru"):
+    for c in ("STUDIO_" + s for s in STUDIOS):
         for o in bpy.data.collections[c].objects:
             if o.type == "LIGHT":
                 o.visible_glossy = (not is_x) and o.get("glossy_ok", True)
     g1, g2 = glare
-    g1.mix = -1.0 + (0.45 if is_x else 0.55)
-    g1.threshold = 1.6 if is_x else 1.2
-    g2.mix = -1.0 + (0.12 if is_x else 0.25)
+    g1.mix = -1.0 + (0.35 if is_x else 0.30)
+    g1.threshold = 1.6 if is_x else 1.5
+    g2.mix = -1.0 + (0.10 if is_x else 0.12)
+    g2.threshold = 3.0
+    # alb mat: expunere ușor redusă (să nu se ardă în alb), restul neutru
+    sc.view_settings.exposure = -0.35 if look == "alb" else 0.0
     name = "masina_%s_%s" % (cam, look) if cam != "xray" else "masina_xray"
     if ARGS.tag:
         name += "_" + ARGS.tag
@@ -1526,6 +1625,7 @@ def main():
     build_cameras()
     build_studio_tunel()
     build_studio_negru()
+    build_studio_platou()
     setup_render(ARGS.res, ARGS.spp, ARGS.gpu, ARGS.optix)
     glare = setup_compositor()
     if ARGS.verificare:

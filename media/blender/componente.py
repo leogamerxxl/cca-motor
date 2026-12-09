@@ -32,12 +32,24 @@ Contractul pentru explodare (pentru animații):
   * poziția = asamblat + factor_explodare(ansamblul cel mai apropiat) · explodare — pusă ca DRIVER pe
     location, deci o animație cheiază DOAR proprietatea "factor_explodare" a ansamblului;
   * textul "explodare.py" din .blend conține și set_explodare(nume, f) pentru cine preferă Python.
+  * ansamblurile sunt imbricate (Platforma ⊃ Pachet ⊃ Pachet_M01…M19, Unitate_spate ⊃ motor, …): fiecare are
+    factorul propriu, deci se pot exploda independent (ex. doar capacul platformei, sau un singur modul).
+
+Lumină și aspect (ca referințele 4/5/6/7): luminile de suprafață sunt calibrate în iluminare (E, W/m² în țintă),
+nu în wați, iar lumea are două straturi — camera vede fundalul curat (negru / gri / alb), reflexiile văd un
+„HDRI de studio” procedural cu softbox-uri (world_studio), ca metalele să aibă gradienți lungi. AgX – Punchy;
+compozitorul: Glare Bloom (+ Fog Glow la platformă) și vinietă.
+
+GPU (GTX 1060 6 GB, Pascal): --gpu = CUDA (sigur pe Pascal), --optix doar dacă driverul îl suportă; fără
+dispozitiv compatibil, cade pe CPU. Scena cea mai grea (platforma, 19 module × 310 celule instanțiate) stă sub
+~3 GB. Pe GPU eșantioanele implicite cresc la max(256, 4 × cele de previzualizare).
 
 Utilizare (fără interfață):
   blender42 -b -P media/blender/componente.py                                   # construiește + salvează .blend
   blender42 -b -P media/blender/componente.py -- --shot all                     # + toate previzualizările
   blender42 -b -P media/blender/componente.py -- --shot motor_explodat --explode 0.6 --samples 32
   blender42 -b -P media/blender/componente.py -- --shot platforma --gpu         # pe GTX 1060 (CUDA), 256 spp
+  blender42 -b -P media/blender/componente.py -- --shot motor_sectiune --res 1920x1080 --samples 128 --suffix _hd
 Opțiuni: --shot a,b|all   --explode F   --samples N   --res LxH   --gpu   --optix   --noglow   --nosave
          --suffix _x   (adăugat la numele fișierului previzualizării)
 Cadre: motor_explodat, motor_sectiune, unitate_spate, pachet_explodat, platforma, celula_macro.
@@ -387,7 +399,9 @@ def build_materials(glow=True):
     M["galben"] = principled("Eticheta_galbena", (0.9, 0.62, 0.0), 0.0, 0.4)
     M["alb"] = principled("Plastic_alb", (0.78, 0.78, 0.76), 0.0, 0.4)
     # --- baterie
-    M["manta"] = principled("Manta_celula_PVC", (0.012, 0.075, 0.20), 0.0, 0.30, coat=1.0, coat_rough=0.06)
+    # mantaua termocontractabilă e semi-lucioasă: lacul complet (coat 1, 0.06) reflecta banda de contur ca o elipsă
+    M["manta"] = grain(principled("Manta_celula_PVC", (0.012, 0.075, 0.20), 0.0, 0.32, coat=0.45, coat_rough=0.16),
+                       900, 0.02, stretch=(1, 1, 8))
     M["izolator_celula"] = principled("Inel_izolator", (0.80, 0.78, 0.70), 0.0, 0.6)
     M["garnitura"] = principled("Garnitura_neagra", (0.02, 0.02, 0.022), 0.0, 0.5)
     M["fir_al"] = principled("Fir_Al_bond", (0.88, 0.88, 0.9), 1.0, 0.22)
@@ -2050,7 +2064,7 @@ def bdu_meshes(M):
     return D
 
 
-def mesh_pack_lid(M):
+def mesh_pack_lid(M, mat="capac_pachet"):
     """Capacul pachetului: flanșă perimetrală + coajă ambutisată cu 19 panouri (unul pe modul) + șuruburi."""
     def mk():
         bm = bmesh.new()
@@ -2078,8 +2092,8 @@ def mesh_pack_lid(M):
                 vs, _ = rlathe(bm, [(0, z0 + 5.0), (6.5, z0 + 5.0), (6.5, z0 + 9.0), (0, z0 + 9.0)], [0, 0.8, 0.8, 0],
                                16, 1)
                 xf(bm, vs, T(sx * (L / 2 - 28.0), y, 0))
-        return finish(bm, "Pachet_capac", [M["capac_pachet"], M["surub_negru"]], angle=30, bevel=2.0, bseg=3)
-    return cached("pachet_capac", mk)
+        return finish(bm, "Pachet_capac_" + mat, [M[mat], M["surub_negru"]], angle=30, bevel=2.0, bseg=3)
+    return cached("pachet_capac_" + mat, mk)
 
 
 def mesh_bms_master(M):
@@ -2442,7 +2456,7 @@ def build_platform(parent, tag, M, glow=True, loc=(0, 0, 0), rot=None):
     zp = PACK["ground"]
     pack = build_pack(root, f"{tag}_Pachet", M, loc=(0, 0, zp), glow=glow, light_modules=True, lid=False)
     # capacul pachetului ca piesă a platformei (se ridică la explodare, ca în 6.webp)
-    part(f"{tag}_Pachet_capac", mesh_pack_lid(M), root, loc=(0, 0, zp), expl=(0, 0, 900))
+    part(f"{tag}_Pachet_capac", mesh_pack_lid(M, "alu_turnat"), root, loc=(0, 0, zp), expl=(0, 0, 900))
     part(f"{tag}_Sasiu", mesh_chassis(M), root)
     ax = CAR["wheelbase"] / 2
     zF, zR = CAR["tyreF"]["r"], CAR["tyreR"]["r"]
@@ -2774,10 +2788,15 @@ def setup_render(sc, args, samples, res):
         try:
             prefs.compute_device_type = kind
             prefs.get_devices()
+            used = []
             for d in prefs.devices:
                 d.use = d.type == kind
+                if d.use:
+                    used.append(d.name)
+            if not used:
+                raise RuntimeError(f"niciun dispozitiv {kind}")
             cy.device = "GPU"
-            print(f"[componente] GPU: {kind}, {[d.name for d in prefs.devices if d.use]}", flush=True)
+            print(f"[componente] GPU: {kind}, {used}", flush=True)
         except Exception as ex:  # cade elegant pe CPU
             print(f"[componente] GPU indisponibil ({ex}); randez pe CPU", flush=True)
             cy.device = "CPU"
@@ -2998,7 +3017,7 @@ def shot_pachet_explodat(M, SM):
     area(st, "L_umplere", (4.2, -3.0, 2.0), T0, 3.0, 3.0, E=1.1, color=(0.95, 0.97, 1.0), spread=120)
     area(st, "L_contur", (1.5, 4.5, 3.8), T0, 5.0, 0.6, E=2.6, spread=60)
     area(st, "L_fundal", (0.0, 5.0, 6.0), (0.0, 9.0, 1.0), 6.0, 3.0, E=1.2, spread=120)
-    cam = camera(st, "C_pachet_explodat", (3.9, -3.3, 2.55), (0.05, 0.0, 0.20), 40.0, 11.0, None)
+    cam = camera(st, "C_pachet_explodat", (4.1, -3.5, 2.45), (0.05, 0.0, 0.10), 40.0, 11.0, None)
     SHOT["pachet_explodat"] = dict(colls=["A_pachet_explodat", "S_pachet_explodat"], cam=cam, world=w,
                                    roots=[(root, 1.0)], samples=32,
                                    comp=dict(bloom=0.08, threshold=2.0, vignette=0.12))
@@ -3018,7 +3037,7 @@ def shot_platforma(M, SM):
     area(st, "L_contur", (-4.5, 3.0, 2.4), T0, 6.0, 0.6, E=2.2, color=(0.85, 0.92, 1.0), spread=50, glossy=False)
     area(st, "L_lateral", (5.0, 2.0, 1.6), T0, 0.6, 4.0, E=1.4, color=(1.0, 0.97, 0.92), spread=60)
     area(st, "L_umplere", (4.0, -4.5, 1.5), T0, 4.0, 2.0, E=0.35, spread=120)
-    cam = camera(st, "C_platforma", (4.6, -4.7, 4.05), (-0.05, 0.05, 0.36), 36.0, 14.0, None)
+    cam = camera(st, "C_platforma", (4.6, -4.7, 4.05), (-0.05, 0.05, 0.40), 43.0, 14.0, None)
     SHOT["platforma"] = dict(colls=["A_platforma", "S_platforma"], cam=cam, world=w, roots=[(root, 1.0)],
                              samples=32, comp=dict(bloom=0.18, threshold=1.2, size=7, fog=0.06, vignette=0.3))
 
