@@ -37,7 +37,7 @@ totul fără figuri. **Rulare Python:** `python3 etapa3-tema-motor/python/calcul
 **Verificare:** aceleași formule și același integrator Runge-Kutta 4 cu pas fix sunt implementate independent în
 Matlab (rulat în GNU Octave 8.4) și în Python:
 <!-- AUTO:comparatie -->
-Implementarea Python (python/model_p4.py) refăcută independent de MATLAB/Octave: 397 mărimi comparate, 0 diferențe peste toleranța relativă 10⁻⁶.
+Implementarea Python (python/model_p4.py) refăcută independent de MATLAB/Octave: 425 mărimi comparate, 0 diferențe peste toleranța relativă 10⁻⁶.
 <!-- /AUTO:comparatie -->
 
 ## 1. Tema de proiect (P4, slide 3)
@@ -48,13 +48,13 @@ Să se proiecteze un sistem de propulsie cu acționare electrică care să aibă
 | Mărime | Pe motor (catalog) | Total (3 motoare) | Cerut pe motor | Cum s-a obținut |
 |---|---|---|---|---|
 | P_n | 180 kW | 540 kW | 99,7 kW la v_max | catalog YASA (continuu); cerut: P_n din P2 / 3 |
-| U_n | 800 V | – | – | tensiunea circuitului intermediar, reglată de DC-DC |
-| I_n | 234,4 A | 703,1 A | 140,1 A la v_max | echivalent MCC: P_n/(η_n·U_n), η_n = 0,960 |
+| U_n | 800 V | – | – | tensiunea magistralei DC, reglată de DC-DC; la motor: cel mult V_m = k_V·U_dc/√3 = 438,8 V vârf pe fază |
+| I_n | 335,4 A vârf (237,2 A RMS) | – | 428,1 A vârf (302,7 A RMS) la v_max (i_d = −416,7 A) | curent de fază PMSM: i_q,n = (M_n + T_m0 + F_m·Ω_n)/K_t, i_d = 0 |
 | n | 4 911 rot/min (n_max 10 000) | – | 9 577 rot/min la v_max | n_n = P_n/M_n |
 | M_n | 350 Nm | 1 050 Nm | 99,5 Nm la v_max | catalog (continuu) |
 | P_max | 350 kW | 1 050 kW | 172,9 kW la 3 032 rot/min | catalog (vârf 30 s); cerut: P_max din P2 / 3 |
-| I_max | 463,9 A | 1 391,7 A | 361,1 A | echivalent MCC la M_max și n_b = 4 813 rot/min |
-| M_max | 700 Nm | 2 100 Nm | 544,7 Nm (egal); față 602 Nm | catalog (vârf); cerut pe punți: § 2 |
+| I_max | 666,7 A vârf (471,4 A RMS) | – | 520,3 A vârf (367,9 A RMS) la 100 km/h (i_d = 0 A) | limita comenzii vectoriale: M_max/K_t; cu frecările, la viteza de colț: 668,7 A (limita hărții) |
+| M_max | 700 Nm | 2 100 Nm | 544,7 Nm (egal); față 602 Nm | catalog (vârf), până la viteza de colț n_c = P_max/M_max = 4 775 rot/min; cerut pe punți: § 2 |
 | Reductor i_rd | 0,2500 (1:4,00) | – | – | ales: n la v_max = 9 577 rot/min, rezervă 4,2 % față de n_max |
 | Baterie W_bat | necesar 104,38 kWh | instalat 106,02 kWh | – | P3 + celula Molicel P50B, 190s31p |
 <!-- /AUTO:tema -->
@@ -86,11 +86,11 @@ Sistemul trebuie să propulseze vehiculul mediu din documentare (M = 2 356 kg), 
 <!-- AUTO:confirmari -->
 | Confirmare | Condiție | Valori | Rezultat |
 |---|---|---|---|
-| MCC – putere maximă | N·P_max ≥ P_max necesar | 1 050 ≥ 518,8 kW | DA |
-| MCC – putere nominală | N·P_n ≥ P_n necesar | 540 ≥ 299,2 kW | DA |
-| MCC – cuplu puntea față | M_max ≥ f_față·M_nec | 700 ≥ 602,1 Nm (f_față = 0,368) | DA |
-| MCC – cuplu puntea spate | M_max ≥ (1 − f_față)·M_nec/2 | 700 ≥ 516,0 Nm | DA |
-| MCC – tensiune | U_dc,min ≤ U_conv ≤ U_dc,max | 400 ≤ 800 ≤ 800 V | DA (fără rezervă, vezi etapa 4) |
+| Mașina electrică – putere maximă | N·P_max ≥ P_max necesar | 1 050 ≥ 518,8 kW | DA |
+| Mașina electrică – putere nominală | N·P_n ≥ P_n necesar | 540 ≥ 299,2 kW | DA |
+| Mașina electrică – cuplu puntea față | M_max ≥ f_față·M_nec | 700 ≥ 602,1 Nm (f_față = 0,368) | DA |
+| Mașina electrică – cuplu puntea spate | M_max ≥ (1 − f_față)·M_nec/2 | 700 ≥ 516,0 Nm | DA |
+| Mașina electrică – tensiune | U_dc,min ≤ U_conv ≤ U_dc,max | 400 ≤ 800 ≤ 800 V | DA (fără rezervă, vezi etapa 4) |
 | Reductor – turație | n_max ≥ n la v_max | 10 000 ≥ 9 577 rot/min | DA |
 | Reductor – cuplu la roți | N·M_max·k_rd·η_rd ≥ M_rmax | 8 316 ≥ 6 471 Nm | DA |
 | Frânare recuperativă (a = 7,69 m/s², P3) | F recuperabilă ≥ F necesară | 14,78 kN (față 8,00, spate 6,78) față de 17,73 kN | NU: 83,4 % electric, restul frâna mecanică |
@@ -170,20 +170,21 @@ la tensiune redusă, dată de convertor: **U_p = R_a·I_max ≈ 32 V** limiteaz�
 ## 5. Diagrama de puteri în punctele caracteristice
 
 <!-- AUTO:puncte -->
-| # | Punct de funcționare | n [rot/min] | T_ax [Nm] | Φ/Φ_n | U [V] | I [A] | P1 [kW] | P_a [kW] | P_Fe [kW] | P_fv [kW] | P2 [kW] | η [%] |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | nominal (n_n, M_n) | 4 911 | 350,0 | 1,000 | 800,0 | 234,4 | 187,50 | 3,750 | 2,625 | 1,125 | 180,00 | 96,00 |
-| 2 | cuplu maxim (P_max/M_max) | 4 775 | 700,0 | 1,000 | 793,9 | 463,9 | 368,28 | 14,691 | 2,520 | 1,073 | 350,00 | 95,04 |
-| 3 | putere maximă la n_max | 10 000 | 334,2 | 0,481 | 800,0 | 471,2 | 376,97 | 15,158 | 7,875 | 3,938 | 350,00 | 92,85 |
-| 4 | v_max (P_n necesar / N) | 9 577 | 99,5 | 0,517 | 800,0 | 140,1 | 112,07 | 1,340 | 7,340 | 3,640 | 99,75 | 89,01 |
-| 5 | 100 km/h, viteză constantă | 3 032 | 17,9 | 1,000 | 485,0 | 15,6 | 7,56 | 0,017 | 1,337 | 0,510 | 5,69 | 75,34 |
-| 6 | 50 km/h, viteză constantă (P3) | 1 516 | 11,1 | 1,000 | 242,7 | 10,3 | 2,51 | 0,007 | 0,554 | 0,181 | 1,77 | 70,40 |
+| # | Punct de funcționare | n [rot/min] | T_ax [Nm] | i_d [A] | i_q [A] | \|i\| [A] | \|v\| [V] | cos φ | P1 [kW] | P_Cu [kW] | P_Fe [kW] | P_fv [kW] | P2 [kW] | η [%] |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | nominal (n_n, M_n) | 4 911 | 350,0 | 0,0 | 335,4 | 335,4 | 384,3 | 0,956 | 187,55 | 3,797 | 2,625 | 1,125 | 180,00 | 95,98 |
+| 2 | cuplu maxim (viteza de colț) | 4 775 | 700,0 | 0,0 | 668,7 | 668,7 | 424,8 | 0,859 | 369,35 | 15,092 | 3,183 | 1,073 | 350,00 | 94,76 |
+| 3 | putere maximă la n_max | 10 000 | 334,2 | −539,7 | 321,9 | 628,4 | 438,8 | 0,888 | 369,69 | 13,328 | 2,428 | 3,938 | 350,00 | 94,67 |
+| 4 | v_max (P_n necesar / N) | 9 577 | 99,5 | −416,7 | 98,2 | 428,1 | 438,8 | 0,389 | 112,14 | 6,185 | 2,571 | 3,640 | 99,75 | 88,95 |
+| 5 | 100 km/h, viteză constantă | 3 032 | 17,9 | 0,0 | 18,6 | 18,6 | 222,7 | 1,000 | 7,43 | 0,012 | 1,219 | 0,510 | 5,69 | 76,58 |
+| 6 | 50 km/h, viteză constantă (P3) | 1 516 | 11,1 | 0,0 | 11,7 | 11,7 | 111,4 | 1,000 | 2,46 | 0,005 | 0,505 | 0,181 | 1,77 | 71,88 |
 <!-- /AUTO:puncte -->
 
 <!-- AUTO:puncte_text -->
-În punctul 3 (P_max la n_max) curentul echivalent este 471,2 A, cu 1,6 % peste I_max = 463,9 A din temă (I_max este calculat la M_max și n_b); la v_max (punctul 4) sunt necesari doar 140 A.
-
-La sarcină mică (rulare cu 50 sau 100 km/h, 11,1–17,9 Nm pe motor) pierderile în fier și mecanice (care nu depind de cuplu) domină, iar randamentul scade la 70,4–75,3 %: cu 3 motoare de 180 kW pentru 5,2 kW la roți la 50 km/h, acționarea este supradimensionată la viteză constantă. Cu motoarele nefolosite decuplate mecanic randamentul motorului la 50 km/h crește la 78,0 % (2 motoare, puntea față decuplată) sau 87,2 % (1 motor) – § 10.
+- Punctul 1 redă randamentul impus, η_n = 96 % (95,98 %). Diferența vine din cuplul pierderilor mecanice, inclus în i_q.
+- În punctul 2 (M_max la viteza de colț) curentul este chiar I_max = 668,7 A, iar tensiunea 424,8 V este sub V_m = 438,8 V. Cuplul maxim se obține deci fără slăbire de câmp (i_d = 0).
+- Punctele 3 și 4 sunt peste viteza de bază: tensiunea este la plafonul V_m și i_d < 0. La v_max (punctul 4) i_d = −416,7 A, de patru ori mai mult decât i_q = 98,2 A. Din P_Cu = 6,18 kW, numai 0,33 kW vin din i_q; restul este costul slăbirii de câmp. Factorul de putere scade la 0,39.
+- La sarcină mică (punctele 5 și 6, 11,1–17,9 Nm pe motor) pierderile în fier și cele mecanice nu depind de cuplu și domină: η = 71,9–76,6 %. Cu 3 motoare de 180 kW pentru 5,2 kW la roți la 50 km/h, acționarea este supradimensionată la viteză constantă. Cu motoarele nefolosite decuplate mecanic, randamentul motorului la 50 km/h crește la 79,2 % (2 motoare, puntea față decuplată) sau 88,0 % (1 motor), § 9.3.
 <!-- /AUTO:puncte_text -->
 
 ![Pierderile în punctele caracteristice](figuri/c3_pierderi_puncte.png)
@@ -197,7 +198,9 @@ este a mașinii reale, un PMSM descris în axele d-q. Ea are aceiași parametri 
 ### 6.1 Modelul MCC echivalent (cerința din C3)
 
 <!-- AUTO:harta -->
-Randamentul maxim al modelului este **η_max = 96,00 %** la n = 4 917 rot/min, T_ax = 347 Nm; zona cu η ≥ 95 % ocupă 23,8 % din domeniul de funcționare (grilă 120 × 120). Maximul se află în punctul nominal deoarece acolo s-a impus η_n = 96 % (valoarea de vârf a randamentului YASA), cu pierderile în cupru egale cu celelalte – poziția și valoarea maximului sunt deci o consecință a ipotezelor, nu un rezultat independent.
+Randamentul maxim al hărții este **η_max = 96,22 %** la n = 6 083 rot/min și T_ax = 371 Nm. Zona cu η ≥ 95 % ocupă 34,9 % din domeniu (grilă 120 × 120). Viteza de bază scade de la 5 985 rot/min în gol la 5 011 rot/min la cuplu mare, pentru că și căderea de tensiune ω_e·L_q·i_q crește cu cuplul. Toată anvelopa din catalog se poate atinge cu U_dc = 800 V și |i| ≤ 669 A (curentul maxim pe hartă: 668,7 A; i_d minim: −537 A).
+
+Pierderile în fier urmează fluxul statoric ψ_s. Sub viteza de bază, la sarcină mică, ψ_s ≈ ψ, deci P_Fe este cu ≈ 9 % mai mic decât la ψ_s,n. La M_max fluxul statoric crește (ψ_s/ψ_s,n = 1,12), iar în zona de slăbire scade: la n_max și P_max ψ_s/ψ_s,n = 0,56. De aceea la putere mare și turație mare randamentul rămâne ridicat (94,7 % în punctul 3), deși i_d adaugă pierderi în cupru. La cuplu mic și turație mare, i_d mare și cuplul mic dau randamentul cel mai slab din zona de slăbire (colțul din dreapta jos al hărții).
 <!-- /AUTO:harta -->
 
 ![Harta de randament](figuri/c3_harta_randament.png)
@@ -235,16 +238,17 @@ la fel ca blocul PMSM din Simscape):**
 | U_dc | 800 V | proiect (etapa 4) | magistrala DC a invertoarelor |
 | p (perechi de poli) | 10 | **ipoteză** | YASA nu publică; ω_e = p·Ω |
 | L_d = L_q | 65 µH | **ipoteză** | magneți de suprafață, fără cuplu de reluctanță |
-| ψ (fluxul magneților) | 0,070 Wb | **ipoteză** | aleasă pentru M_max = 700 Nm la ≈ 667 A și n_max atins cu U_dc |
+| ψ (fluxul magneților) | 0,070 Wb | **ipoteză** | aleasă pentru M_max la ≈ 667 A și n_max atins cu U_dc |
 | k_V (rezerva de tensiune) | 0,95 | **ipoteză** | aceeași ca în comanda vectorială din Simulink |
-| η_n, cotele de pierderi la n_n | 96 %; Cu 50 / Fe 35 / mec. 15 % | **ipoteze din literatură** (§ 4) | aceleași ca la modelul MCC |
+| η_n, cotele de pierderi la n_n | 96 %; Cu 50 / Fe 35 / mec. 15 % | **ipoteze din literatură** | tabelul de ipoteze de mai sus |
 | K_t | 1,050 Nm/A | calculat | K_t = 1,5·p·ψ |
 | V_m | 438,8 V | calculat | V_m = k_V·U_dc/√3 (vârf pe fază, modulație cu injecție min-max) |
-| R_s | 22,50 mΩ | calculat | 1,5·R_s·(M_n/K_t)² = cota_Cu·ΣP_n, ΣP_n = P_n(1/η_n − 1) = 7,50 kW |
-| K_H, K_F | 2,7727 Nm; 4,5334·10⁻³ Nm·s/rad | calculat (§ 4) | P_Fe(n_n) = cota_Fe·ΣP_n, P_Fe(n_max) = 3,0·P_Fe(n_n), la flux nominal |
-| T_m0, F_m | 0,6699 Nm; 2,9508·10⁻³ Nm·s/rad | calculat (§ 4) | P_fv(n_n) = cota_mec·ΣP_n, P_fv(n_max) = 3,5·P_fv(n_n) |
-| ψ_s,n | 73,32 mWb | calculat | fluxul statoric în punctul nominal (i_d = 0), referința pierderilor în fier |
-| I_max | 668,7 A (vârf) | calculat | (M_max + T_m0 + F_m·Ω_colț)/K_t; comanda din Simulink limitează la M_max/K_t = 666,7 A |
+| R_s | 22,50 mΩ | calculat | 1,5·R_s·(M_n/K_t)² = P_Cu,n = 3,750 kW |
+| τ_s = L_d/R_s | 2,89 ms | calculat | constanta de timp electrică a statorului |
+| ψ/L_d | 1 077 A | calculat | curentul i_d care ar anula fluxul magneților (> I_max) |
+| i_q,n | 335,4 A | calculat | (M_n + T_m0 + F_m·Ω_n)/K_t, cu i_d = 0 |
+| ψ_s,n | 73,32 mWb | calculat | √(ψ² + (L_q·i_q,n)²): fluxul statoric nominal, referința pierderilor în fier |
+| I_max | 668,7 A (vârf) | calculat | (M_max + T_m0 + F_m·Ω_c)/K_t; comanda din Simulink limitează la M_max/K_t = 666,7 A |
 <!-- /AUTO:pmsm_parametri -->
 
 **Algoritmul, pentru fiecare punct al grilei** (120 de turații × 120 de cupluri, aceeași grilă ca harta 6.1;
@@ -336,16 +340,18 @@ bază), după Ω = (U − ΔU_p)/(k_E·Φ) − R_a·I/(k_E·Φ), n = 30·Ω/π (
 Q = m·c·ΔT, calcul adiabatic (fără răcire) pentru un motor:
 
 <!-- AUTO:incalzire -->
-Un motor: m = 33 kg, c = 500 J/(kg·K) → m·c = 16 500 J/K; calcul adiabatic (fără răcire), cu temperatura considerată uniformă în toată masa motorului.
+Un motor: m = 33 kg, c = 500 J/(kg·K), deci m·c = 16 500 J/K. Calcul adiabatic (fără răcire), cu temperatura considerată uniformă în toată masa motorului.
 
-| Regim | Pierderi | Durată | Q | ΔT fără răcire |
-|---|---|---|---|---|
-| Accelerare 0–100 km/h (simularea B) | 9,63 kW (medie) | 3,71 s | 35,7 kJ | 2,16 K |
-| Cuplu maxim la 4 775 rot/min (vârf din catalog) | 18,28 kW (η = 95,0 %) | 30 s | 549 kJ | 33,2 K (medie pe motor) |
-| Rulare cu v_max (9 577 rot/min, 99,5 Nm) | 12,32 kW (η = 89,0 %) | 1 min | 739 kJ | 44,8 K/min |
-| Ciclul P3, palier 50 km/h (1 516 rot/min, 11,1 Nm) | 742 W (η = 70,4 %) | 11,14 h | 29,8 MJ | – (regim permanent: răcirea evacuează 742 W) |
+| Regim | P_Cu (înfășurare) | P_Fe + P_fv | Total | η | Durată | Q | ΔT fără răcire |
+|---|---|---|---|---|---|---|---|
+| Accelerare 0–100 km/h (simularea B) | 9,12 kW (medie) | 0,87 kW (medie) | 9,99 kW | – | 3,70 s | 37,0 kJ | 2,24 K |
+| Cuplu maxim la viteza de colț (4 775 rot/min, 700,0 Nm) | 15,092 kW | 4,255 kW | 19,347 kW | 94,8 % | 30 s | 580 kJ | 35,2 K |
+| Rulare cu v_max (9 577 rot/min, 99,5 Nm) | 6,185 kW | 6,210 kW | 12,395 kW | 88,9 % | 1 min | 744 kJ | 45,1 K/min |
+| Ciclul P3, palier 50 km/h (1 516 rot/min, 11,1 Nm) | 0,005 kW | 0,686 kW | 0,691 kW | 71,9 % | 11,14 h | 27,7 MJ | – (regim permanent: răcirea evacuează 691 W) |
 
-Media pe motor nu arată încălzirea locală: la vârful de 30 s pierderile în cupru (14,7 kW) încălzesc în primul rând înfășurarea, care are doar o parte din masa motorului, deci temperatura ei crește de mai multe ori mai mult decât media; de aceea vârful de 30 s este limitat de răcirea cu ulei și de temperatura inițială. La v_max modelul dă 12,3 kW pierderi pe motor, mai mult decât la punctul nominal (7,5 kW). Harta PMSM (§ 6.2) dă practic același total la v_max (12,4 kW), dar jumătate din el este în cupru (6,2 kW, din curentul de slăbire i_d), adică în înfășurare, nu în tole; rularea îndelungată cu v_max este deci limitată termic, nu de putere.
+- La accelerare și la cuplul maxim aproape toată căldura este în cupru: 91 % la 0–100 km/h și 78 % la M_max. Înfășurarea are numai o parte din masa motorului, deci temperatura ei crește de mai multe ori mai mult decât media de 35,2 K. Vârful de 30 s este limitat de răcirea cu ulei și de temperatura de pornire.
+- La v_max pierderile sunt 12,4 kW pe motor, mai mult decât la punctul nominal (7,5 kW). 50 % din ele sunt în cupru, din curentul de slăbire i_d = −417 A. Rularea îndelungată cu v_max este deci limitată termic, nu de putere.
+- La 50 km/h pierderile (691 W) sunt aproape numai în fier și mecanice; răcirea le preia ușor.
 <!-- /AUTO:incalzire -->
 
 Limitele de temperatură date de YASA (Installation Guide 2021, sec. 8.4–8.5): reducerea cuplului începe la 140 °C în
@@ -396,17 +402,17 @@ La frânare 20,7 % din energia de frânare trece prin frânele mecanice. Energia
 ![Simularea pe ansamblu](figuri/sim_C_ansamblu.png)
 
 <!-- AUTO:baterie_ciclu -->
-**Confirmarea bateriei pe ciclu.** P3 a folosit un randament global η = 0,8 atât la tracțiune, cât și la recuperare. Simularea dă randamente mai mici în toate fazele: 0,746 la accelerare, 0,649 la frânare (cu partea frânei mecanice) și, în regim staționar la 50 km/h, **0,672** (7,80 kW din baterie pentru 5,24 kW la roți). Refăcând calculul P3 pe tot ciclul (palierul de 11,14 h) cu aceste randamente, energia necesară este 87,0 kWh în loc de 73,1 kWh: bateria instalată (106,0 kWh) parcurge ciclul, dar rezerva scade de la 30 % la 17,9 % (cu regula din P3 ar fi necesari 124,3 kWh).
+**Confirmarea bateriei pe ciclu.** P3 a folosit un randament global η = 0,8 atât la tracțiune, cât și la recuperare. Simularea C dă randamente mai mici: 0,742 la accelerare, 0,643 la frânare (cu partea frânei mecanice) și 0,686 în regim staționar la 50 km/h (7,64 kW din baterie pentru 5,24 kW la roți).
 
-Randamentul la 50 km/h depinde de câte motoare rămân cuplate (calcul static cu harta C3; motoarele decuplate mecanic nu au pierderi):
+Calculul static de mai jos reface energia ciclului P3 complet (palierul de 11,14 h) cu randamentele de accelerare și de frânare din simulare și cu randamentul de palier din `punct_pmsm`. Motoarele decuplate mecanic nu au pierderi.
 
 | Motoare active la 50 km/h | Cuplu pe motor | η motor | η roți → baterie | Energia ciclului P3 | Rezerva bateriei |
 |---|---|---|---|---|---|
-| 3 (toate) | 11,1 Nm | 70,4 % | 0,672 | 87,0 kWh | 17,9 % |
-| 2 (puntea față decuplată) | 16,7 Nm | 78,0 % | 0,744 | 78,6 kWh | 25,9 % |
-| 1 (celelalte decuplate) | 33,4 Nm | 87,2 % | 0,832 | 70,2 kWh | 33,8 % |
+| 3 (toate) | 11,1 Nm | 71,9 % | 0,686 | 85,2 kWh | 19,6 % |
+| 2 (puntea față decuplată) | 16,7 Nm | 79,2 % | 0,756 | 77,3 kWh | 27,0 % |
+| 1 (celelalte decuplate) | 33,4 Nm | 88,0 % | 0,840 | 69,6 kWh | 34,3 % |
 
-Concluzie: cu η = 0,8 din P3 bateria este confirmată; simularea arată că rezerva de 30 % se păstrează numai dacă la viteză constantă se lucrează cu un singur motor (celelalte decuplate). Cu puntea față decuplată rezerva este 26 %, cu toate cele 3 motoare 18 %. Decuplarea motoarelor nefolosite la sarcină mică devine astfel o cerință a temei. Varianta cealaltă – mărirea bateriei la 37 ramuri în paralel (126,5 kWh) – ar duce pachetul la ≈ 792 kg, 33,6 % din masa vehiculului, peste limita de 30 % din P3.
+Concluzie: bateria instalată (106,0 kWh) parcurge ciclul P3 în toate cazurile. Cu toate cele 3 motoare cuplate rezerva scade de la 30 % la 19,6 %; cu regula din P3 ar fi necesari 121,7 kWh. Cu puntea față decuplată rezerva este 27,0 %, cu un singur motor 34,3 %. Decuplarea motoarelor nefolosite la sarcină mică este deci o cerință a temei. Varianta cealaltă, mărirea bateriei la 36 ramuri în paralel (123,1 kWh), ar duce pachetul la ≈ 771 kg, 32,7 % din masa vehiculului.
 <!-- /AUTO:baterie_ciclu -->
 
 ## 11. Modelele Simulink

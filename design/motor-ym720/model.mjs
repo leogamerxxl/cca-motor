@@ -35,7 +35,7 @@ export const MODEL = {
 // Toate cotele sunt în mm, de-a lungul axei s (s = 0 în planul median al statorului).
 // Doar Ø345 și 123 mm sunt cote publicate; restul e ales plauzibil și ținut consecvent:
 // - 18 segmente statorice (Q = 2p − 2, înfășurare concentrată, câte o bobină pe dinte), fiecare
-//   cu talpa polară SMC ieșind 2 mm peste bobină și bobina 3 mm peste rășina de etanșare;
+//   cu talpa polară SMC ieșind 4 mm peste bobină și bobina 8 mm peste rășina de etanșare;
 // - întrefier de 1 mm pe fiecare parte, magneți de 6 mm, jug rotoric de 8 mm;
 // - cei doi rulmenți principali în butucul statorului (butucul static ține arborele);
 // - arborele de ieșire are flanșă și e prins cu cele 6 șuruburi prin jugul rotorului din față în
@@ -68,8 +68,8 @@ export const GEOM = {
   rearFace: -61.5, // fața din spate a capacului spate
   rearJoint: -53.5, // îmbinarea capac spate / carcasă
   stator: 27, // fețele tălpilor polare: ±27
-  coilTop: 25, // fața bobinelor
-  potting: 22, // fața rășinii între segmente
+  coilTop: 23, // fața bobinelor
+  potting: 15, // fața rășinii între segmente
   gap: 1, // întrefier
   magnet: 6,
   yoke: 8,

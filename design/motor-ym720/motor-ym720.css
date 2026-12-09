@@ -213,3 +213,19 @@
     display: none;
   }
 }
+
+/* the front cover's flat face: the facet bucket for +x faces is the darkest shade, which in dark
+   reads as a hole on the subject's largest face, so it takes the top tone in dark and shade 2 in light */
+.ym-face {
+  fill: var(--anatomy-top);
+  stroke: none;
+}
+
+[data-theme="light"] .ym-face {
+  fill: var(--anatomy-shade-2);
+}
+
+.it[data-on] .ym-face,
+.it [data-gon] .ym-face {
+  fill: var(--anatomy-lit-top);
+}

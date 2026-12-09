@@ -247,9 +247,9 @@ const HV = { x: -27, z: 368 }; // HV connector on the socket's +y wall
   const opening = G.circleOf(AX, S1, GEOM.boreR, P, 160);
   const statorSvg = [];
   statorSvg.push(`<clipPath id="ym-recess"><path d="${opening}"/></clipPath>`);
-  statorSvg.push(`<path class="iso-shade" data-shade="0" d="${opening}"/>`); // the lip's inner wall, in shadow
+  statorSvg.push(`<path class="iso-shade" data-shade="1" d="${opening}"/>`); // the lip's inner wall
   statorSvg.push('<g clip-path="url(#ym-recess)">');
-  statorSvg.push(`<path class="iso-shade" data-shade="1" fill-rule="evenodd" d="${G.circleOf(AX, POT, GEOM.boreR, P, 160) + G.circleOf(AX, POT, GEOM.hubR, P, 120)}"/>`);
+  statorSvg.push(`<path class="iso-shade" data-shade="0" fill-rule="evenodd" d="${G.circleOf(AX, POT, GEOM.boreR, P, 160) + G.circleOf(AX, POT, GEOM.hubR, P, 120)}"/>`);
   // 18 segments: a coil band (s POT..COIL_TOP) round each tooth, the SMC pole shoe standing 2 mm proud
   const segments = Array.from({ length: GEOM.slots }, (_, kk) => kk).map((kk) => {
     const t = toothAt(kk);
@@ -525,7 +525,7 @@ const SHOULDER_PTS = Array.from({ length: 16 }, (_, i) => {
   }
   screws.sort((a, b) => a.depth - b.depth);
   // the flat face takes a lighter tone than its facet bucket, so the subject's largest face reads in dark
-  const faceTone = `<path class="iso-shade" data-shade="2" fill-rule="evenodd" d="${G.circleOf(AX, GEOM.frontFace, FACE_R, P, 160) + G.circleOf(AX, GEOM.frontFace, BOSS_R, P, 80)}"/>`;
+  const faceTone = `<path class="ym-face" fill-rule="evenodd" d="${G.circleOf(AX, GEOM.frontFace, FACE_R, P, 160) + G.circleOf(AX, GEOM.frontFace, BOSS_R, P, 80)}"/>`;
   // eight cast radial ribs and the boss, painted far to near
   const stack = [];
   for (let i = 0; i < 8; i++) {
@@ -538,7 +538,7 @@ const SHOULDER_PTS = Array.from({ length: 16 }, (_, i) => {
     shapes.push(record(A.prism(AX, poly, GEOM.frontFace, GEOM.frontFace + 3, { name: "capacF.rib", owner })));
   }
   const boss = SR(G.ringBand(GEOM.frontFace, GEOM.boss, GEOM.sealR, BOSS_R, AX, P, { hole: [GEOM.boss, GEOM.sealR], bevel: 0.4 }), { tone: "hi" });
-  const bossFace = `<path class="iso-shade" data-shade="2" fill-rule="evenodd" d="${G.circleOf(AX, GEOM.boss, BOSS_R - 0.4, P, 80) + G.circleOf(AX, GEOM.boss, GEOM.sealR, P, 60)}"/>`;
+  const bossFace = `<path class="ym-face" fill-rule="evenodd" d="${G.circleOf(AX, GEOM.boss, BOSS_R - 0.4, P, 80) + G.circleOf(AX, GEOM.boss, GEOM.sealR, P, 60)}"/>`;
   // the seal lip and its retaining ring on the boss face
   const seal = Ln(G.circleOf(AX, GEOM.boss, GEOM.sealR + 2.2, P, 60) + G.circleOf(AX, GEOM.boss, 34, P, 60), { tone: "faint" }) + Ln(G.circleOf(AX, GEOM.boss, GEOM.sealR, P, 60), { tone: "lo" });
   stack.push({ depth: G.dot3(ax(GEOM.frontFace), V) + 0.01, svg: boss + bossFace + seal });

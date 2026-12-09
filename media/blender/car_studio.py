@@ -71,13 +71,13 @@ TYRE_W_F = 0.275
 TYRE_W_R = 0.295
 
 XF0, XR0 = 1.950, -2.200       # where the main loft ends and the nose / tail caps begin
-CAP_F = dict(x0=XF0, sign=+1, L=0.505, zc=0.44, n=3.0, nz=2.3, nzl=6.0)   # nose -> x = 2.455
+CAP_F = dict(x0=XF0, sign=+1, L=0.505, zc=0.44, n=3.0, nz=3.0, nzl=6.0)   # nose -> x = 2.455
 CAP_R = dict(x0=XR0, sign=-1, L=0.395, zc=0.62, n=3.2, nz=4.0, nzl=6.0)   # tail -> x = -2.595
 
 # Battery floor-pack envelope (between the axles, under the cabin floor)
 PACK_X = (-1.040, 1.000)
-PACK_Y = (-0.680, 0.680)
-PACK_Z = (0.170, 0.300)
+PACK_Y = (-0.620, 0.620)
+PACK_Z = (0.175, 0.305)
 
 LIGHT_SCALE = 1.0              # global multiplier on all studio light powers (CLI: --light-scale)
 
@@ -120,8 +120,8 @@ class Profile:
 
 # --- body side / plan profiles (x in metres) --------------------------------
 ZT = Profile([(-2.200, 1.032), (-2.00, 1.030), (-1.60, 1.008), (-1.00, 0.992),
-              (0.00, 0.985), (0.45, 0.955), (0.80, 0.910), (1.20, 0.848), (1.60, 0.782),
-              (1.950, 0.735)])                                     # top (fender crown) height
+              (0.00, 0.985), (0.45, 0.955), (0.80, 0.910), (1.20, 0.842), (1.60, 0.768),
+              (1.950, 0.712)])                                     # top (fender crown) height
 ZSH = Profile([(-2.200, 0.738), (-1.90, 0.735), (-1.475, 0.715), (-0.80, 0.680), (0.00, 0.665),
                (0.80, 0.650), (1.475, 0.635), (1.950, 0.615)])     # shoulder crease height
 ZB = Profile([(-2.200, 0.270), (-2.00, 0.240), (-1.80, 0.172), (-1.40, 0.145), (1.40, 0.145),
@@ -137,13 +137,13 @@ DIP = Profile([(-2.200, 0.010), (-1.40, 0.004), (0.30, 0.004), (0.80, 0.016),
                (1.60, 0.022), (1.950, 0.018)])                     # bonnet valley between fenders
 
 # --- glasshouse --------------------------------------------------------------
-XG_R, XG_F = -2.130, 0.570     # rear-glass end (trunk lip) .. windscreen base (cowl)
+XG_R, XG_F = -2.130, 0.750     # rear-glass end (trunk lip) .. windscreen base (cowl)
 ZG = Profile([(-2.130, 1.045), (-2.00, 1.110), (-1.70, 1.235), (-1.30, 1.360), (-0.90, 1.440),
-              (-0.55, 1.452), (-0.30, 1.420), (0.00, 1.300), (0.30, 1.130), (0.570, 0.968)])
+              (-0.55, 1.452), (-0.25, 1.405), (0.10, 1.280), (0.45, 1.100), (0.750, 0.940)])
 WB = Profile([(-2.130, 0.560), (-1.80, 0.650), (-1.30, 0.720), (-0.50, 0.745), (0.10, 0.735),
-              (0.570, 0.660)])                                     # belt (glass base) half width
-NG_EXP = 3.2                   # roof cross-section squareness
-TUMBLE = 0.30                  # side-glass inward lean
+              (0.450, 0.700), (0.750, 0.620)])                                     # belt (glass base) half width
+NG_EXP = 5.0                   # roof cross-section squareness
+TUMBLE = 0.25                  # side-glass inward lean
 
 
 def spow(v, e):
@@ -667,7 +667,7 @@ def mat_floor():
     rr = nt.nodes.new("ShaderNodeMapRange")
     rr.inputs["To Min"].default_value = 0.20; rr.inputs["To Max"].default_value = 0.34
     nt.links.new(nz.outputs["Fac"], rr.inputs["Value"])
-    b = principled(nt, **{"Base Color": (0.006, 0.0062, 0.0068, 1), "Specular IOR Level": 0.40})
+    b = principled(nt, **{"Base Color": (0.012, 0.0125, 0.0135, 1), "Specular IOR Level": 0.40})
     nt.links.new(rr.outputs[0], b.inputs["Roughness"])
     out_node(nt, b)
     return m
@@ -801,7 +801,7 @@ def build_glasshouse(M, parent):
 
     D = math.degrees
     WIN_TOP, RAIL_TOP, BELT = 40.0, 47.0, 2.0
-    X_WS, X_RW, X_SAIL, X_AQ = -0.30, -1.20, -1.62, 0.30
+    X_WS, X_RW, X_SAIL, X_AQ = -0.25, -1.20, -1.62, 0.42
     B0, B1 = -0.62, -0.52
 
     # slots: 0 glass, 1 paint, 2 piano black
@@ -887,7 +887,7 @@ def build_lights(M, parent):
 def build_mirrors(M, parent):
     """Slim aero door mirrors on a single stalk (painted housing, piano-black stalk)."""
     objs = []
-    xm = 0.26
+    xm = 0.42
     yb = WB(xm)
     zbelt = body_top_z(xm, yb)
     for side, tag in ((+1, "L"), (-1, "R")):
@@ -1128,6 +1128,12 @@ def build_studio(M, parent):
                       color=(0.80, 0.90, 1.0), spread=40)
     L["rim_r"] = area("LIGHT_rim_rear_R", (-6.0, -3.6, 1.6), (-1.0, -0.6, 0.8), 0.6, 3.0, 160,
                       color=(0.80, 0.90, 1.0), spread=40)
+    # broad soft pool on the floor only (light-linked to the studio) -> car sits in a glow
+    L["pool"] = area("LIGHT_floor_pool", (0.0, 0.0, 7.0), (0.0, 0.0, 0.0), 9.0, 5.0, 220,
+                     color=(0.92, 0.95, 1.0), spread=35)
+    # front fill: soft panel low in front of the nose (car only) so the fascia reads
+    L["front"] = area("LIGHT_front_fill", (6.5, 1.5, 1.4), (1.5, 0.0, 0.5), 2.5, 1.2, 60,
+                      color=(1.0, 0.98, 0.96), spread=60)
     # low side kicker strip for sills / wheels / lower door
     L["kick"] = area("LIGHT_kick_side_L", (0.3, 5.2, 0.45), (0.3, 0.0, 0.40), 6.0, 0.30, 12,
                      color=(0.95, 0.97, 1.0), spread=60)
@@ -1318,8 +1324,9 @@ def build():
     _, lights = build_studio(M, studio)
     # light linking: rim + kicker lights only touch the car (no floor hot-spots / reflections);
     # strips and key also light the floor -> soft pool under the car
-    for k in ("rim_l", "rim_r", "kick"):
+    for k in ("rim_l", "rim_r", "kick", "front"):
         lights[k].light_linking.receiver_collection = car_coll
+    lights["pool"].light_linking.receiver_collection = studio_coll
     build_world()
     COLL["cur"] = cam_coll
     camroot = new_empty("CAMERAS_ASM", (0, 0, 0))

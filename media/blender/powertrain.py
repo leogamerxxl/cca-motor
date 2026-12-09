@@ -747,8 +747,8 @@ def build_motor(M, root):
         loc_mm=(0, 40.0, g["rearFace"] - 18.0), bevel_mm=1.2)
 
     # -------------------------------------------------------------- terminal box (U, V, W) on top
-    s_tb = sub("SUB_YM720_TerminalBox", asm, (0, 160, 0))
-    s_tl = sub("SUB_YM720_TerminalLid", asm, (0, 290, 0))
+    s_tb = sub("SUB_YM720_TerminalBox", asm, (0, 115, 0))
+    s_tl = sub("SUB_YM720_TerminalLid", asm, (0, 200, 0))
     # box frame: z up (= motor +y), y = motor -s; the 16 mm base swallows the housing fins (r 170)
     box_to_motor = T(0, 156.0, -14.0) @ Rx(-math.pi / 2)
     bm = bmesh.new()
@@ -763,13 +763,18 @@ def build_motor(M, root):
         x = -34.0 + 34.0 * i
         bm_box(bm, (x, 4.0, 29.5), (18.0, 34.0, 3.0))                 # flat tab on the block
         bm_box(bm, (x, -13.5, 37.0), (18.0, 3.0, 17.0))               # riser
-        bm_box(bm, (x, -32.5, 47.0), (18.0, 41.0, 3.0))               # out through the front wall (motor +s)
+        bm_box(bm, (x, -38.5, 47.0), (18.0, 53.0, 3.0))               # out through the front wall (motor +s)
         vs, _ = bm_cyl(bm, 5.0, 31.0, 34.5, 24, mi=1)                 # terminal bolt
         xform(bm, vs, T(x, 8.0, 0))
         xform(bm, bm.verts[:], box_to_motor)
         b = obj(f"YM720_PhaseBusbar_{ph}", bm_finish(bm, f"ME_YM720_Busbar_{ph}", [M["tin"], M["steel"]]), s_tb,
                 bevel_mm=0.5)
         b["phase"] = ph
+    bm = bmesh.new()  # 3-pole HV phase connector (orange) on the front wall, around the busbars
+    vs, _ = bm_ring_prism(bm, rrect(116.0, 30.0, 6.0), rrect(104.0, 14.0, 3.0), 0.0, 24.0)
+    xform(bm, vs, T(0, -42.0, 46.0) @ Rx(math.pi / 2))
+    xform(bm, bm.verts[:], box_to_motor)
+    obj("YM720_PhaseConnector_HV", bm_finish(bm, "ME_YM720_PhaseConn", [M["hv_orange"]]), s_tb, bevel_mm=1.5)
     bm = bmesh.new()
     bm_prism(bm, rrect(128.0, 84.0, 10.0), 52.0, 58.0)
     bm_prism(bm, rrect(100.0, 56.0, 6.0), 58.0, 60.0)
@@ -794,9 +799,10 @@ def build_gearbox(M, root):
             (134.0, 128.0), (128.0, 140.0), (80.0, 142.0), (74.0, 146.0), (74.0, 152.0), (64.0, 152.0),
             (64.0, 136.0), (124.0, 132.0), (124.0, 79.0), (70.0, 79.0)]
     bm = bmesh.new(); bm_lathe(bm, prof, 160)
-    for k in range(8):  # axial stiffening fins on the bell
-        vs, _ = bm_box(bm, (0, 0, 0), (12.0, 7.0, 52.0))
-        xform(bm, vs, Rz(TAU * k / 8 + TAU / 16) @ T(137.0, 0, 101.0))
+    gusset = [(132.0, 73.0), (149.0, 73.0), (136.5, 122.0), (132.0, 124.0)]  # (r, z), tapered
+    for k in range(8):  # stiffening gussets between the mounting flange and the bell
+        vs, _ = bm_prism(bm, gusset, -3.5, 3.5)
+        xform(bm, vs, Rz(TAU * k / 8 + TAU / 16) @ Rx(math.pi / 2))
     obj("GB_Housing", bm_finish(bm, "ME_GB_Housing", [M["alu_dark"]]), s_h, bevel_mm=0.8)
     for k in range(8):
         a = TAU * k / 8
@@ -1558,7 +1564,7 @@ def build_studio(sc):
     me.transform(Matrix.Diagonal((1000.0, 1000.0, 1.0, 1.0)))
     fl = bpy.data.objects.new("Studio_InfiniteFloor", me)
     col.objects.link(fl)
-    m = mat("M_StudioFloor", (0.006, 0.006, 0.007), 0.0, 0.30, spec=0.30)
+    m = mat("M_StudioFloor", (0.006, 0.006, 0.007), 0.0, 0.20, spec=0.08)
     add_noise_bump(m, scale=3.0, strength=0.0, rough_var=0.06)
     # fade the floor colour into the black far away so the horizon disappears
     nt = m.node_tree; p = _p(m)
@@ -1635,8 +1641,8 @@ def build_lights_and_cameras(sc):
         area_light(col, "L_Motor_Key", (-0.9, -1.5, 1.9), tgt, 1.8, 1.4, 900.0, (1.0, 0.97, 0.93), 120),
         area_light(col, "L_Motor_StripTop", (0.2, -0.25, 1.6), tgt, 3.0, 0.12, 380.0, (0.95, 0.97, 1.0), 60),
         area_light(col, "L_Motor_StripSide", (0.2, -1.6, 0.35), (0.2, 0.0, 0.25), 3.0, 0.10, 260.0, (0.95, 0.97, 1.0), 70),
-        area_light(col, "L_Motor_RimL", (-1.6, 1.2, 0.9), tgt, 0.6, 1.6, 700.0, (0.80, 0.88, 1.0), 90),
-        area_light(col, "L_Motor_RimR", (1.9, 1.0, 0.8), tgt, 0.6, 1.6, 650.0, (1.0, 0.9, 0.8), 90),
+        area_light(col, "L_Motor_RimL", (-1.3, 1.3, 1.5), tgt, 0.5, 1.6, 650.0, (0.80, 0.88, 1.0), 70),
+        area_light(col, "L_Motor_RimR", (1.6, 1.2, 1.3), tgt, 0.5, 1.6, 600.0, (1.0, 0.9, 0.8), 70),
         area_light(col, "L_Motor_Fill", (1.6, -1.6, 0.4), tgt, 1.0, 1.0, 90.0, (1.0, 1.0, 1.0), 180),
     ]
     # ---- battery rig
@@ -1660,7 +1666,7 @@ def build_lights_and_cameras(sc):
     ]
     cams = {
         "motor": look_cam(col, "CAM_Motor_Hero", (0.78, -1.36, 0.70), (0.05, 0.0, 0.205), 60.0, 4.0, (0.05, -0.17, 0.22)),
-        "motor_exploded": look_cam(col, "CAM_Motor_Exploded", (0.75, -2.25, 0.95), (0.13, 0.0, 0.2), 45.0, 8.0,
+        "motor_exploded": look_cam(col, "CAM_Motor_Exploded", (1.02, -1.78, 0.86), (0.17, 0.0, 0.2), 40.0, 8.0,
                                    (0.10, 0.0, 0.2)),
         "battery": look_cam(col, "CAM_Battery_Lineup", (1.45, 0.25, 0.62), (0.05, 2.75, 0.12), 40.0, 5.6,
                             (0.5, 2.25, 0.06)),
