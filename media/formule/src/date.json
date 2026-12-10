@@ -1,6 +1,6 @@
 {
 	"_info": {
-		"generat": "2026-12-10T12:18:34.818Z",
+		"generat": "2026-12-10T15:02:40.364Z",
 		"surse": [
 			"etapa2-calcule/rezultate/rezultate_python.json",
 			"etapa3-tema-motor/rezultate/rezultate_python.json",
@@ -312,5 +312,21 @@
 		"F_motor_frana": 8000.000000000001,
 		"T_gen_fata": 693,
 		"T_gen_spate": 293.7057953358824
+	},
+	"pilot": {
+		"v_egal_kmh": 98.73083321056028,
+		"raport_vmax_100": 9.979281,
+		"cota_aer_vmax": 0.9110121859352233,
+		"Pr_vmax": 296256.14243439585,
+		"pp": 0.01,
+		"eta_tr": 0.99,
+		"cota_inertie": 0.9796150617563192,
+		"G": 23110.398000000005,
+		"Mr": 6470.911440000001,
+		"Omega_r_Va": 79.36507936507937,
+		"Pr": 513564.4000000001,
+		"dif_P_doc": -0.03805994161006088,
+		"f_fata": 0.3684771834853378,
+		"Va": 27.77777777777778
 	}
 }

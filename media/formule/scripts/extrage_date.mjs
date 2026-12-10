@@ -531,6 +531,58 @@ Object.assign(date, {
 	},
 });
 
+// ——— Pilotul „Lanțul calculelor” (actele I, II, III; lant/STORYBOARD.md, Partea 2) ———
+// Chei noi citite din aceleași fișiere; valorile derivate se calculează aici, din chei citite.
+{
+	const pp_tr = e2('constante.pp'); // pierderile în transmisie, fracție din puterea la ax (NU tema.eta_rd)
+	const k_aer = date.aer.k_aer;
+	const Ft_vmax = e2(`${V}.p2.Ft_vmax`);
+	const Ft_doc = e2(`${V}.p2.Ft_doc`);
+	const P_doc = e2(`${V}.date.P_doc`);
+	const Pax_fa = e2(`${V}.p2.Pax_fara_aderenta`);
+	const Mr = e2(`${V}.p2.Mr`);
+	const Om_Va = e2(`${V}.p2.Omega_r_Va`);
+	const Pr = e2(`${V}.p2.Pr`);
+	const Pr_vmax = e2(`${V}.p2.Pr_vmax`);
+	const P_max = e2(`${V}.p2.P_max`);
+	const P_nom = e2(`${V}.p2.P_nom`);
+	const mu_a = e2('constante.mu_a');
+	date.pilot = {
+		// viteza la care F_ra = F_f: √(F_f/k)
+		v_egal_kmh: Ff != null && k_aer ? Math.sqrt(Ff / k_aer) * 3.6 : null,
+		raport_vmax_100: FraVmax != null && Fra100 ? FraVmax / Fra100 : null,
+		cota_aer_vmax: FraVmax != null && Ft_vmax ? FraVmax / Ft_vmax : null,
+		Pr_vmax,
+		pp: pp_tr,
+		eta_tr: pp_tr != null ? 1 - pp_tr : null,
+		cota_inertie: Ft_doc != null && Fra100 != null && Ff != null ? (Ft_doc - Fra100 - Ff) / Ft_doc : null,
+		G: mul(M, g),
+		Mr,
+		Omega_r_Va: Om_Va,
+		Pr,
+		dif_P_doc: Pax_fa != null && P_doc ? Pax_fa / P_doc - 1 : null,
+		f_fata: primul(E3, 'etapa3', 'tema.f_fata'),
+		Va: v100,
+	};
+	// verificări de paritate (abatere relativă < 0,1 %, altfel avertisment)
+	const par = (nume, a, b) => {
+		if (a == null || b == null) return avertismente.push(`paritate ${nume}: lipsesc date`);
+		if (Math.abs(a / b - 1) > 1e-3) avertismente.push(`paritate ${nume}: ${a} ≠ ${b}`);
+	};
+	par('k·vmax² = F_ra(vmax)', mul(k_aer, vmax, vmax), FraVmax);
+	par('k·Va² = F_ra(Va)', mul(k_aer, v100, v100), Fra100);
+	par('µ_a·M·g = F_a', mul(mu_a, M, g), Fa);
+	par('M_r·Ω_r = P_r', mul(Mr, Om_Va), Pr);
+	par('P_r/(1 − pp) = P_max', Pr != null && pp_tr != null ? Pr / (1 - pp_tr) : null, P_max);
+	par('F_t(vmax)·vmax/(1 − pp) = P_n', Ft_vmax != null && vmax != null && pp_tr != null ? (Ft_vmax * vmax) / (1 - pp_tr) : null, P_nom);
+	par('F_t(vmax)·vmax = P_r(vmax)', mul(Ft_vmax, vmax), Pr_vmax);
+	par('F_ra + F_f = F_t(vmax)', FraVmax != null && Ff != null ? FraVmax + Ff : null, Ft_vmax);
+	par('(F_a − F_ra − F_f)/M = a', Fa != null && Fra100 != null && Ff != null && M ? (Fa - Fra100 - Ff) / M : null, e2(`${V}.p2.a`));
+	par('M·a_doc + F_ra + F_f = F_t,doc', mul(M, e2(`${V}.p2.a_doc`)) != null ? M * e2(`${V}.p2.a_doc`) + Fra100 + Ff : null, Ft_doc);
+	par('Va/a = t_a', v100 != null ? v100 / e2(`${V}.p2.a`) : null, e2(`${V}.p2.ta`));
+	par('r·F_a = M_r', mul(e2('constante.r'), Fa), Mr);
+}
+
 fs.mkdirSync(path.dirname(IESIRE), {recursive: true});
 fs.writeFileSync(IESIRE, JSON.stringify(date, null, '\t') + '\n');
 console.log(`scris ${path.relative(RADACINA, IESIRE)}`);

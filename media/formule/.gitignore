@@ -10,3 +10,6 @@ out/Toate.mp4
 
 # clipul combinat (45 MB) se regenerează: npx remotion render Toate out/Toate.mp4
 out/Toate.mp4
+
+# filmul pilot combinat (~15 MB) = concatenarea celor trei acte; se regenerează cu ffmpeg concat
+out/lant/LantPilot.mp4

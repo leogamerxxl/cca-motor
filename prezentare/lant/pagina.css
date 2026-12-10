@@ -1,0 +1,99 @@
+/* Pagina pilotului: aceleași reguli ca filmul (STIL.md): fond aproape negru, un singur accent (omulețul),
+   text mic, serif, mult spațiu gol. Fără chenare, fără strălucire. */
+@font-face { font-family: "EB Garamond"; font-weight: 400; font-style: normal; font-display: swap; src: url(fonts/eb-garamond-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212, U+2215; }
+@font-face { font-family: "EB Garamond"; font-weight: 400; font-style: normal; font-display: swap; src: url(fonts/eb-garamond-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F; }
+@font-face { font-family: "EB Garamond"; font-weight: 500; font-style: normal; font-display: swap; src: url(fonts/eb-garamond-latin-500-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-206F, U+2212; }
+@font-face { font-family: "EB Garamond"; font-weight: 500; font-style: normal; font-display: swap; src: url(fonts/eb-garamond-latin-ext-500-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+1E00-1E9F; }
+@font-face { font-family: "EB Garamond"; font-weight: 400; font-style: italic; font-display: swap; src: url(fonts/eb-garamond-latin-400-italic.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+2000-206F, U+2212; }
+@font-face { font-family: "EB Garamond"; font-weight: 400; font-style: italic; font-display: swap; src: url(fonts/eb-garamond-latin-ext-400-italic.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+
+:root {
+	--fundal: #050506;
+	--linie: #f2f2f2;
+	--linie2: #a6a6a6;
+	--linie3: #5c5c5c; /* doar linii decorative */
+	--text3: #8f8f8f; /* text secundar: contrast ≥ 4,5:1 pe fundal */
+	--personaj: #35c8ff;
+	--serif: "EB Garamond", Garamond, "Times New Roman", serif;
+	color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--fundal); }
+body { margin: 0; background: var(--fundal); color: var(--linie); font-family: var(--serif); font-size: 19px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+header, main, footer { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+header { padding-top: 12vh; padding-bottom: 8vh; }
+.vers { text-transform: uppercase; letter-spacing: 0.16em; font-weight: 500; font-size: 0.78rem; color: var(--linie2); margin: 0 0 0.8rem; }
+h1 { font-weight: 400; font-size: clamp(1.7rem, 3.4vw, 2.6rem); line-height: 1.15; margin: 0 0 1.2rem; max-width: 22ch; }
+h2 { font-weight: 400; font-size: clamp(1.5rem, 2.6vw, 2.1rem); margin: 0 0 0.3rem; }
+.intro { color: var(--linie2); max-width: 58ch; margin: 0 0 2.4rem; }
+nav { display: flex; flex-wrap: wrap; gap: 0.6rem 2.2rem; }
+nav a { color: var(--linie2); text-decoration: none; letter-spacing: 0.08em; font-size: 0.95rem; border-bottom: 1px solid var(--linie3); padding-bottom: 2px; }
+nav a:hover, nav a:focus-visible { color: var(--linie); border-color: var(--linie2); }
+section { padding: 10vh 0 6vh; border-top: 1px solid #161618; }
+.intrebare { font-style: italic; color: var(--linie2); margin: 0 0 2.2rem; font-size: 1.15rem; }
+.film { background: #000; margin: 0 0 3rem; }
+.indemn { color: var(--text3); font-size: 0.95rem; margin: 0 0 0.8rem; }
+.scena { margin: 0; }
+.scena svg { display: block; width: 100%; height: auto; background: var(--fundal); user-select: none; -webkit-user-select: none; }
+.sub { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.8rem 2rem; margin: 1.2rem 0 0.4rem; }
+.numar { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.numar span { color: var(--linie2); font-size: 1.1rem; }
+.numar small { display: block; color: var(--linie2); font-size: 0.85rem; letter-spacing: 0.04em; }
+.formula2 { display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-end; }
+.katex { color: var(--linie); }
+/* glisorul: o linie subțire și un punct mic */
+.glisor { padding: 18px 0 8px; }
+.pista { position: relative; height: 28px; cursor: pointer; touch-action: none; outline: none; }
+.pista .linie { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--linie3); }
+.pista .fix { position: absolute; top: calc(50% - 4px); width: 1px; height: 9px; background: var(--linie2); }
+.pista .punct { position: absolute; top: 50%; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--linie); transition: transform 0.15s; }
+.pista:focus-visible .punct { box-shadow: 0 0 0 4px var(--fundal), 0 0 0 5px var(--linie2); }
+.pista:active .punct { transform: scale(1.25); }
+.strat2 { margin-top: 1.4rem; }
+.buton-text { background: none; border: 0; padding: 0; font: italic 1.05rem var(--serif); color: var(--linie2); cursor: pointer; border-bottom: 1px solid var(--linie3); }
+.buton-text:hover, .buton-text:focus-visible { color: var(--linie); outline: none; border-color: var(--linie2); }
+.pasi { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.6rem; }
+footer { padding: 6vh 16px 10vh; color: var(--text3); font-size: 0.9rem; }
+footer code, footer kbd { font-family: ui-monospace, monospace; font-size: 0.82em; color: var(--linie2); }
+.incarca { color: var(--text3); }
+/* filmul: un buton text și o linie subțire de timp (fără comenzile de serie ale playerului) */
+.film { margin-bottom: 3rem; }
+.comenzi { display: flex; align-items: center; gap: 1.2rem; padding: 0.7rem 0 0; }
+.comenzi .buton-text { min-width: 5.5em; text-align: left; }
+.pista.timp { flex: 1; height: 24px; }
+.pista.timp .umplut { position: absolute; left: 0; top: calc(50% - 0.5px); height: 1px; background: var(--linie); }
+.pista.timp:focus-visible .linie { background: var(--linie2); }
+.ora { color: var(--text3); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+/* predarea jetoanelor între acte */
+.predare { margin: 2.4rem 0 1.6rem; }
+.predare .vers { color: var(--text3); }
+.predare ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.7rem 1.1rem; }
+.jeton { display: inline-flex; align-items: baseline; gap: 0.45em; padding: 0.35rem 0.8rem; background: #f2f2f2; color: #050506; border-radius: 3px; font-variant-numeric: tabular-nums; opacity: 0; transform: translateY(8px); transition: opacity 0.5s ease, transform 0.5s ease; }
+.jeton .katex { color: #050506; }
+.jeton .u { color: #555; font-size: 0.85em; }
+.predare.vazut .jeton { opacity: 1; transform: none; }
+.predare.intra .jeton { background: transparent; color: var(--linie); outline: 1px solid var(--linie3); }
+.predare.intra .jeton .katex { color: var(--linie); }
+.predare.intra .jeton .u { color: var(--text3); }
+/* sursa datelor */
+.sursa { margin-top: 1.6rem; color: var(--linie2); font-size: 0.95rem; }
+.sursa summary { cursor: pointer; font-style: italic; color: var(--linie2); width: max-content; border-bottom: 1px solid var(--linie3); list-style: none; }
+.sursa summary::-webkit-details-marker { display: none; }
+.sursa summary:hover, .sursa summary:focus-visible { color: var(--linie); outline: none; }
+.sursa .pas { margin: 1.2rem 0 0; max-width: 78ch; }
+.sursa .titlu { color: var(--linie); margin: 0 0 0.2rem; }
+.sursa .formula { margin: 0 0 0.4rem; }
+.sursa ul { margin: 0; padding-left: 1.1rem; }
+.sursa .sym { color: var(--linie); }
+.sursa .din, .sursa .cod { display: block; color: var(--text3); font-size: 0.85em; overflow-wrap: anywhere; }
+.sursa .cod { margin: 0.3rem 0 0; }
+@media (max-width: 640px) {
+	body { font-size: 17px; }
+	.scena svg .et { display: none; } /* pe telefon etichetele mici din scenă ar fi ilizibile: valorile sunt dedesubt */
+	.formula2 { align-items: flex-start; }
+	.sub { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+	* { transition: none !important; scroll-behavior: auto !important; }
+	.jeton { opacity: 1; transform: none; }
+}

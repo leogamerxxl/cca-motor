@@ -1,0 +1,3897 @@
+{
+	"titlu": "Lanțul de calcul al proiectului CCA – 3 × YASA YM720",
+	"descriere": "Pașii în ordinea în care au fost făcuți. tip: premisa (date de intrare), calcul, decizie (o alegere de proiectare), verificare (o comparație cu o cerință). Fiecare intrare are `din`: id-ul pasului care o produce sau fișier:cheie. Fiecare ieșire are `sursa`: fișier:cheie din rezultate (sau „calculat: …” din valori citite).",
+	"generat_de": "media/formule/lant/genereaza_lant.mjs",
+	"generat_la": "2026-12-10T14:46:57.761Z",
+	"surse": {
+		"e2": "etapa2-calcule/rezultate/rezultate_python.json",
+		"e3": "etapa3-tema-motor/rezultate/rezultate_python.json",
+		"e4": "etapa4-convertoare/rezultate/rezultate_python.json",
+		"cat": "etapa2-calcule/date/motoare_catalog.json",
+		"cel": "etapa2-calcule/date/celula_aleasa.json",
+		"mot": "etapa3-tema-motor/date/motor_ales.json",
+		"ip": "etapa3-tema-motor/date/ipoteze_masina.json",
+		"cv": "etapa4-convertoare/date/convertoare.json",
+		"par": "simulink/rezultate/parametri_tractiune.json",
+		"porn": "simulink/rezultate/pmsm_pornire.json",
+		"ciclu": "simulink/rezultate/pmsm_ciclu.json",
+		"slab": "simulink/rezultate/pmsm_slabire_camp.json",
+		"perf": "simulink/rezultate/vehicul_performanta.json",
+		"cic": "simulink/rezultate/vehicul_cicluri.json",
+		"aut": "simulink/rezultate/vehicul_autonomie.json",
+		"ci": "simulink/rezultate/stare_ci.json"
+	},
+	"legenda_tip": {
+		"premisa": "date de intrare",
+		"calcul": "calcul intermediar",
+		"decizie": "alegere de proiectare",
+		"verificare": "comparație cu o cerință"
+	},
+	"ordinea": [
+		"P01",
+		"P02",
+		"F01",
+		"F02",
+		"F03",
+		"F04",
+		"F05",
+		"F06",
+		"E01",
+		"E02",
+		"E03",
+		"B01",
+		"B02",
+		"B03",
+		"M01",
+		"M02",
+		"M03",
+		"M04",
+		"M05",
+		"M06",
+		"Q01",
+		"Q02",
+		"Q03",
+		"Q04",
+		"Q05",
+		"Q06",
+		"Q07",
+		"Q08",
+		"K01",
+		"K02",
+		"K03",
+		"K04",
+		"K05",
+		"A01",
+		"A02",
+		"A03",
+		"A04",
+		"S01",
+		"S02",
+		"S03",
+		"S04",
+		"R01",
+		"O01",
+		"O02"
+	],
+	"pasi": [
+		{
+			"id": "P01",
+			"etapa": "Etapa 1 · documentare",
+			"tip": "premisa",
+			"depinde_de": [],
+			"titlu": "Vehiculul mediu al celor 10 mașini de serie",
+			"intrebare": "Pentru ce vehicul dimensionăm propulsia?",
+			"formula": "x̄ = (1/n)·Σ xᵢ (autonomia și consumul doar pe valorile WLTP); a_doc = (v_acc/3,6)/t_acc",
+			"intrari": [
+				{
+					"sym": "tabelul cu 10 vehicule de serie",
+					"valoare": null,
+					"text": "10 rânduri",
+					"unitate": "",
+					"sursa": "etapa2-calcule/date/date_documentare.csv",
+					"din": "etapa2-calcule/date/date_documentare.csv"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "M",
+					"valoare": 2355.8,
+					"text": "2 355,8",
+					"unitate": "kg",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.M"
+				},
+				{
+					"sym": "v_max",
+					"valoare": 315.90000000000003,
+					"text": "315,9",
+					"unitate": "km/h",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.vmax"
+				},
+				{
+					"sym": "a_doc",
+					"valoare": 12.415694931509437,
+					"text": "12,42",
+					"unitate": "m/s²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.a_doc"
+				},
+				{
+					"sym": "t 0–100",
+					"valoare": 2.237311558556529,
+					"text": "2,24",
+					"unitate": "s",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.ta_doc"
+				},
+				{
+					"sym": "P declarată",
+					"valoare": 870.9,
+					"text": "870,9",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.P_doc"
+				},
+				{
+					"sym": "autonomie WLTP",
+					"valoare": 557.25,
+					"text": "557,3",
+					"unitate": "km",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.autonomie"
+				},
+				{
+					"sym": "C_x",
+					"valoare": 0.2596,
+					"text": "0,2596",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.Cx"
+				},
+				{
+					"sym": "S",
+					"valoare": 2.3800000000000003,
+					"text": "2,38",
+					"unitate": "m²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.S"
+				}
+			],
+			"decizie": "Tema se calculează pentru vehiculul mediu, nu pentru un model anume (suportul P2/P3). Conceptul AMG GT XX nu e de serie, deci iese din medie; GT 63 rămâne doar pentru comparație.",
+			"cod": "etapa2-calcule/matlab/date_intrare.m:73-85",
+			"intuitie": "Ca la o rețetă pentru „mașina tipică” a clasei: iei zece mașini reale și le faci media, ca să nu proiectezi pentru un singur caz excepțional."
+		},
+		{
+			"id": "P02",
+			"etapa": "Etapa 2 · ipoteze",
+			"tip": "premisa",
+			"depinde_de": [],
+			"titlu": "Ipotezele cursului (mediu, drum, roată, ciclu)",
+			"intrebare": "Ce constante fizice și de proiectare folosim?",
+			"formula": "g, ρ, µ_f, µ_a, r, P_p = P_ax/100, V_a = 100 km/h, V1 = 50 km/h, η = 0,8, rezervă 30 %, U_bat,max admis = 800 V",
+			"intrari": [],
+			"iesiri": [
+				{
+					"sym": "g",
+					"valoare": 9.81,
+					"text": "9,81",
+					"unitate": "m/s²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.g"
+				},
+				{
+					"sym": "ρ",
+					"valoare": 1.293,
+					"text": "1,293",
+					"unitate": "kg/m³",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.rho"
+				},
+				{
+					"sym": "µ_f",
+					"valoare": 0.013,
+					"text": "0,013",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.mu_f"
+				},
+				{
+					"sym": "µ_a",
+					"valoare": 0.8,
+					"text": "0,8",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.mu_a"
+				},
+				{
+					"sym": "r",
+					"valoare": 0.35,
+					"text": "0,35",
+					"unitate": "m",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.r"
+				},
+				{
+					"sym": "P_p/P_ax",
+					"valoare": 1,
+					"text": "1",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.pp"
+				},
+				{
+					"sym": "V_a",
+					"valoare": 100,
+					"text": "100",
+					"unitate": "km/h",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.Va_kmh"
+				},
+				{
+					"sym": "V1",
+					"valoare": 50,
+					"text": "50",
+					"unitate": "km/h",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.V1_kmh"
+				},
+				{
+					"sym": "η",
+					"valoare": 0.8,
+					"text": "0,80",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.eta"
+				},
+				{
+					"sym": "rezervă",
+					"valoare": 30,
+					"text": "30",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.rezerva"
+				},
+				{
+					"sym": "U_bat,max admis",
+					"valoare": 800,
+					"text": "800",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.U_bat_max_admis"
+				},
+				{
+					"sym": "n_max (ipoteza P2)",
+					"valoare": 15000,
+					"text": "15 000",
+					"unitate": "rot/min",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.n_max"
+				}
+			],
+			"decizie": "Valorile cursului sunt păstrate (conservatoare). 800 V vine din domeniul motoarelor YASA (400–800 V) și va fixa numărul de celule în serie. n_max = 15 000 rot/min este provizoriu și va fi înlocuit la alegerea motorului (pasul M03).",
+			"cod": "etapa2-calcule/matlab/constante.m:7-28",
+			"intuitie": "Regulile jocului: cât de „lipicios” e asfaltul (µ_a), cât de gros e aerul (ρ), cât de mare e roata (r)."
+		},
+		{
+			"id": "F01",
+			"etapa": "Etapa 2 · P2",
+			"tip": "calcul",
+			"depinde_de": [
+				"P01",
+				"P02"
+			],
+			"titlu": "Forța de tracțiune cerută la 100 km/h",
+			"intrebare": "Ce forță trebuie să dea roțile ca să repetăm 0–100 km/h din documentare?",
+			"formula": "F_t = F_ra + F_f + G_t + M·a = ½·ρ·S·C_x·v² + µ_f·M·g·cos α + M·g·sin α + M·a_doc  (α = 0)",
+			"intrari": [
+				{
+					"sym": "M",
+					"valoare": 2355.8,
+					"text": "2 355,8",
+					"unitate": "kg",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.M",
+					"din": "P01"
+				},
+				{
+					"sym": "a_doc",
+					"valoare": 12.415694931509437,
+					"text": "12,42",
+					"unitate": "m/s²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.a_doc",
+					"din": "P01"
+				},
+				{
+					"sym": "C_x",
+					"valoare": 0.2596,
+					"text": "0,2596",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.Cx",
+					"din": "P01"
+				},
+				{
+					"sym": "S",
+					"valoare": 2.3800000000000003,
+					"text": "2,38",
+					"unitate": "m²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.S",
+					"din": "P01"
+				},
+				{
+					"sym": "ρ",
+					"valoare": 1.293,
+					"text": "1,293",
+					"unitate": "kg/m³",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.rho",
+					"din": "P02"
+				},
+				{
+					"sym": "µ_f",
+					"valoare": 0.013,
+					"text": "0,013",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.mu_f",
+					"din": "P02"
+				},
+				{
+					"sym": "v = V_a",
+					"valoare": 100,
+					"text": "100",
+					"unitate": "km/h",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.Va_kmh",
+					"din": "P02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "F_ra(100)",
+					"valoare": 308.2088981481482,
+					"text": "308,2",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Fra_Va"
+				},
+				{
+					"sym": "F_f",
+					"valoare": 300.435174,
+					"text": "300,4",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Ff"
+				},
+				{
+					"sym": "F_t (cu a_doc)",
+					"valoare": 29857.53819179808,
+					"text": "29 857,5",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Ft_doc"
+				}
+			],
+			"decizie": "Aproape toată forța la 100 km/h este inerție (M·a); aerul și rularea sunt mici. Accelerarea, nu aerul, va da puterea maximă.",
+			"cod": "etapa2-calcule/matlab/forte_rezistente.m:11-15; etapa2-calcule/matlab/calcul_p2.m:15-17",
+			"intuitie": "Să împingi o mașină de 2,4 t ca să prindă viteză e mult mai greu decât să învingi vântul la 100 km/h."
+		},
+		{
+			"id": "F02",
+			"etapa": "Etapa 2 · P2",
+			"tip": "verificare",
+			"depinde_de": [
+				"F01"
+			],
+			"titlu": "Limita de aderență",
+			"intrebare": "Poate anvelopa transmite forța asta pe asfalt?",
+			"formula": "F_a = µ_a·M·g;  µ necesar = F_t/(M·g);  dacă F_t > F_a: F_t = F_a, a = (F_a − F_ra − F_f − G_t)/M, t_a = V_a/a",
+			"intrari": [
+				{
+					"sym": "F_t",
+					"valoare": 29857.53819179808,
+					"text": "29 857,5",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Ft_doc",
+					"din": "F01"
+				},
+				{
+					"sym": "µ_a",
+					"valoare": 0.8,
+					"text": "0,8",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.mu_a",
+					"din": "P02"
+				},
+				{
+					"sym": "M",
+					"valoare": 2355.8,
+					"text": "2 355,8",
+					"unitate": "kg",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.M",
+					"din": "P01"
+				},
+				{
+					"sym": "g",
+					"valoare": 9.81,
+					"text": "9,81",
+					"unitate": "m/s²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.g",
+					"din": "P02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "F_a",
+					"valoare": 18488.318400000004,
+					"text": "18 488,3",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Fa"
+				},
+				{
+					"sym": "µ necesar",
+					"valoare": 1.2919525744125253,
+					"text": "1,292",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.mu_necesar"
+				},
+				{
+					"sym": "F_t ≤ F_a?",
+					"valoare": false,
+					"text": "NU",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.aderenta_ok"
+				},
+				{
+					"sym": "a realizabil",
+					"valoare": 7.589640176522565,
+					"text": "7,59",
+					"unitate": "m/s²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.a"
+				},
+				{
+					"sym": "t 0–100 realizabil",
+					"valoare": 3.659959778291499,
+					"text": "3,66",
+					"unitate": "s",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.ta"
+				},
+				{
+					"sym": "µ necesar GT 63",
+					"valoare": 1.203920204450657,
+					"text": "1,204",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:gt63.p2.mu_necesar"
+				}
+			],
+			"decizie": "NU: datele cer µ ≈ 1,292, asfaltul dă 0,8. Accelerarea este limitată de aderență, nu de motoare ⇒ se dimensionează la F_t = F_a (0–100 km/h în 3,66 s, nu 2,24 s). Asta evită supradimensionarea la 837,8 kW.",
+			"cod": "etapa2-calcule/matlab/calcul_p2.m:20-29",
+			"intuitie": "Roata care patinează pe gheață: oricât motor ai, peste o anumită forță anvelopa alunecă."
+		},
+		{
+			"id": "F03",
+			"etapa": "Etapa 2 · P2",
+			"tip": "decizie",
+			"depinde_de": [
+				"F02"
+			],
+			"titlu": "Puterea maximă la ax, P_max",
+			"intrebare": "Câtă putere trebuie la arborii motoarelor pentru accelerarea la limita de aderență?",
+			"formula": "M_r = r·F_a;  Ω_r = V_a/r;  P_r = M_r·Ω_r;  P_max = P_ax = P_r/(1 − 0,01)",
+			"intrari": [
+				{
+					"sym": "F_t = F_a",
+					"valoare": 18488.318400000004,
+					"text": "18 488,3",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Fa",
+					"din": "F02"
+				},
+				{
+					"sym": "r",
+					"valoare": 0.35,
+					"text": "0,35",
+					"unitate": "m",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.r",
+					"din": "P02"
+				},
+				{
+					"sym": "V_a",
+					"valoare": 100,
+					"text": "100",
+					"unitate": "km/h",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.Va_kmh",
+					"din": "P02"
+				},
+				{
+					"sym": "P_p/P_ax",
+					"valoare": 1,
+					"text": "1",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.pp",
+					"din": "P02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "M_r",
+					"valoare": 6470.911440000001,
+					"text": "6 470,9",
+					"unitate": "N·m",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Mr"
+				},
+				{
+					"sym": "Ω_r",
+					"valoare": 79.36507936507937,
+					"text": "79,37",
+					"unitate": "rad/s",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Omega_r_Va"
+				},
+				{
+					"sym": "P_r",
+					"valoare": 513.5644000000001,
+					"text": "513,6",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Pr"
+				},
+				{
+					"sym": "P_max",
+					"valoare": 518.7519191919192,
+					"text": "518,8",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.P_max"
+				}
+			],
+			"decizie": "P_max ≈ 519 kW la ax devine puterea de dimensionare a SISTEMULUI: curentul bateriei (B02), DC-DC-ul (K01) și limita de putere pe motor (M04) pornesc de aici.",
+			"cod": "etapa2-calcule/matlab/calcul_p2.m:32-36",
+			"intuitie": "Putere = forță × viteză: forța maximă pe care o ține asfaltul, înmulțită cu 100 km/h."
+		},
+		{
+			"id": "F04",
+			"etapa": "Etapa 2 · P2",
+			"tip": "verificare",
+			"depinde_de": [
+				"F01"
+			],
+			"titlu": "Coerența cu puterea declarată",
+			"intrebare": "Sunt datele din documentare coerente între ele?",
+			"formula": "P_ax (fără limita de aderență) = F_t(a_doc)·V_a/0,99  vs  P declarată",
+			"intrari": [
+				{
+					"sym": "F_t (cu a_doc)",
+					"valoare": 29857.53819179808,
+					"text": "29 857,5",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Ft_doc",
+					"din": "F01"
+				},
+				{
+					"sym": "P declarată",
+					"valoare": 870.9,
+					"text": "870,9",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.P_doc",
+					"din": "P01"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "P_ax cu a_doc",
+					"valoare": 837.7535968517981,
+					"text": "837,8",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Pax_fara_aderenta"
+				}
+			],
+			"decizie": "DA (diferență ≈ 4 %): formulele reproduc puterea reală a clasei. Diferența dintre 871 kW și 519 kW vine aproape toată din µ_a = 0,8.",
+			"cod": "etapa2-calcule/matlab/calcul_p2.m:70",
+			"intuitie": "Proba înmulțirii: aceleași formule, cu accelerația reală, dau aproape puterea de pe fișa tehnică."
+		},
+		{
+			"id": "F05",
+			"etapa": "Etapa 2 · P2",
+			"tip": "decizie",
+			"depinde_de": [
+				"P01",
+				"P02"
+			],
+			"titlu": "Puterea nominală la v_max, P_n",
+			"intrebare": "Câtă putere continuă trebuie ca mașina să ruleze cu v_max?",
+			"formula": "F_t(v_max) = ½·ρ·S·C_x·v_max² + F_f  (a = 0);  P_n = F_t·v_max/0,99",
+			"intrari": [
+				{
+					"sym": "v_max",
+					"valoare": 87.75,
+					"text": "87,75",
+					"unitate": "m/s",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.vmax",
+					"din": "P01"
+				},
+				{
+					"sym": "C_x",
+					"valoare": 0.2596,
+					"text": "0,2596",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.Cx",
+					"din": "P01"
+				},
+				{
+					"sym": "S",
+					"valoare": 2.3800000000000003,
+					"text": "2,38",
+					"unitate": "m²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.S",
+					"din": "P01"
+				},
+				{
+					"sym": "ρ",
+					"valoare": 1.293,
+					"text": "1,293",
+					"unitate": "kg/m³",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.rho",
+					"din": "P02"
+				},
+				{
+					"sym": "F_f",
+					"valoare": 300.435174,
+					"text": "300,4",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Ff",
+					"din": "F01"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "F_ra(v_max)",
+					"valoare": 3075.7032013207504,
+					"text": "3 075,7",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Fra_vmax"
+				},
+				{
+					"sym": "F_t(v_max)",
+					"valoare": 3376.1383753207506,
+					"text": "3 376,1",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Ft_vmax"
+				},
+				{
+					"sym": "aerul din F_t",
+					"valoare": 91.10121859352233,
+					"text": "91,1",
+					"unitate": "%",
+					"sursa": "calculat: F_ra(v_max)/F_t(v_max) (din etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Fra_vmax, etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Ft_vmax)"
+				},
+				{
+					"sym": "P_n",
+					"valoare": 299.24862872161196,
+					"text": "299,2",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.P_nom"
+				}
+			],
+			"decizie": "P_n ≈ 299 kW, dominată de aer (≈ 91 %). Ea fixează clasa de putere CONTINUĂ a motoarelor: suma puterilor continue trebuie ≥ 299 kW.",
+			"cod": "etapa2-calcule/matlab/calcul_p2.m:48-62",
+			"intuitie": "Aerul crește cu pătratul vitezei: la 316 km/h vântul e de 10 ori mai „greu” decât la 100 km/h."
+		},
+		{
+			"id": "F06",
+			"etapa": "Etapa 2 · P2",
+			"tip": "calcul",
+			"depinde_de": [
+				"F03",
+				"F05"
+			],
+			"titlu": "Reductorul preliminar (n_max = 15 000 rot/min)",
+			"intrebare": "Ce raport și ce cuplu la ax ar rezulta cu un motor de 15 000 rot/min?",
+			"formula": "i_rd = Ω_r(v_max)/Ω_ax,max;  1/i_rd = n_max/n_roată;  n_ax(V_a) = Ω_r(V_a)/i_rd;  M_ax = P_max/Ω_ax(V_a)",
+			"intrari": [
+				{
+					"sym": "n_max (ipoteză)",
+					"valoare": 15000,
+					"text": "15 000",
+					"unitate": "rot/min",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.n_max",
+					"din": "P02"
+				},
+				{
+					"sym": "v_max",
+					"valoare": 87.75,
+					"text": "87,75",
+					"unitate": "m/s",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.vmax",
+					"din": "P01"
+				},
+				{
+					"sym": "P_max",
+					"valoare": 518.7519191919192,
+					"text": "518,8",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.P_max",
+					"din": "F03"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "1/i_rd",
+					"valoare": 6.265284494338619,
+					"text": "6,27",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.k_rd"
+				},
+				{
+					"sym": "n de bază",
+					"valoare": 4748.338081671415,
+					"text": "4 748",
+					"unitate": "rot/min",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.n_ax_Va"
+				},
+				{
+					"sym": "M_ax",
+					"valoare": 1043.2525749986985,
+					"text": "1 043,3",
+					"unitate": "N·m",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Max"
+				}
+			],
+			"decizie": "PRELIMINAR, înlocuit în M03: motorul ales are 10 000 rot/min ⇒ 1:4. Rămâne concluzia că motorul lucrează la putere constantă pe un domeniu de ≈ 3,2:1 al turației (slăbire de câmp).",
+			"cod": "etapa2-calcule/matlab/calcul_p2.m:39-45",
+			"intuitie": "Ca schimbătorul de pe bicicletă: un motor mai rapid cere un raport mai mare ca să nu depășească roata."
+		},
+		{
+			"id": "E01",
+			"etapa": "Etapa 2 · P3",
+			"tip": "calcul",
+			"depinde_de": [
+				"F02"
+			],
+			"titlu": "Ciclul P3: accelerarea și puterea la 50 km/h",
+			"intrebare": "Ce putere cere ciclul accelerare – 50 km/h constant – frânare?",
+			"formula": "a la 50 km/h cu F_t1 = F_a;  t1 = V1/a;  P1 = F_t1·V1;  P1′ = (F_ra + F_f)·V1 (a = 0)",
+			"intrari": [
+				{
+					"sym": "F_a",
+					"valoare": 18488.318400000004,
+					"text": "18 488,3",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Fa",
+					"din": "F02"
+				},
+				{
+					"sym": "V1",
+					"valoare": 50,
+					"text": "50",
+					"unitate": "km/h",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.V1_kmh",
+					"din": "P02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "a",
+					"valoare": 7.687762544130642,
+					"text": "7,688",
+					"unitate": "m/s²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.a"
+				},
+				{
+					"sym": "t1",
+					"valoare": 1.8066230335759532,
+					"text": "1,807",
+					"unitate": "s",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.t1"
+				},
+				{
+					"sym": "P1",
+					"valoare": 256.7822000000001,
+					"text": "256,8",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.P1"
+				},
+				{
+					"sym": "F_t1′",
+					"valoare": 377.48739853703705,
+					"text": "377,5",
+					"unitate": "N",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.Ft1p"
+				},
+				{
+					"sym": "P1′",
+					"valoare": 5.242880535236626,
+					"text": "5,24",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.P1p"
+				}
+			],
+			"decizie": "La viteză constantă vehiculul cere doar ≈ 5,2 kW: energia ciclului va fi dominată de palier, nu de accelerare.",
+			"cod": "etapa2-calcule/matlab/calcul_p3.m:13-31",
+			"intuitie": "Să mergi constant cu 50 km/h e ca o plimbare: aproape toată energia se duce pe rulare."
+		},
+		{
+			"id": "E02",
+			"etapa": "Etapa 2 · P3",
+			"tip": "verificare",
+			"depinde_de": [
+				"E01"
+			],
+			"titlu": "Discretizarea energiei de accelerare (n = 100 și n = 1000)",
+			"intrebare": "Cât de precisă e suma discretă față de integrala exactă?",
+			"formula": "W01 = Σ P_ti·Δt  (n pași);  eroare = (W01 − W01,exact)/W01,exact",
+			"intrari": [
+				{
+					"sym": "P(t)",
+					"valoare": 256.7822000000001,
+					"text": "256,8",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.P1",
+					"din": "E01"
+				},
+				{
+					"sym": "t1",
+					"valoare": 1.8066230335759532,
+					"text": "1,807",
+					"unitate": "s",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.t1",
+					"din": "E01"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "W01 exact",
+					"valoare": 231.4709702201922,
+					"text": "231,5",
+					"unitate": "kJ",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.W01_exact"
+				},
+				{
+					"sym": "W01 (n = 1000)",
+					"valoare": 231.70292502210677,
+					"text": "231,7",
+					"unitate": "kJ",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.W01"
+				},
+				{
+					"sym": "eroare n = 100",
+					"valoare": 1.0021090412718205,
+					"text": "1,002",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.disc.0.eroare_W01_pct"
+				},
+				{
+					"sym": "eroare n = 1000",
+					"valoare": 0.10020902478349299,
+					"text": "0,100",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.disc.1.eroare_W01_pct"
+				}
+			],
+			"decizie": "De 10 ori mai mulți pași ⇒ eroare de 10 ori mai mică (±1 % → ±0,1 %). Pentru energie, n = 1000 e suficient.",
+			"cod": "etapa2-calcule/matlab/calcul_p3.m:43-58",
+			"intuitie": "Aria de sub curbă aproximată cu dreptunghiuri: cu cât sunt mai subțiri, cu atât acoperă mai bine."
+		},
+		{
+			"id": "E03",
+			"etapa": "Etapa 2 · P3",
+			"tip": "decizie",
+			"depinde_de": [
+				"E01",
+				"E02",
+				"P01"
+			],
+			"titlu": "Energia necesară în baterie, W_bat",
+			"intrebare": "Câtă energie trebuie stocată pentru autonomia cerută, cu rezervă?",
+			"formula": "d2 = autonomie − 2·d1;  t2 − t1 = d2/V1;  W12 = P1′·(t2 − t1);  W_stocată = W01/η + W12/η − η·W2f;  W_bat = W_stocată/(1 − 0,30)",
+			"intrari": [
+				{
+					"sym": "autonomie",
+					"valoare": 557.25,
+					"text": "557,3",
+					"unitate": "km",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.autonomie",
+					"din": "P01"
+				},
+				{
+					"sym": "P1′",
+					"valoare": 5.242880535236626,
+					"text": "5,24",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.P1p",
+					"din": "E01"
+				},
+				{
+					"sym": "W01 = W2f",
+					"valoare": 231.70292502210677,
+					"text": "231,7",
+					"unitate": "kJ",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.W01",
+					"din": "E02"
+				},
+				{
+					"sym": "η",
+					"valoare": 0.8,
+					"text": "0,80",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.eta",
+					"din": "P02"
+				},
+				{
+					"sym": "rezervă",
+					"valoare": 30,
+					"text": "30",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.rezerva",
+					"din": "P02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "t2 − t1",
+					"valoare": 11.14449816026845,
+					"text": "11,14",
+					"unitate": "h",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.t12"
+				},
+				{
+					"sym": "W12",
+					"valoare": 58.42927247945184,
+					"text": "58,43",
+					"unitate": "kWh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.W12"
+				},
+				{
+					"sym": "W_stocată",
+					"valoare": 73.06555346494257,
+					"text": "73,07",
+					"unitate": "kWh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.Wstocata_kWh"
+				},
+				{
+					"sym": "W_bat",
+					"valoare": 104.37936209277511,
+					"text": "104,38",
+					"unitate": "kWh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.Wbat_kWh"
+				},
+				{
+					"sym": "consum ciclu",
+					"valoare": 13.111808607436979,
+					"text": "13,11",
+					"unitate": "kWh/100 km",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.consum_stoc_kWh100"
+				},
+				{
+					"sym": "consum WLTP (doc.)",
+					"valoare": 21.385714285714286,
+					"text": "21,39",
+					"unitate": "kWh/100 km",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.consum_doc_kWh100"
+				}
+			],
+			"decizie": "W_bat ≈ 104,4 kWh fixează numărul de celule în paralel (B02). Consumul ciclului (13 kWh/100 km) e mult sub WLTP (21): rezerva de 30 % acoperă diferența — ipoteza care va cădea la verificare (S04).",
+			"cod": "etapa2-calcule/matlab/calcul_p3.m:92-109",
+			"intuitie": "Rezervorul se dimensionează după drum: 557 km la 50 km/h, plus o treime „de siguranță”."
+		},
+		{
+			"id": "B01",
+			"etapa": "Etapa 2 · P3 baterie",
+			"tip": "decizie",
+			"depinde_de": [
+				"P02"
+			],
+			"titlu": "Celule în serie: tensiunea bateriei",
+			"intrebare": "Câte celule P50B punem în serie?",
+			"formula": "N_s = ⌊U_bat,max admis / U_celulă,max⌋;  U = N_s·U_celulă (min – nom – max)",
+			"intrari": [
+				{
+					"sym": "U_bat,max admis",
+					"valoare": 800,
+					"text": "800",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.U_bat_max_admis",
+					"din": "P02"
+				},
+				{
+					"sym": "U_celulă,max",
+					"valoare": 4.2,
+					"text": "4,2",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/date/celula_aleasa.json:U_max",
+					"din": "etapa2-calcule/date/celula_aleasa.json:U_max"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "N_s",
+					"valoare": 190,
+					"text": "190",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.Ns"
+				},
+				{
+					"sym": "U_min",
+					"valoare": 475,
+					"text": "475",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.U_min"
+				},
+				{
+					"sym": "U_nom",
+					"valoare": 684,
+					"text": "684",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.U_nom"
+				},
+				{
+					"sym": "U_max",
+					"valoare": 798,
+					"text": "798",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.U_max"
+				}
+			],
+			"decizie": "N_s = 190: tensiune cât mai mare (curent mai mic, cupru mai puțin) fără să depășim 800 V la încărcare completă. Consecință: bateria variază 475–798 V ⇒ va trebui un DC-DC (Q05).",
+			"cod": "etapa2-calcule/matlab/dimensionare_baterie.m:17-20",
+			"intuitie": "Celulele în serie sunt ca etajele unui turn: urci până sub tavanul de 800 V; a 191-a ar trece de el."
+		},
+		{
+			"id": "B02",
+			"etapa": "Etapa 2 · P3 baterie",
+			"tip": "decizie",
+			"depinde_de": [
+				"B01",
+				"E03",
+				"F03"
+			],
+			"titlu": "Ramuri în paralel: energie sau curent?",
+			"intrebare": "Câte ramuri de 190 celule punem în paralel?",
+			"formula": "N_min = ⌈W_bat/W_celulă⌉;  N_p,E = ⌈N_min/N_s⌉;  I_bat = P_max/(η·U_min);  N_p,I = ⌈I_bat/60 A⌉;  N_p = max(N_p,E, N_p,I)",
+			"intrari": [
+				{
+					"sym": "W_bat",
+					"valoare": 104.37936209277511,
+					"text": "104,38",
+					"unitate": "kWh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.Wbat_kWh",
+					"din": "E03"
+				},
+				{
+					"sym": "W_celulă",
+					"valoare": 18,
+					"text": "18,0",
+					"unitate": "Wh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.W_celula",
+					"din": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.W_celula"
+				},
+				{
+					"sym": "N_s",
+					"valoare": 190,
+					"text": "190",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.Ns",
+					"din": "B01"
+				},
+				{
+					"sym": "P_max",
+					"valoare": 518.7519191919192,
+					"text": "518,8",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.P_max",
+					"din": "F03"
+				},
+				{
+					"sym": "η",
+					"valoare": 0.8,
+					"text": "0,80",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.eta",
+					"din": "P02"
+				},
+				{
+					"sym": "U_min",
+					"valoare": 475,
+					"text": "475",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.U_min",
+					"din": "B01"
+				},
+				{
+					"sym": "I celulă max",
+					"valoare": 60,
+					"text": "60",
+					"unitate": "A",
+					"sursa": "etapa2-calcule/date/celula_aleasa.json:I_max_cont",
+					"din": "etapa2-calcule/date/celula_aleasa.json:I_max_cont"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "N_min",
+					"valoare": 5799,
+					"text": "5 799",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.N_min"
+				},
+				{
+					"sym": "N_p din energie",
+					"valoare": 31,
+					"text": "31",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.Np_energie"
+				},
+				{
+					"sym": "I_bat la U_min",
+					"valoare": 1365.1366294524191,
+					"text": "1 365",
+					"unitate": "A",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.I_bat_max"
+				},
+				{
+					"sym": "N_p din curent",
+					"valoare": 23,
+					"text": "23",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.Np_curent"
+				},
+				{
+					"sym": "N_p",
+					"valoare": 31,
+					"text": "31",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.Np"
+				},
+				{
+					"sym": "celule",
+					"valoare": 5890,
+					"text": "5 890",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.N"
+				},
+				{
+					"sym": "W instalat",
+					"valoare": 106.02,
+					"text": "106,02",
+					"unitate": "kWh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.W_real_kWh"
+				}
+			],
+			"decizie": "190s31p = 5 890 celule, 106 kWh. Energia impune N_p (31 > 23): bateria e dimensionată de autonomie, curentul are rezervă.",
+			"cod": "etapa2-calcule/matlab/dimensionare_baterie.m:14-32",
+			"intuitie": "Ramurile în paralel sunt benzi de autostradă: le numeri după cât trafic (curent) și cât de lung e drumul (energie) — câștigă cerința mai mare."
+		},
+		{
+			"id": "B03",
+			"etapa": "Etapa 2 · P3 baterie",
+			"tip": "verificare",
+			"depinde_de": [
+				"B02"
+			],
+			"titlu": "Curentul pe celulă și masa pachetului",
+			"intrebare": "Rezistă celula la P_max și încape pachetul în 30 % din masă?",
+			"formula": "I_celulă = I_bat(U_min)/N_p ≤ 60 A;  m_pachet = N·m_celulă/0,63 ≤ 0,30·M",
+			"intrari": [
+				{
+					"sym": "I_bat",
+					"valoare": 1365.1366294524191,
+					"text": "1 365",
+					"unitate": "A",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.I_bat_max",
+					"din": "B02"
+				},
+				{
+					"sym": "N_p",
+					"valoare": 31,
+					"text": "31",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.Np",
+					"din": "B02"
+				},
+				{
+					"sym": "M",
+					"valoare": 2355.8,
+					"text": "2 355,8",
+					"unitate": "kg",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.M",
+					"din": "P01"
+				},
+				{
+					"sym": "limita masei",
+					"valoare": 30,
+					"text": "30",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.k_masa_bat",
+					"din": "P02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "I_celulă",
+					"valoare": 44.03666546620707,
+					"text": "44,0",
+					"unitate": "A",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.I_celula"
+				},
+				{
+					"sym": "I_celulă la P declarată, U_min",
+					"valoare": 73.93039049235993,
+					"text": "73,9",
+					"unitate": "A",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.I_celula_doc_min"
+				},
+				{
+					"sym": "m_pachet",
+					"valoare": 663.7936507936507,
+					"text": "663,8",
+					"unitate": "kg",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.m_pachet"
+				},
+				{
+					"sym": "limita",
+					"valoare": 706.74,
+					"text": "706,7",
+					"unitate": "kg",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.m_limita"
+				},
+				{
+					"sym": "% din M",
+					"valoare": 28.176995109671903,
+					"text": "28,2",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.procent_pachet"
+				}
+			],
+			"decizie": "DA: 44 A ≤ 60 A și 28,2 % ≤ 30 % (rezervă mică). Puterea declarată a clasei (871 kW) ar cere 74 A/celulă la U_min — de aceea sistemul rămâne la P_max = 519 kW.",
+			"cod": "etapa2-calcule/matlab/dimensionare_baterie.m:35-45",
+			"intuitie": "Fiecare celulă duce o parte din curent; dacă împarți la 31, nicio celulă nu se încinge peste limita ei."
+		},
+		{
+			"id": "M01",
+			"etapa": "Etapa 3 · P4",
+			"tip": "calcul",
+			"depinde_de": [
+				"F02",
+				"F03"
+			],
+			"titlu": "Cuplul cerut pe fiecare punte",
+			"intrebare": "Cât cuplu trebuie pe puntea față și pe cea spate la accelerare?",
+			"formula": "f_față = 0,5 − (a/g)·(h/L);  M_nec = M_r/(k_rd·η_rd);  M_față = f_față·M_nec (1 motor);  M_spate = (1 − f_față)·M_nec/2 (pe motor)",
+			"intrari": [
+				{
+					"sym": "a",
+					"valoare": 7.589640176522565,
+					"text": "7,59",
+					"unitate": "m/s²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.a",
+					"din": "F02"
+				},
+				{
+					"sym": "h/L",
+					"valoare": 0.17,
+					"text": "0,17",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:h_L",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:h_L"
+				},
+				{
+					"sym": "repartiție statică",
+					"valoare": 0.5,
+					"text": "0,50",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:repartitie_statica_fata",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:repartitie_statica_fata"
+				},
+				{
+					"sym": "M_r",
+					"valoare": 6470.911440000001,
+					"text": "6 470,9",
+					"unitate": "N·m",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.Mr",
+					"din": "F03"
+				},
+				{
+					"sym": "k_rd (ipoteză, verificat în M03)",
+					"valoare": 4,
+					"text": "4",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.k_rd",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:k_rd"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "f_față",
+					"valoare": 0.3684771834853378,
+					"text": "0,368",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.f_fata"
+				},
+				{
+					"sym": "M_nec la ax (total)",
+					"valoare": 1634.0685454545458,
+					"text": "1 634,1",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.M_nec_max"
+				},
+				{
+					"sym": "M față (1 motor)",
+					"valoare": 602.1169752510738,
+					"text": "602,1",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.M_nec_fata"
+				},
+				{
+					"sym": "M spate (pe motor)",
+					"valoare": 515.975785101736,
+					"text": "516,0",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.M_nec_spate"
+				}
+			],
+			"decizie": "La accelerare greutatea trece spre spate (63 %), dar și puntea față trebuie să dea 37 % — altfel aderența ei rămâne nefolosită și accelerația scade. Cerința pe punte decide numărul de motoare (M02).",
+			"cod": "etapa3-tema-motor/matlab/tema_proiect.m:32-38",
+			"intuitie": "Când accelerezi, mașina „se lasă pe spate”: roțile din spate apasă mai tare, dar și cele din față mai pot împinge."
+		},
+		{
+			"id": "M02",
+			"etapa": "Etapa 2→3 · catalog",
+			"tip": "decizie",
+			"depinde_de": [
+				"F03",
+				"F05",
+				"M01"
+			],
+			"titlu": "Alegerea motorului: 3 × YASA YM720",
+			"intrebare": "Ce motor și câte bucăți acoperă P_max, P_n și cuplul pe fiecare punte?",
+			"formula": "N·P_vârf ≥ P_max;  N·P_cont ≥ P_n;  M_max ≥ M_față;  M_max ≥ M_spate  (configurații din catalog: 3×YM720, YM360+2×YM720, 2×YM720, 2×AF300D)",
+			"intrari": [
+				{
+					"sym": "P_max",
+					"valoare": 518.7519191919192,
+					"text": "518,8",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.P_max",
+					"din": "F03"
+				},
+				{
+					"sym": "P_n",
+					"valoare": 299.24862872161196,
+					"text": "299,2",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.P_nom",
+					"din": "F05"
+				},
+				{
+					"sym": "M față",
+					"valoare": 602.1169752510738,
+					"text": "602,1",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.M_nec_fata",
+					"din": "M01"
+				},
+				{
+					"sym": "M spate",
+					"valoare": 515.975785101736,
+					"text": "516,0",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.M_nec_spate",
+					"din": "M01"
+				},
+				{
+					"sym": "YM720 P vârf / cont.",
+					"valoare": 350,
+					"text": "350",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:P_max_kW",
+					"din": "etapa3-tema-motor/date/motor_ales.json:P_max_kW"
+				},
+				{
+					"sym": "YM720 M_max",
+					"valoare": 700,
+					"text": "700",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:M_max_Nm",
+					"din": "etapa3-tema-motor/date/motor_ales.json:M_max_Nm"
+				},
+				{
+					"sym": "catalog",
+					"valoare": null,
+					"text": "6 motoare, 4 configurații",
+					"unitate": "",
+					"sursa": "etapa2-calcule/date/motoare_catalog.json",
+					"din": "etapa2-calcule/date/motoare_catalog.json"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "N",
+					"valoare": 3,
+					"text": "3",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.N"
+				},
+				{
+					"sym": "N·P_vârf",
+					"valoare": 1050,
+					"text": "1 050",
+					"unitate": "kW",
+					"sursa": "calculat: N·P_max,catalog (din etapa3-tema-motor/rezultate/rezultate_python.json:tema.N, etapa3-tema-motor/date/motor_ales.json:P_max_kW)"
+				},
+				{
+					"sym": "N·P_cont",
+					"valoare": 540,
+					"text": "540",
+					"unitate": "kW",
+					"sursa": "calculat: N·P_n,catalog (din etapa3-tema-motor/rezultate/rezultate_python.json:tema.N, etapa3-tema-motor/date/motor_ales.json:P_n_kW)"
+				},
+				{
+					"sym": "P_max OK",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.ok_P_max"
+				},
+				{
+					"sym": "P_n OK",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.ok_P_n"
+				},
+				{
+					"sym": "cuplu față OK",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.ok_M_fata"
+				},
+				{
+					"sym": "cuplu spate OK",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.ok_M_spate"
+				}
+			],
+			"decizie": "3 × YM720 (1 față + 2 spate) este singura configurație care trece toate cele 4 condiții: YM360 în față e prea slab pentru puntea față (360 < 602,1 N·m), 2 motoare doar pe spate lasă neutilizată aderența punții față, 2 × AF300D nu au putere continuă (292 < 299,2 kW). Aceeași dispunere ca la GT 63, 99 kg de motoare.",
+			"cod": "etapa2-calcule/python/calcule_p2_p3.py:655-701; etapa3-tema-motor/matlab/tema_proiect.m:77-80",
+			"intuitie": "Trei vâslași mijlocii în loc de unul uriaș: fiecare punte are pe cineva care trage, iar împreună ajung."
+		},
+		{
+			"id": "M03",
+			"etapa": "Etapa 3 · P4",
+			"tip": "decizie",
+			"depinde_de": [
+				"M02",
+				"P01"
+			],
+			"titlu": "Reductorul 1:4",
+			"intrebare": "Ce raport ține motorul sub n_max la v_max și dă destul cuplu la roți?",
+			"formula": "n_roată(v_max) = v_max/(2π·r)·60;  k_rd ≤ n_max/n_roată;  n_m(v_max) = k_rd·n_roată ≤ n_max;  M_roți = N·M_max·k_rd·η_rd ≥ M_r",
+			"intrari": [
+				{
+					"sym": "n_max YM720",
+					"valoare": 10000,
+					"text": "10 000",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:n_max_rpm",
+					"din": "etapa3-tema-motor/date/motor_ales.json:n_max_rpm"
+				},
+				{
+					"sym": "n_roată la v_max",
+					"valoare": 2394.1450725109403,
+					"text": "2 394",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.n_rmax",
+					"din": "P01"
+				},
+				{
+					"sym": "k_rd (ales)",
+					"valoare": 4,
+					"text": "4",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.k_rd",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:k_rd"
+				},
+				{
+					"sym": "η_rd",
+					"valoare": 0.99,
+					"text": "0,99",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.eta_rd",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:eta_rd"
+				},
+				{
+					"sym": "M_r",
+					"valoare": 6470.911440000001,
+					"text": "6 471",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.M_rmax",
+					"din": "F03"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "k_rd maxim",
+					"valoare": 4.176856329559079,
+					"text": "4,18",
+					"unitate": "",
+					"sursa": "calculat: n_max/n_roată(v_max) (din etapa3-tema-motor/date/motor_ales.json:n_max_rpm, etapa3-tema-motor/rezultate/rezultate_python.json:tema.n_rmax)"
+				},
+				{
+					"sym": "n_m(v_max)",
+					"valoare": 9576.580290043761,
+					"text": "9 577",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.n_m_vmax"
+				},
+				{
+					"sym": "rezervă de turație",
+					"valoare": 4.234197099562387,
+					"text": "4,2",
+					"unitate": "%",
+					"sursa": "calculat: 1 − n_m(v_max)/n_max (din etapa3-tema-motor/date/motor_ales.json:n_max_rpm, etapa3-tema-motor/rezultate/rezultate_python.json:tema.n_m_vmax)"
+				},
+				{
+					"sym": "n_max ≥ n_m?",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.ok_n_max"
+				},
+				{
+					"sym": "M la roți disponibil",
+					"valoare": 8316,
+					"text": "8 316",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.M_roti_disp"
+				}
+			],
+			"decizie": "k_rd = 4 (sub limita de 4,18): 9 577 rot/min la 316 km/h, 4,2 % rezervă pentru creșterea razei roții la viteză mare; 8 316 ≥ 6 471 N·m la roți. Înlocuiește raportul preliminar 6,27 din F06.",
+			"cod": "etapa3-tema-motor/matlab/tema_proiect.m:23-27,82-83",
+			"intuitie": "Roata planetară e o pârghie care se rotește: motorul face 4 ture ca roata să facă una, dar o împinge de 4 ori mai tare."
+		},
+		{
+			"id": "M04",
+			"etapa": "Etapa 3 · P4",
+			"tip": "decizie",
+			"depinde_de": [
+				"F03",
+				"M02",
+				"M03"
+			],
+			"titlu": "Limita de putere pe motor: 172,9 kW, nu 350 kW",
+			"intrebare": "Câtă putere are voie să ceară fiecare motor?",
+			"formula": "P_lim = min(P_max,motor, P_max/N);  M_m = P_max/(N·Ω_m(100 km/h));  i_q = (M_m + T_fv)/K_t",
+			"intrari": [
+				{
+					"sym": "P_max (sistem)",
+					"valoare": 518.7519191919192,
+					"text": "518,8",
+					"unitate": "kW",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p2.P_max",
+					"din": "F03"
+				},
+				{
+					"sym": "N",
+					"valoare": 3,
+					"text": "3",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.N",
+					"din": "M02"
+				},
+				{
+					"sym": "n_m la 100 km/h",
+					"valoare": 3031.5227255599116,
+					"text": "3 032",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.n_m_Va",
+					"din": "M03"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "P_lim pe motor",
+					"valoare": 172.91730639730642,
+					"text": "172,9",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.P_lim_motor"
+				},
+				{
+					"sym": "M pe motor la P_max",
+					"valoare": 544.6895151515153,
+					"text": "544,7",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.Mm_max_nec"
+				},
+				{
+					"sym": "|i| la P_max",
+					"valoare": 520.2821101417985,
+					"text": "520,3",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.Im_max_nec"
+				}
+			],
+			"decizie": "Bateria și DC-DC-ul sunt dimensionate pentru 519 kW, nu pentru 3 × 350 = 1 050 kW de vârf ⇒ comanda limitează cuplul la P_lim/Ω. Peste ≈ 100 km/h accelerarea e limitată de această putere (simularea B).",
+			"cod": "etapa3-tema-motor/matlab/tema_proiect.m:41-47",
+			"intuitie": "Trei robinete mari pe aceeași țeavă: nu pot curge mai mult decât dă țeava (bateria), oricât de mari ar fi robinetele."
+		},
+		{
+			"id": "M05",
+			"etapa": "Etapa 3 · P4",
+			"tip": "verificare",
+			"depinde_de": [
+				"E01",
+				"M02",
+				"M03"
+			],
+			"titlu": "Frânarea recuperativă",
+			"intrebare": "Pot motoarele prelua toată frânarea ciclului P3?",
+			"formula": "f_față,fr = 0,5 + (a/g)·(h/L);  F_rec = min(µ_a·f·M·g, 1·M_max·k_rd/r) + min(µ_a·(1−f)·M·g, 2·M_max·k_rd/r);  cotă = F_rec/F_nec;  T_rec = F_rec·r·η_rd/(N·k_rd)",
+			"intrari": [
+				{
+					"sym": "a frânare",
+					"valoare": 7.687762544130642,
+					"text": "7,688",
+					"unitate": "m/s²",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.a",
+					"din": "E01"
+				},
+				{
+					"sym": "M_max",
+					"valoare": 700,
+					"text": "700",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:M_max_Nm",
+					"din": "M02"
+				},
+				{
+					"sym": "k_rd",
+					"valoare": 4,
+					"text": "4",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.k_rd",
+					"din": "M03"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "f_față la frânare",
+					"valoare": 0.6332232041286656,
+					"text": "0,633",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.f_fata_fr"
+				},
+				{
+					"sym": "F recuperabilă",
+					"valoare": 14.781086183801039,
+					"text": "14,78",
+					"unitate": "kN",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.F_rec_max"
+				},
+				{
+					"sym": "F necesară",
+					"valoare": 17.73334360292593,
+					"text": "17,73",
+					"unitate": "kN",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.F_fr_nec"
+				},
+				{
+					"sym": "cotă electrică",
+					"valoare": 83.3519414881366,
+					"text": "83,4",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.cota_rec"
+				},
+				{
+					"sym": "T_rec pe motor",
+					"valoare": 426.80386355725494,
+					"text": "426,8",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.T_rec_max"
+				}
+			],
+			"decizie": "NU (83,4 %): la frânare greutatea trece pe față, iar motorul din față (700 N·m) nu poate folosi toată aderența punții. Restul îl preia frâna mecanică; T_rec = 427 N·m devine limita recuperării în simulări.",
+			"cod": "etapa3-tema-motor/matlab/tema_proiect.m:52-62",
+			"intuitie": "La frânare mașina „se apleacă în față”: roțile din față ar putea frâna mult, dar au un singur motor."
+		},
+		{
+			"id": "M06",
+			"etapa": "Etapa 3 · P4",
+			"tip": "verificare",
+			"depinde_de": [
+				"B02",
+				"M02"
+			],
+			"titlu": "Confirmări: tensiune și putere disponibilă din baterie",
+			"intrebare": "Se potrivesc bateria și magistrala de 800 V cu motoarele?",
+			"formula": "U_dc,min ≤ U_conv ≤ U_dc,max;  P_mec,disp = 60 A·N_p·U_min·η ≥ P_max",
+			"intrari": [
+				{
+					"sym": "U_conv",
+					"valoare": 800,
+					"text": "800",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.U_dc",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:U_conv_V"
+				},
+				{
+					"sym": "domeniul YM720",
+					"valoare": 800,
+					"text": "800",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:U_dc_max_V",
+					"din": "etapa3-tema-motor/date/motor_ales.json:U_dc_max_V"
+				},
+				{
+					"sym": "N_p",
+					"valoare": 31,
+					"text": "31",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.Np",
+					"din": "B02"
+				},
+				{
+					"sym": "U_min",
+					"valoare": 475,
+					"text": "475",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.U_min",
+					"din": "B01"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "tensiune OK",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.ok_U"
+				},
+				{
+					"sym": "P mecanică disponibilă",
+					"valoare": 706.8000000000001,
+					"text": "706,8",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.P_mec_disp"
+				}
+			],
+			"decizie": "DA, dar 800 V este chiar limita de sus a motoarelor: nu există rezervă de tensiune (vârfurile de magistrală din K05 și S02 devin importante).",
+			"cod": "etapa3-tema-motor/matlab/tema_proiect.m:84,100-102",
+			"intuitie": "Merge, dar la milimetru: ca o mașină care încape în garaj fără niciun centimetru liber."
+		},
+		{
+			"id": "Q01",
+			"etapa": "Etapa 3 · C3",
+			"tip": "calcul",
+			"depinde_de": [
+				"M02"
+			],
+			"titlu": "Calibrarea pierderilor din punctul nominal",
+			"intrebare": "Cât pierde motorul și unde (cupru, fier, frecare)?",
+			"formula": "P1_n = P_n/η_n;  ΣP_n = P1_n − P_n;  Cu/Fe/mec = 50/35/15 %;  P_Fe = K_H·Ω + K_F·Ω² și P_fv = T_m0·Ω + F_m·Ω² din punctele n_n și n_max",
+			"intrari": [
+				{
+					"sym": "P_n, M_n",
+					"valoare": 180,
+					"text": "180",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:P_n_kW",
+					"din": "etapa3-tema-motor/date/motor_ales.json:P_n_kW"
+				},
+				{
+					"sym": "η_n (ipoteză)",
+					"valoare": 96,
+					"text": "96",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:eta_n",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:eta_n"
+				},
+				{
+					"sym": "cotă Cu",
+					"valoare": 50,
+					"text": "50",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:cota_Cu",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:cota_Cu"
+				},
+				{
+					"sym": "cotă Fe",
+					"valoare": 35,
+					"text": "35",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:cota_Fe",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:cota_Fe"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "n_n",
+					"valoare": 4911.066815407056,
+					"text": "4 911",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.n_n"
+				},
+				{
+					"sym": "ΣP_n",
+					"valoare": 7.5,
+					"text": "7,50",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.SP_n"
+				},
+				{
+					"sym": "P_Cu,n",
+					"valoare": 3.75,
+					"text": "3,750",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.P_Cu_n"
+				},
+				{
+					"sym": "P_Fe,n",
+					"valoare": 2.625,
+					"text": "2,625",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.P_Fe_n"
+				},
+				{
+					"sym": "P_fv,n",
+					"valoare": 1.125,
+					"text": "1,125",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.P_fv_n"
+				},
+				{
+					"sym": "K_H",
+					"valoare": 2.7727020020136464,
+					"text": "2,7727",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.K_H"
+				},
+				{
+					"sym": "K_F",
+					"valoare": 4.533403514603092,
+					"text": "4,5334",
+					"unitate": "10⁻³ N·m·s/rad",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.K_F"
+				},
+				{
+					"sym": "T_m0",
+					"valoare": 0.6699271060397373,
+					"text": "0,6699",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.T_m0"
+				},
+				{
+					"sym": "F_m",
+					"valoare": 2.9508361827005096,
+					"text": "2,9508",
+					"unitate": "10⁻³ N·m·s/rad",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.F_m"
+				},
+				{
+					"sym": "n_c (colț)",
+					"valoare": 4774.64829275686,
+					"text": "4 775",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.n_c"
+				}
+			],
+			"decizie": "YASA nu publică pierderile: ele se reconstruiesc din η_n = 96 % și cote din literatură. Pierderile în fier și frecare NU depind de cuplu — asta va explica randamentul slab la sarcină mică (Q06).",
+			"cod": "etapa3-tema-motor/matlab/calibrare_pierderi.m:17-39",
+			"intuitie": "Bugetul de căldură al motorului: o parte se duce pe sârme (cupru), o parte pe tablă (fier), o parte pe rulmenți și aer."
+		},
+		{
+			"id": "Q02",
+			"etapa": "Etapa 3 · C3",
+			"tip": "calcul",
+			"depinde_de": [
+				"Q01"
+			],
+			"titlu": "Parametrii d-q: K_t, R_s, V_m, I_max",
+			"intrebare": "Ce curent dă cuplul maxim și ce tensiune poate da invertorul?",
+			"formula": "K_t = 1,5·p·ψ;  R_s = P_Cu,n/(1,5·(M_n/K_t)²);  V_m = k_V·U_dc/√3;  I_max = M_max/K_t;  τ_s = L_d/R_s",
+			"intrari": [
+				{
+					"sym": "p (ipoteză)",
+					"valoare": 10,
+					"text": "10",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.pp",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.pp"
+				},
+				{
+					"sym": "ψ (ipoteză)",
+					"valoare": 0.07,
+					"text": "0,070",
+					"unitate": "Wb",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.psi_Wb",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.psi_Wb"
+				},
+				{
+					"sym": "L_d = L_q (ipoteză)",
+					"valoare": 65,
+					"text": "65",
+					"unitate": "µH",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.Ld_H",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.Ld_H"
+				},
+				{
+					"sym": "k_V",
+					"valoare": 0.95,
+					"text": "0,95",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.kV",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.kV"
+				},
+				{
+					"sym": "U_dc",
+					"valoare": 800,
+					"text": "800",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.U_dc",
+					"din": "M06"
+				},
+				{
+					"sym": "P_Cu,n",
+					"valoare": 3.75,
+					"text": "3,750",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.P_Cu_n",
+					"din": "Q01"
+				},
+				{
+					"sym": "M_max",
+					"valoare": 700,
+					"text": "700",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:M_max_Nm",
+					"din": "M02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "K_t",
+					"valoare": 1.05,
+					"text": "1,050",
+					"unitate": "N·m/A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.Kt"
+				},
+				{
+					"sym": "R_s",
+					"valoare": 22.500000000000007,
+					"text": "22,50",
+					"unitate": "mΩ",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.Rs"
+				},
+				{
+					"sym": "V_m",
+					"valoare": 438.7862045841156,
+					"text": "438,8",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.V_m"
+				},
+				{
+					"sym": "I_max (FOC)",
+					"valoare": 666.6666666666666,
+					"text": "666,7",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.I_FOC"
+				},
+				{
+					"sym": "I_max (cu frecări)",
+					"valoare": 668.7098525689428,
+					"text": "668,7",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.I_max"
+				},
+				{
+					"sym": "τ_s",
+					"valoare": 2.888888888888888,
+					"text": "2,89",
+					"unitate": "ms",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.tau_s"
+				}
+			],
+			"decizie": "Fiecare invertor trebuie să dea ≈ 667 A vârf pentru 700 N·m. ψ și L_d sunt alese ca M_max să fie realizabil sub V_m la viteza de colț și n_max să fie atins cu 800 V.",
+			"cod": "etapa3-tema-motor/matlab/identificare_pmsm.m:10-17",
+			"intuitie": "K_t e „cheia” motorului: câți N·m primești pentru fiecare amper; 1,05 N·m/A ⇒ 700 N·m cer 667 A."
+		},
+		{
+			"id": "Q03",
+			"etapa": "Etapa 3 · C3",
+			"tip": "verificare",
+			"depinde_de": [
+				"Q02",
+				"M03"
+			],
+			"titlu": "Zidul de tensiune: viteza de bază",
+			"intrebare": "Până la ce turație ajunge tensiunea invertorului fără trucuri?",
+			"formula": "|v_dq| = √(v_d² + v_q²) ≤ V_m;  v_q ≈ ω_e·ψ = p·Ω·ψ (i_d = 0);  n_b = turația la care |v_dq| = V_m cu i_q = I_max",
+			"intrari": [
+				{
+					"sym": "V_m",
+					"valoare": 438.7862045841156,
+					"text": "438,8",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.V_m",
+					"din": "Q02"
+				},
+				{
+					"sym": "p",
+					"valoare": 10,
+					"text": "10",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.pp",
+					"din": "Q02"
+				},
+				{
+					"sym": "ψ",
+					"valoare": 0.07,
+					"text": "0,070",
+					"unitate": "Wb",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.psi_Wb",
+					"din": "Q02"
+				},
+				{
+					"sym": "Ω la v_max",
+					"valoare": 1002.8571428571429,
+					"text": "1 002,9",
+					"unitate": "rad/s",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sarcina.W_vmax",
+					"din": "M03"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "v_q la v_max fără slăbire",
+					"valoare": 702.0000000000001,
+					"text": "702",
+					"unitate": "V",
+					"sursa": "calculat: v_q ≈ ω_e·ψ = p·Ω(v_max)·ψ, fără slăbire (din etapa3-tema-motor/date/ipoteze_masina.json:pmsm.pp, etapa3-tema-motor/rezultate/rezultate_python.json:sarcina.W_vmax, etapa3-tema-motor/date/ipoteze_masina.json:pmsm.psi_Wb)"
+				},
+				{
+					"sym": "n_b (I_max, 800 V)",
+					"valoare": 4936.273317050694,
+					"text": "4 936",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.n_b.0"
+				},
+				{
+					"sym": "v la n_b",
+					"valoare": 162.83147988405665,
+					"text": "163",
+					"unitate": "km/h",
+					"sursa": "calculat: n_b/k_rd·2π/60·r·3,6 (din etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.n_b.0, etapa3-tema-motor/rezultate/rezultate_python.json:tema.k_rd, etapa2-calcule/rezultate/rezultate_python.json:constante.r)"
+				},
+				{
+					"sym": "n_b în gol (hartă)",
+					"valoare": 5985.105243743975,
+					"text": "5 985",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:harta.n_baza_T0"
+				},
+				{
+					"sym": "n_b la cuplu mare (hartă)",
+					"valoare": 5010.543565670602,
+					"text": "5 011",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:harta.n_baza_Tmax"
+				}
+			],
+			"decizie": "NU ajunge: la v_max magneții ar cere ≈ 702 V față de 438,8 V. Peste ≈ 5 011–5 985 rot/min (după cuplu) comanda trebuie să slăbească fluxul (i_d < 0) — altfel 315,9 km/h sunt imposibile.",
+			"cod": "etapa3-tema-motor/matlab/punct_pmsm.m:14-20; etapa3-tema-motor/matlab/caracteristici_pmsm.m:32-38",
+			"intuitie": "Motorul e și generator: cu cât se rotește mai repede, cu atât „împinge înapoi” o tensiune mai mare, până lovește tavanul invertorului."
+		},
+		{
+			"id": "Q04",
+			"etapa": "Etapa 3 · C3",
+			"tip": "calcul",
+			"depinde_de": [
+				"Q03",
+				"F05"
+			],
+			"titlu": "Slăbirea câmpului la v_max",
+			"intrebare": "Ce curenți trebuie ca motorul să țină v_max sub zidul de tensiune?",
+			"formula": "a·i_d² + b·i_d + c = 0 din |v_dq| = V_m (rădăcina negativă cea mai apropiată de 0);  |i| = √(i_d² + i_q²) ≤ I_max;  P_Cu = 1,5·R_s·|i|²",
+			"intrari": [
+				{
+					"sym": "cuplu pe motor la v_max",
+					"valoare": 99.46535617527464,
+					"text": "99,5",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.3.T",
+					"din": "F05"
+				},
+				{
+					"sym": "n_m(v_max)",
+					"valoare": 9576.580290043761,
+					"text": "9 577",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.n_m_vmax",
+					"din": "M03"
+				},
+				{
+					"sym": "V_m",
+					"valoare": 438.7862045841156,
+					"text": "438,8",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.V_m",
+					"din": "Q02"
+				},
+				{
+					"sym": "I_max",
+					"valoare": 666.6666666666666,
+					"text": "666,7",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.I_FOC",
+					"din": "Q02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "i_d",
+					"valoare": -416.65860205365203,
+					"text": "−416,7",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.3.id"
+				},
+				{
+					"sym": "i_q",
+					"valoare": 98.18528611860656,
+					"text": "98,2",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.3.iq"
+				},
+				{
+					"sym": "|i|",
+					"valoare": 428.07095331906856,
+					"text": "428,1",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.3.I"
+				},
+				{
+					"sym": "|v_dq|",
+					"valoare": 438.7862045841156,
+					"text": "438,8",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.3.U"
+				},
+				{
+					"sym": "cos φ",
+					"valoare": 0.38890722482375545,
+					"text": "0,39",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.3.cos_phi"
+				},
+				{
+					"sym": "P_Cu",
+					"valoare": 6.1845100112979985,
+					"text": "6,18",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.3.P_Cu"
+				},
+				{
+					"sym": "η",
+					"valoare": 88.94748265651398,
+					"text": "88,95",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.3.eta"
+				}
+			],
+			"decizie": "v_max e atinsă cu |i| = 428 A ≤ 667 A: slăbirea funcționează. Prețul: i_d e de 4 ori i_q, cuprul încălzește (6,2 kW) și cos φ scade la 0,39.",
+			"cod": "etapa3-tema-motor/matlab/punct_pmsm.m:13-34",
+			"intuitie": "Curentul i_d „pompează apa” sub zidul de tensiune: nu dă cuplu, dar face loc curentului care împinge."
+		},
+		{
+			"id": "Q05",
+			"etapa": "Etapa 3 · C3",
+			"tip": "decizie",
+			"depinde_de": [
+				"Q03",
+				"B01"
+			],
+			"titlu": "De ce un DC-DC care ține 800 V",
+			"intrebare": "Ce s-ar întâmpla dacă invertoarele ar fi legate direct la baterie?",
+			"formula": "caracteristica T_max(n) prin bisecție pe |i| ≤ I_max și |v_dq| ≤ k_V·U_dc/√3, la U_dc = 800 / 684 / 400 V",
+			"intrari": [
+				{
+					"sym": "U_bat (min – nom)",
+					"valoare": 684,
+					"text": "684",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.U_nom",
+					"din": "B01"
+				},
+				{
+					"sym": "U_dc min catalog",
+					"valoare": 400,
+					"text": "400",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:U_dc_min_V",
+					"din": "etapa3-tema-motor/date/motor_ales.json:U_dc_min_V"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "n_b la 800 V",
+					"valoare": 4936.273317050694,
+					"text": "4 936",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.n_b.0"
+				},
+				{
+					"sym": "n_b la 684 V",
+					"valoare": 4198.77201089672,
+					"text": "4 199",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.n_b.1"
+				},
+				{
+					"sym": "n_b la 400 V",
+					"valoare": 2392.81960270355,
+					"text": "2 393",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.n_b.2"
+				},
+				{
+					"sym": "T la n_max, 800 V",
+					"valoare": 371.51563641404067,
+					"text": "371,5",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.T_el_nmax.0"
+				},
+				{
+					"sym": "T la n_max, 684 V",
+					"valoare": 274.3450731081189,
+					"text": "274,3",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.T_el_nmax.1"
+				},
+				{
+					"sym": "n maxim în gol, 400 V",
+					"valoare": 7870.5299277053455,
+					"text": "7 871",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.n_lim.2"
+				}
+			],
+			"decizie": "Cu bateria directă cuplul la n_max scade la 274 N·m, iar la tensiune mică motorul nu mai ajunge la n_max. ⇒ un DC-DC bidirecțional ține magistrala constant la 800 V pe tot domeniul 475–798 V (înlocuiește ipoteza P2 „invertor direct din baterie”).",
+			"cod": "etapa3-tema-motor/matlab/caracteristici_pmsm.m:19-46",
+			"intuitie": "Ca presiunea apei într-un bloc: un hidrofor (DC-DC) ține presiunea constantă, oricât de plin e rezervorul."
+		},
+		{
+			"id": "Q06",
+			"etapa": "Etapa 3 · C3",
+			"tip": "calcul",
+			"depinde_de": [
+				"Q01",
+				"Q04"
+			],
+			"titlu": "Randamentul în punctele caracteristice și harta",
+			"intrebare": "Unde lucrează motorul bine și unde prost?",
+			"formula": "η = P2/(P2 + P_Cu + P_Fe + P_fv);  P_Fe = (K_H·Ω + K_F·Ω²)·(ψ_s/ψ_s,n)²;  harta: grilă 120 × 120",
+			"intrari": [
+				{
+					"sym": "K_H, K_F, T_m0, F_m",
+					"valoare": 2.7727020020136464,
+					"text": "2,7727",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:calibrare.K_H",
+					"din": "Q01"
+				},
+				{
+					"sym": "R_s",
+					"valoare": 22.500000000000007,
+					"text": "22,50",
+					"unitate": "mΩ",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.Rs",
+					"din": "Q02"
+				},
+				{
+					"sym": "cuplu la 50 km/h",
+					"valoare": 11.121261741411026,
+					"text": "11,1",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.5.T",
+					"din": "E01"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "η nominal",
+					"valoare": 95.97593103604488,
+					"text": "95,98",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.0.eta"
+				},
+				{
+					"sym": "η la M_max",
+					"valoare": 94.76176885445383,
+					"text": "94,76",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.1.eta"
+				},
+				{
+					"sym": "η la P_max, n_max",
+					"valoare": 94.67304369596981,
+					"text": "94,67",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.2.eta"
+				},
+				{
+					"sym": "η la v_max",
+					"valoare": 88.94748265651398,
+					"text": "88,95",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.3.eta"
+				},
+				{
+					"sym": "η 100 km/h const.",
+					"valoare": 76.57926715654841,
+					"text": "76,58",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.4.eta"
+				},
+				{
+					"sym": "η 50 km/h const.",
+					"valoare": 71.87802521673204,
+					"text": "71,88",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.5.eta"
+				},
+				{
+					"sym": "P_Fe + P_fv la 50 km/h",
+					"valoare": 686.0572940252043,
+					"text": "686",
+					"unitate": "W",
+					"sursa": "calculat: P_Fe + P_fv la 50 km/h (din etapa3-tema-motor/rezultate/rezultate_python.json:puncte.5.P_Fe, etapa3-tema-motor/rezultate/rezultate_python.json:puncte.5.P_fv)"
+				},
+				{
+					"sym": "P_Cu la 50 km/h",
+					"valoare": 4.600934464206276,
+					"text": "4,6",
+					"unitate": "W",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:puncte.5.P_Cu"
+				},
+				{
+					"sym": "η_max hartă",
+					"valoare": 96.21512050350705,
+					"text": "96,22",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:harta.eta_max"
+				},
+				{
+					"sym": "la n",
+					"valoare": 6083.333333333333,
+					"text": "6 083",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:harta.n_eta_max"
+				},
+				{
+					"sym": "la T",
+					"valoare": 370.5882352941177,
+					"text": "371",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:harta.T_eta_max"
+				},
+				{
+					"sym": "zona η ≥ 95 %",
+					"valoare": 34.93622020812353,
+					"text": "34,9",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:harta.cota_95"
+				}
+			],
+			"decizie": "La 50 km/h fiecare motor dă doar 11 N·m: pierderile fixe (fier + frecare ≈ 0,69 kW) domină ⇒ η = 72 %. Trei motoare mari sunt supradimensionate la viteză mică — originea problemei de autonomie (A04, S04).",
+			"cod": "etapa3-tema-motor/matlab/punct_pmsm.m:27-34; etapa3-tema-motor/matlab/harta_randament_pmsm.m:37-39",
+			"intuitie": "Un motor mare la mers încet e ca un camion care duce o pâine: consumă mult doar ca să se miște pe el însuși."
+		},
+		{
+			"id": "Q07",
+			"etapa": "Etapa 3 · C3",
+			"tip": "verificare",
+			"depinde_de": [
+				"Q06"
+			],
+			"titlu": "Încălzirea motorului",
+			"intrebare": "Cât timp poate motorul ține un regim fără să se supraîncălzească?",
+			"formula": "Q = ΣP·Δt;  ΔT = Q/(m·c)  (adiabatic, un motor)",
+			"intrari": [
+				{
+					"sym": "m·c",
+					"valoare": 16500,
+					"text": "16 500",
+					"unitate": "J/K",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:incalzire.mc",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:c_J_kgK"
+				},
+				{
+					"sym": "pierderi M_max",
+					"valoare": 19.3472633859028,
+					"text": "19,35",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:incalzire.varf.SP",
+					"din": "Q06"
+				},
+				{
+					"sym": "pierderi v_max",
+					"valoare": 12.394769588298573,
+					"text": "12,39",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:incalzire.vmax.SP",
+					"din": "Q04"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "ΔT la M_max, 30 s",
+					"valoare": 35.176842519823275,
+					"text": "35,2",
+					"unitate": "K",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:incalzire.varf.dT"
+				},
+				{
+					"sym": "ΔT la v_max",
+					"valoare": 45.0718894119948,
+					"text": "45,1",
+					"unitate": "K/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:incalzire.vmax.dT_min"
+				},
+				{
+					"sym": "pierderi la 50 km/h",
+					"valoare": 690.6582284894105,
+					"text": "691",
+					"unitate": "W",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:incalzire.p3.SP"
+				}
+			],
+			"decizie": "v_max continuă e limitată TERMIC (≈ 45 K/min fără răcire, din curentul de slăbire), nu de putere; răcirea cu ulei e obligatorie. La 50 km/h căldura e mică.",
+			"cod": "etapa3-tema-motor/matlab/incalzire.m:20-38",
+			"intuitie": "Ca un fierbător: cu cât curge mai mult curent prin sârme, cu atât apa (masa motorului) se încălzește mai repede."
+		},
+		{
+			"id": "Q08",
+			"etapa": "Etapa 3 · C3",
+			"tip": "verificare",
+			"depinde_de": [
+				"Q02"
+			],
+			"titlu": "Tensiunea indusă la n_max (siguranță)",
+			"intrebare": "Ce se întâmplă dacă invertorul se oprește la turație maximă?",
+			"formula": "E = p·Ω_max·ψ (vârf pe fază);  E_linie = √3·E  vs  U_dc",
+			"intrari": [
+				{
+					"sym": "p",
+					"valoare": 10,
+					"text": "10",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.pp",
+					"din": "Q02"
+				},
+				{
+					"sym": "ψ",
+					"valoare": 0.07,
+					"text": "0,070",
+					"unitate": "Wb",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.psi_Wb",
+					"din": "Q02"
+				},
+				{
+					"sym": "n_max",
+					"valoare": 10000,
+					"text": "10 000",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:n_max_rpm",
+					"din": "M02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "E pe fază",
+					"valoare": 733.0382858376184,
+					"text": "733",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.E_nmax"
+				},
+				{
+					"sym": "E între faze",
+					"valoare": 1269.6595549639524,
+					"text": "1 270",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.E_nmax_linie"
+				}
+			],
+			"decizie": "E_linie ≈ 1 270 V > 800 V: la o oprire a invertorului la viteză mare e nevoie de protecție (scurtcircuit activ al înfășurărilor).",
+			"cod": "etapa3-tema-motor/matlab/caracteristici_pmsm.m:65-66",
+			"intuitie": "Un dinam rotit foarte repede: dacă dai drumul la frâna electrică, tensiunea lui sare peste tot ce poate duce instalația."
+		},
+		{
+			"id": "K01",
+			"etapa": "Etapa 4 · P5",
+			"tip": "decizie",
+			"depinde_de": [
+				"F03",
+				"M04",
+				"Q05",
+				"B02"
+			],
+			"titlu": "DC-DC-ul bidirecțional cu 4 faze",
+			"intrebare": "Ce bobină, condensator și curent are convertorul baterie ↔ 800 V?",
+			"formula": "P_dc = N·P1_motor/η_inv;  P_bat = P_dc/η_DC-DC;  D = 1 − U_bat/U_dc;  I_bat = P_bat/U_min;  L = U_bat·D/(ΔI·f_s);  C = I_dc·D_max/(ΔU·f_s)",
+			"intrari": [
+				{
+					"sym": "M pe motor la P_max (100 km/h)",
+					"valoare": 544.6895151515153,
+					"text": "544,7",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.Mm_max_nec",
+					"din": "M04"
+				},
+				{
+					"sym": "η motor în punct",
+					"valoare": 93.94277869633969,
+					"text": "93,94",
+					"unitate": "%",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.eta_motor_Pmax",
+					"din": "Q06"
+				},
+				{
+					"sym": "η_inv (ipoteză)",
+					"valoare": 0.985,
+					"text": "0,985",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:eta_invertor",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:eta_invertor"
+				},
+				{
+					"sym": "η_DC-DC (ipoteză)",
+					"valoare": 0.98,
+					"text": "0,98",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:eta_dcdc",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:eta_dcdc"
+				},
+				{
+					"sym": "U_min",
+					"valoare": 475,
+					"text": "475",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.U_min",
+					"din": "B01"
+				},
+				{
+					"sym": "f_s",
+					"valoare": 20,
+					"text": "20",
+					"unitate": "kHz",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.f_s",
+					"din": "etapa4-convertoare/date/convertoare.json:dcdc.f_s_Hz"
+				},
+				{
+					"sym": "faze",
+					"valoare": 4,
+					"text": "4",
+					"unitate": "",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.N_faze",
+					"din": "etapa4-convertoare/date/convertoare.json:dcdc.N_faze"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "P_dc",
+					"valoare": 560.6090238329364,
+					"text": "560,6",
+					"unitate": "kW",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.P_dc_max"
+				},
+				{
+					"sym": "P_bat",
+					"valoare": 572.0500243193228,
+					"text": "572,1",
+					"unitate": "kW",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.P_bat_max"
+				},
+				{
+					"sym": "D_max",
+					"valoare": 0.40625,
+					"text": "0,4063",
+					"unitate": "",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.D_max"
+				},
+				{
+					"sym": "I_bat,max",
+					"valoare": 1204.3158406722584,
+					"text": "1 204",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.I_bat_max"
+				},
+				{
+					"sym": "I pe fază",
+					"valoare": 301.0789601680646,
+					"text": "301,1",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.I_faza_max"
+				},
+				{
+					"sym": "ΔI (30 %)",
+					"valoare": 90.32368805041938,
+					"text": "90,3",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.dI"
+				},
+				{
+					"sym": "L pe fază",
+					"valoare": 106.82067692601488,
+					"text": "106,8",
+					"unitate": "µH",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.L"
+				},
+				{
+					"sym": "C magistrală",
+					"valoare": 1.7792766869697687,
+					"text": "1,779",
+					"unitate": "mF",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.C"
+				},
+				{
+					"sym": "η tranzistoare",
+					"valoare": 99.53685979109545,
+					"text": "99,54",
+					"unitate": "%",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.eta_calc"
+				},
+				{
+					"sym": "modul OK",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.ok_I_modul"
+				}
+			],
+			"decizie": "4 faze intercalate împart cei 1 204 A (≈ 301 A/fază, sub rezerva modulului SiC); L = 106,8 µH, C = 1,78 mF. Același DC-DC coboară tensiunea la frânare, deci nu trebuie un convertor de recuperare separat.",
+			"cod": "etapa4-convertoare/matlab/dimensionare_dcdc.m:17-66",
+			"intuitie": "Patru pompe care lucrează pe rând în loc de una mare: fiecare duce un sfert, iar pulsațiile se netezesc între ele."
+		},
+		{
+			"id": "K02",
+			"etapa": "Etapa 4 · P5",
+			"tip": "decizie",
+			"depinde_de": [
+				"Q02",
+				"M03"
+			],
+			"titlu": "Invertorul: frecvența PWM de 20 kHz",
+			"intrebare": "Cât de repede trebuie să comute invertorul?",
+			"formula": "f_e,max = p·n_max/60;  f_PWM = 12·f_e,max rotunjit în sus la kHz;  η = P1/(P1 + P_cond + P_com)",
+			"intrari": [
+				{
+					"sym": "p",
+					"valoare": 10,
+					"text": "10",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.pp",
+					"din": "Q02"
+				},
+				{
+					"sym": "n_max",
+					"valoare": 10000,
+					"text": "10 000",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:n_max_rpm",
+					"din": "M02"
+				},
+				{
+					"sym": "eșantioane/perioadă",
+					"valoare": 12,
+					"text": "12",
+					"unitate": "",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.n_esantioane",
+					"din": "etapa4-convertoare/date/convertoare.json:invertor.esantioane_pe_perioada_el"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "f_e,max",
+					"valoare": 1666.6666666666667,
+					"text": "1 667",
+					"unitate": "Hz",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.f_e_max"
+				},
+				{
+					"sym": "f_PWM",
+					"valoare": 20,
+					"text": "20",
+					"unitate": "kHz",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.f_pwm"
+				},
+				{
+					"sym": "η la dimensionare",
+					"valoare": 98.71397127864692,
+					"text": "98,71",
+					"unitate": "%",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.eta.0"
+				}
+			],
+			"decizie": "Cu 10 perechi de poli frecvența electrică ajunge la 1 667 Hz: 10 kHz (uzual în auto) ar da prea puține eșantioane ⇒ 20 kHz, posibil cu SiC (η ≈ 98,7 %).",
+			"cod": "etapa4-convertoare/matlab/dimensionare_invertor.m:20-23,66-67",
+			"intuitie": "Ca un film: ca să vezi lin o roată care se învârte repede, ai nevoie de multe cadre pe tură."
+		},
+		{
+			"id": "K03",
+			"etapa": "Etapa 4 · P5",
+			"tip": "verificare",
+			"depinde_de": [
+				"K02",
+				"Q02"
+			],
+			"titlu": "Modulul SiC la cuplul maxim",
+			"intrebare": "Ține tranzistorul curentul de vârf cu rezerva de 20 %?",
+			"formula": "I_tranz = I_max + ΔI_max/2 ≤ I_D;  ≤ 0,8·I_D ?",
+			"intrari": [
+				{
+					"sym": "I_max",
+					"valoare": 666.6666666666666,
+					"text": "666,7",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.I_FOC",
+					"din": "Q02"
+				},
+				{
+					"sym": "ΔI_max",
+					"valoare": 102.56410256410258,
+					"text": "102,6",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.dI_max",
+					"din": "K02"
+				},
+				{
+					"sym": "I_D",
+					"valoare": 765,
+					"text": "765",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.I_D",
+					"din": "etapa4-convertoare/date/convertoare.json:dcdc.modul.I_D_A"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "I_tranz la M_max",
+					"valoare": 717.9487179487179,
+					"text": "717,9",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.I_varf_tranz_Mmax"
+				},
+				{
+					"sym": "≤ I_D?",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.ok_I_Mmax"
+				},
+				{
+					"sym": "0,8·I_D",
+					"valoare": 612,
+					"text": "612",
+					"unitate": "A",
+					"sursa": "calculat: 0,8·I_D (din etapa4-convertoare/rezultate/rezultate_python.json:invertor.I_D, etapa4-convertoare/rezultate/rezultate_python.json:invertor.rezerva)"
+				},
+				{
+					"sym": "≤ 0,8·I_D?",
+					"valoare": false,
+					"text": "NU",
+					"unitate": "",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.ok_I_Mmax_rezerva"
+				}
+			],
+			"decizie": "Trece la limită (718 ≤ 765 A) dar NU respectă rezerva de 20 % (612 A). M_max e regim de vârf (30 s) ⇒ acceptat; optimizare: 2 module în paralel pe fază (O02).",
+			"cod": "etapa4-convertoare/matlab/dimensionare_invertor.m:77-82",
+			"intuitie": "Un pod care ține camionul, dar fără marja de siguranță obișnuită."
+		},
+		{
+			"id": "K04",
+			"etapa": "Etapa 4 · P6",
+			"tip": "calcul",
+			"depinde_de": [
+				"B01",
+				"B02"
+			],
+			"titlu": "Încărcătorul CC-CV de 22 kW",
+			"intrebare": "Cum și în cât timp se încarcă bateria?",
+			"formula": "I_CC = P_bat/U_CV;  L = U_PFC·D(1−D)/(h·f_max);  t_CC = (SOC_CC − SOC0)·Q/I_CC;  t_CV = τ·ln(I_CC/I_tăiere)",
+			"intrari": [
+				{
+					"sym": "P_AC",
+					"valoare": 22,
+					"text": "22",
+					"unitate": "kW",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:incarcator.P_AC",
+					"din": "etapa4-convertoare/date/convertoare.json:incarcator"
+				},
+				{
+					"sym": "U_max",
+					"valoare": 798,
+					"text": "798",
+					"unitate": "V",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.U_max",
+					"din": "B01"
+				},
+				{
+					"sym": "N_p",
+					"valoare": 31,
+					"text": "31",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.Np",
+					"din": "B02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "I_CC",
+					"valoare": 26.748057644110276,
+					"text": "26,75",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:incarcator.I_CC"
+				},
+				{
+					"sym": "C-rate",
+					"valoare": 0.17256811383296952,
+					"text": "0,173",
+					"unitate": "C",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:incarcator.C_rate"
+				},
+				{
+					"sym": "U_CV",
+					"valoare": 798,
+					"text": "798",
+					"unitate": "V",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:incarcator.U_CV"
+				},
+				{
+					"sym": "L",
+					"valoare": 605.3965500462214,
+					"text": "605",
+					"unitate": "µH",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:incarcator.L"
+				},
+				{
+					"sym": "SOC inițial",
+					"valoare": 10,
+					"text": "10",
+					"unitate": "%",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:incarcator.SOC0"
+				},
+				{
+					"sym": "timp CC + CV",
+					"valoare": 5.313902999944706,
+					"text": "5,31",
+					"unitate": "h",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:incarcator.t_total"
+				}
+			],
+			"decizie": "Încărcarea de bord e lentă (0,17C, ≈ 5,3 h); încărcarea rapidă în c.c. la 800 V ar ocoli încărcătorul.",
+			"cod": "etapa4-convertoare/matlab/dimensionare_incarcator.m:16-37",
+			"intuitie": "Umpli o găleată cu robinetul deschis până aproape de buză, apoi tot mai încet ca să nu dea pe-afară."
+		},
+		{
+			"id": "K05",
+			"etapa": "Etapa 4 · simulare",
+			"tip": "verificare",
+			"depinde_de": [
+				"K01"
+			],
+			"titlu": "DC-DC cu comutație: factor de umplere și vârfuri de tensiune",
+			"intrebare": "Se comportă convertorul real ca în calcul?",
+			"formula": "simulare cu comutație (4 faze, 20 kHz): D_sim vs D = 1 − U_bat/U_dc;  U_dc la treptele 0 → 561 kW → −280 kW",
+			"intrari": [
+				{
+					"sym": "L, C",
+					"valoare": 106.82067692601488,
+					"text": "106,8",
+					"unitate": "µH",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.L",
+					"din": "K01"
+				},
+				{
+					"sym": "P_dc",
+					"valoare": 560.6090238329364,
+					"text": "560,6",
+					"unitate": "kW",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.P_dc_max",
+					"din": "K01"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "D simulat",
+					"valoare": 0.23465158130493427,
+					"text": "0,2347",
+					"unitate": "",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc_comutatie.tr.D_med"
+				},
+				{
+					"sym": "D teoretic",
+					"valoare": 0.23471764749461688,
+					"text": "0,2347",
+					"unitate": "",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc_comutatie.tr.D_teoretic"
+				},
+				{
+					"sym": "U_dc min",
+					"valoare": 791.5802075520401,
+					"text": "791,6",
+					"unitate": "V",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc_comutatie.U_dc_min"
+				},
+				{
+					"sym": "U_dc max",
+					"valoare": 812.139514355931,
+					"text": "812,1",
+					"unitate": "V",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc_comutatie.U_dc_max"
+				},
+				{
+					"sym": "peste 800 V",
+					"valoare": 1.517439294491374,
+					"text": "1,5",
+					"unitate": "%",
+					"sursa": "calculat: U_dc,max/800 V − 1 (din etapa4-convertoare/rezultate/rezultate_python.json:dcdc_comutatie.U_dc_max, etapa3-tema-motor/date/motor_ales.json:U_dc_max_V)"
+				}
+			],
+			"decizie": "D coincide; dar la trecerea în recuperare magistrala urcă la 812,1 V, cu 1,5 % peste limita de 800 V a motoarelor — primul semn al problemei de vârfuri (S02).",
+			"cod": "etapa4-convertoare/matlab/sim_dcdc_comutatie.m",
+			"intuitie": "Când inversezi brusc sensul apei într-o țeavă apare o lovitură de berbec: presiunea sare pentru o clipă."
+		},
+		{
+			"id": "A01",
+			"etapa": "Etapa 3 · simularea A",
+			"tip": "verificare",
+			"depinde_de": [
+				"Q02"
+			],
+			"titlu": "Bucla de curent FOC (treaptă de i_q)",
+			"intrebare": "Cât de repede urmărește invertorul curentul cerut?",
+			"formula": "K_p = L·ω_c, K_i = R_s·ω_c (polul compensat) ⇒ i_q = i_q*·(1 − e^(−t/τ)), τ = 1/ω_c;  RK4, pas 1 µs",
+			"intrari": [
+				{
+					"sym": "f_c",
+					"valoare": 500,
+					"text": "500",
+					"unitate": "Hz",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:simulare.A_fc_Hz",
+					"din": "etapa3-tema-motor/date/ipoteze_masina.json:simulare.A_fc_Hz"
+				},
+				{
+					"sym": "L_d, R_s",
+					"valoare": 22.500000000000007,
+					"text": "22,50",
+					"unitate": "mΩ",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.Rs",
+					"din": "Q02"
+				},
+				{
+					"sym": "i_q*",
+					"valoare": 666.6666666666666,
+					"text": "666,7",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.I_FOC",
+					"din": "Q02"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "K_p",
+					"valoare": 0.2042035224833365,
+					"text": "0,2042",
+					"unitate": "V/A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.A.Kp"
+				},
+				{
+					"sym": "τ simulat",
+					"valoare": 0.31814359384350754,
+					"text": "0,3181",
+					"unitate": "ms",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.A.tau_63"
+				},
+				{
+					"sym": "τ teoretic",
+					"valoare": 0.3183098861837907,
+					"text": "0,3183",
+					"unitate": "ms",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.A.tau_teoretic"
+				},
+				{
+					"sym": "t 95 %",
+					"valoare": 0.9534058019568961,
+					"text": "0,953",
+					"unitate": "ms",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.A.t_95"
+				},
+				{
+					"sym": "|v| maxim",
+					"valoare": 136.07225516096156,
+					"text": "136,1",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.A.U_max"
+				},
+				{
+					"sym": "n după 3 ms",
+					"valoare": 2.288942260886725,
+					"text": "2,29",
+					"unitate": "rot/min",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.A.n_final"
+				}
+			],
+			"decizie": "Curentul ajunge la 95 % în 0,953 ms, iar vehiculul accelerează în secunde ⇒ simulările B și C pot trata partea electrică cvasistatic (punct cu punct).",
+			"cod": "etapa3-tema-motor/matlab/simulare_curent_foc.m:15-27",
+			"intuitie": "Mâna pe volan reacționează în milisecunde, mașina în secunde: poți studia mașina presupunând volanul instantaneu."
+		},
+		{
+			"id": "A02",
+			"etapa": "Etapa 3 · simularea B",
+			"tip": "verificare",
+			"depinde_de": [
+				"A01",
+				"M04",
+				"Q04",
+				"F02"
+			],
+			"titlu": "Accelerarea 0 → v_max",
+			"intrebare": "Atinge vehiculul 0–100 km/h și v_max cu motorul modelat?",
+			"formula": "J·dΩ/dt = T_ax − a0 − a2·Ω²;  T_ax = min(T_aderență, M_max, P_lim/Ω, T_el(Ω));  J = J_rotor + M·r²/(N·k_rd²·η_rd)",
+			"intrari": [
+				{
+					"sym": "T aderență",
+					"valoare": 544.6895151515153,
+					"text": "544,7",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.B.T_ad",
+					"din": "F02"
+				},
+				{
+					"sym": "P_lim",
+					"valoare": 172.91730639730642,
+					"text": "172,9",
+					"unitate": "kW",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.P_lim_motor",
+					"din": "M04"
+				},
+				{
+					"sym": "J",
+					"valoare": 6.272927188552188,
+					"text": "6,273",
+					"unitate": "kg·m²",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.B.J",
+					"din": "M03"
+				},
+				{
+					"sym": "T_el(Ω)",
+					"valoare": 371.51563641404067,
+					"text": "371,5",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:caracteristici.T_el_nmax.0",
+					"din": "Q05"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "0–100 km/h",
+					"valoare": 3.7376364272152767,
+					"text": "3,74",
+					"unitate": "s",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.B.t_100"
+				},
+				{
+					"sym": "0–200 km/h",
+					"valoare": 9.802988292096588,
+					"text": "9,80",
+					"unitate": "s",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.B.t_200"
+				},
+				{
+					"sym": "v_max atinsă în",
+					"valoare": 27.465,
+					"text": "27,5",
+					"unitate": "s",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.B.t_vmax"
+				},
+				{
+					"sym": "slăbirea începe la",
+					"valoare": 188.65462916929454,
+					"text": "188,7",
+					"unitate": "km/h",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.B.v_slabire"
+				},
+				{
+					"sym": "la t",
+					"valoare": 8.85,
+					"text": "8,85",
+					"unitate": "s",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.B.t_slabire"
+				},
+				{
+					"sym": "i_d minim",
+					"valoare": -434.8455710248832,
+					"text": "−434,8",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.B.id_min"
+				},
+				{
+					"sym": "|i| maxim",
+					"valoare": 520.2803081023301,
+					"text": "520,3",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.B.I_varf"
+				}
+			],
+			"decizie": "3,74 s față de 3,66 s în P2 (inerția rotoarelor). Până la 100 km/h limitează aderența, apoi puterea sistemului; slăbirea începe la ≈ 189 km/h, curentul rămâne sub I_max.",
+			"cod": "etapa3-tema-motor/matlab/simulare_accelerare.m:13-37",
+			"intuitie": "Întâi anvelopa e cea slabă, apoi bateria; motorul nu e niciodată veriga slabă."
+		},
+		{
+			"id": "A03",
+			"etapa": "Etapa 3 · simularea C",
+			"tip": "verificare",
+			"depinde_de": [
+				"A02",
+				"M05",
+				"K01"
+			],
+			"titlu": "Ciclul P3 scurtat: randamentele reale ale lanțului",
+			"intrebare": "Este realist η = 0,8 presupus în P3?",
+			"formula": "baterie → DC-DC → 3 invertoare → 3 PMSM → reductoare → roți;  η_acc = E_roată/E_baterie;  η_rec = E_baterie/E_roată",
+			"intrari": [
+				{
+					"sym": "η presupus în P3",
+					"valoare": 0.8,
+					"text": "0,80",
+					"unitate": "",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.eta",
+					"din": "P02"
+				},
+				{
+					"sym": "T_rec",
+					"valoare": 426.80386355725494,
+					"text": "426,8",
+					"unitate": "N·m",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.T_rec_max",
+					"din": "M05"
+				},
+				{
+					"sym": "R_bat",
+					"valoare": 78.45161290322581,
+					"text": "78,5",
+					"unitate": "mΩ",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.R_bat",
+					"din": "K01"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "η accelerare",
+					"valoare": 0.7347304735201081,
+					"text": "0,735",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.C.eta_acc"
+				},
+				{
+					"sym": "η palier 50 km/h",
+					"valoare": 0.6860199206784124,
+					"text": "0,686",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.C.eta_pal_stabil"
+				},
+				{
+					"sym": "η recuperare",
+					"valoare": 0.6378703078366375,
+					"text": "0,638",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.C.eta_rec"
+				},
+				{
+					"sym": "frâne mecanice",
+					"valoare": 20.584566243846204,
+					"text": "20,6",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.C.cota_fm"
+				},
+				{
+					"sym": "I celulă max",
+					"valoare": 14.599070727716065,
+					"text": "14,6",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.C.I_celula_max"
+				}
+			],
+			"decizie": "NU: lanțul real dă 0,638–0,735, sub 0,80. Ipoteza P3 e optimistă ⇒ trebuie refăcut bilanțul energetic al ciclului complet (A04).",
+			"cod": "etapa3-tema-motor/matlab/simulare_ciclu.m:92-99",
+			"intuitie": "Fiecare verigă (baterie, convertor, motor, roți dințate) „ia o taxă”; înmulțite, taxele mici fac o pierdere mare."
+		},
+		{
+			"id": "A04",
+			"etapa": "Etapa 3 · bilanț P3",
+			"tip": "decizie",
+			"depinde_de": [
+				"A03",
+				"Q06",
+				"E03",
+				"B02"
+			],
+			"titlu": "Rezerva bateriei pe ciclul P3 complet (calcul static)",
+			"intrebare": "Câtă energie rămâne după 557 km, cu randamentele reale?",
+			"formula": "T_motor = F_t1′·r/(N_activ·k_rd·η_rd);  η = P1′/P_bat;  W_stocată = W01/η_acc + W12/η − η_rec·W2f;  rezervă = 1 − W_stocată/W_instalat",
+			"intrari": [
+				{
+					"sym": "η_acc, η_rec",
+					"valoare": 0.7347304735201081,
+					"text": "0,735",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:sim.C.eta_acc",
+					"din": "A03"
+				},
+				{
+					"sym": "W12 (palier)",
+					"valoare": 58.42927247945184,
+					"text": "58,43",
+					"unitate": "kWh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.p3.W12",
+					"din": "E03"
+				},
+				{
+					"sym": "W instalat",
+					"valoare": 106.02,
+					"text": "106,02",
+					"unitate": "kWh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.W_real_kWh",
+					"din": "B02"
+				},
+				{
+					"sym": "η motor (3 active)",
+					"valoare": 71.87802521673204,
+					"text": "71,9",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:palier.0.eta_motor",
+					"din": "Q06"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "rezervă, 3 motoare",
+					"valoare": 19.620884593596198,
+					"text": "19,6",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:palier.0.rezerva"
+				},
+				{
+					"sym": "rezervă, 2 motoare",
+					"valoare": 27.047048996498745,
+					"text": "27,0",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:palier.1.rezerva"
+				},
+				{
+					"sym": "rezervă, 1 motor",
+					"valoare": 34.345900801027184,
+					"text": "34,3",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:palier.2.rezerva"
+				},
+				{
+					"sym": "η motor, 1 activ",
+					"valoare": 87.98904681622271,
+					"text": "88,0",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:palier.2.eta_motor"
+				},
+				{
+					"sym": "baterie necesară (3 motoare)",
+					"valoare": 121.73991164838472,
+					"text": "121,7",
+					"unitate": "kWh",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:palier.0.W_bat_nec"
+				}
+			],
+			"decizie": "Cu 3 motoare cuplate rezerva cade la 19,6 % (< 30 %). Decizie: motoarele nefolosite se DECUPLEAZĂ la sarcină mică (1 motor ⇒ 34,3 %). Mărirea bateriei (121,7 kWh) ar depăși limita de 30 % din masă.",
+			"cod": "etapa3-tema-motor/matlab/eficienta_palier.m:12-24",
+			"intuitie": "Trei vâslași care vâslesc în gol obosesc barca; doi se odihnesc și unul singur trage mai eficient."
+		},
+		{
+			"id": "S01",
+			"etapa": "Simulink · Simscape",
+			"tip": "verificare",
+			"depinde_de": [
+				"Q02",
+				"K01",
+				"K02"
+			],
+			"titlu": "Pornirea cu PWM real și ciclul P3 scurtat (Simscape)",
+			"intrebare": "Funcționează acționarea cu tranzistoare reale, FOC și DC-DC?",
+			"formula": "blocurile PMSM, Converter (Three-Phase), PWM 20 kHz, DC-DC 4 faze, aceiași p, L_d, ψ, R_s; criterii: |i_q − i_q*| < 10 %, 0,88 < U_dc/800 < 1,12, −25 < I_celulă < 60 A",
+			"intrari": [
+				{
+					"sym": "parametrii motorului",
+					"valoare": 22.500000000000007,
+					"text": "22,50",
+					"unitate": "mΩ",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.Rs",
+					"din": "Q02"
+				},
+				{
+					"sym": "L, C DC-DC",
+					"valoare": 106.82067692601488,
+					"text": "106,8",
+					"unitate": "µH",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.L",
+					"din": "K01"
+				},
+				{
+					"sym": "f_PWM",
+					"valoare": 20,
+					"text": "20",
+					"unitate": "kHz",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.f_pwm",
+					"din": "K02"
+				},
+				{
+					"sym": "commit testat",
+					"valoare": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
+					"text": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
+					"unitate": "",
+					"sursa": "simulink/rezultate/stare_ci.json:simscape.commit",
+					"din": "simulink/rezultate/stare_ci.json:simscape.commit"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "i_q",
+					"valoare": 459.8011751805958,
+					"text": "459,8",
+					"unitate": "A",
+					"sursa": "simulink/rezultate/pmsm_pornire.json:iq_A"
+				},
+				{
+					"sym": "i_q*",
+					"valoare": 459.6812587496894,
+					"text": "459,7",
+					"unitate": "A",
+					"sursa": "simulink/rezultate/pmsm_pornire.json:iq_ref_A"
+				},
+				{
+					"sym": "i_d",
+					"valoare": -1.8032156891716622,
+					"text": "−1,8",
+					"unitate": "A",
+					"sursa": "simulink/rezultate/pmsm_pornire.json:id_A"
+				},
+				{
+					"sym": "U_dc min (ciclu)",
+					"valoare": 799.5273841622245,
+					"text": "799,5",
+					"unitate": "V",
+					"sursa": "simulink/rezultate/pmsm_ciclu.json:Udc_range_V.0"
+				},
+				{
+					"sym": "U_dc max (ciclu)",
+					"valoare": 803.7196921525876,
+					"text": "803,7",
+					"unitate": "V",
+					"sursa": "simulink/rezultate/pmsm_ciclu.json:Udc_range_V.1"
+				},
+				{
+					"sym": "I celulă min",
+					"valoare": -8.254311058659026,
+					"text": "−8,25",
+					"unitate": "A",
+					"sursa": "simulink/rezultate/pmsm_ciclu.json:Icel_range_A.0"
+				},
+				{
+					"sym": "I celulă max",
+					"valoare": 13.669306409852807,
+					"text": "13,67",
+					"unitate": "A",
+					"sursa": "simulink/rezultate/pmsm_ciclu.json:Icel_range_A.1"
+				},
+				{
+					"sym": "energie recuperată",
+					"valoare": 42.346143444597274,
+					"text": "42,3",
+					"unitate": "Wh",
+					"sursa": "simulink/rezultate/pmsm_ciclu.json:charge_during_braking_Wh"
+				}
+			],
+			"decizie": "PASS: curentul urmărește referința, magistrala stă la 800 V, celulele departe de 60 A, frânarea încarcă bateria. Calculele etapelor 3–4 sunt confirmate în circuit.",
+			"cod": "simulink/verifica_tractiune.m:69,101",
+			"intuitie": "Proba pe banc: aceleași numere, dar acum cu întrerupătoare reale care comută de 20 000 de ori pe secundă."
+		},
+		{
+			"id": "S02",
+			"etapa": "Simulink · Simscape",
+			"tip": "verificare",
+			"depinde_de": [
+				"S01",
+				"Q04"
+			],
+			"titlu": "Slăbirea câmpului până la 220 km/h",
+			"intrebare": "Face comanda reală i_d < 0 fără să depășească I_max și 800 V?",
+			"formula": "ψ_disp = k_V·(U_dc/√3)/|ω_e|;  i_d* = min(0, (√(ψ_disp² − (L_q·i_q*)²) − ψ)/L_d);  criteriu U_dc în ±12 %",
+			"intrari": [
+				{
+					"sym": "k_V",
+					"valoare": 0.95,
+					"text": "0,95",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/date/ipoteze_masina.json:pmsm.kV",
+					"din": "Q02"
+				},
+				{
+					"sym": "I_max",
+					"valoare": 666.6666666666666,
+					"text": "666,7",
+					"unitate": "A",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:pmsm.I_FOC",
+					"din": "Q02"
+				},
+				{
+					"sym": "limita motorului",
+					"valoare": 800,
+					"text": "800",
+					"unitate": "V",
+					"sursa": "etapa3-tema-motor/date/motor_ales.json:U_dc_max_V",
+					"din": "M06"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "v atinsă",
+					"valoare": 220.83416236685957,
+					"text": "220,8",
+					"unitate": "km/h",
+					"sursa": "simulink/rezultate/pmsm_slabire_camp.json:v_max_kmh"
+				},
+				{
+					"sym": "i_d minim",
+					"valoare": -192.19864008474525,
+					"text": "−192",
+					"unitate": "A",
+					"sursa": "simulink/rezultate/pmsm_slabire_camp.json:id_min_A"
+				},
+				{
+					"sym": "|i| maxim",
+					"valoare": 400.6783149311676,
+					"text": "401",
+					"unitate": "A",
+					"sursa": "simulink/rezultate/pmsm_slabire_camp.json:i_max_A"
+				},
+				{
+					"sym": "U_dc min",
+					"valoare": 779.0103842681201,
+					"text": "779",
+					"unitate": "V",
+					"sursa": "simulink/rezultate/pmsm_slabire_camp.json:Udc_min_V"
+				},
+				{
+					"sym": "U_dc max",
+					"valoare": 842.5429335195412,
+					"text": "842,5",
+					"unitate": "V",
+					"sursa": "simulink/rezultate/pmsm_slabire_camp.json:Udc_max_V"
+				},
+				{
+					"sym": "peste 800 V",
+					"valoare": 5.317866689942652,
+					"text": "5,3",
+					"unitate": "%",
+					"sursa": "calculat: U_dc,max/800 V − 1 (din simulink/rezultate/pmsm_slabire_camp.json:Udc_max_V, etapa3-tema-motor/date/motor_ales.json:U_dc_max_V)"
+				}
+			],
+			"decizie": "PASS după criteriul ±12 %, dar magistrala urcă la ≈ 843 V, cu 5,3 % peste domeniul motoarelor (800 V). Problemă de proiectare: bucla de tensiune a DC-DC-ului prea lentă sau recuperarea nelimitată (O02).",
+			"cod": "simulink/verifica_tractiune.m:123,141",
+			"intuitie": "Testul trece cu nota de trecere, dar a atins tavanul: a fost un vârf pe care motorul nu e garantat să-l suporte."
+		},
+		{
+			"id": "S03",
+			"etapa": "Simulink · vehicul",
+			"tip": "verificare",
+			"depinde_de": [
+				"A02",
+				"Q06"
+			],
+			"titlu": "Performanțe și consum (modelul la nivel de vehicul)",
+			"intrebare": "Ce performanțe și ce consum are mașina pe cicluri standard?",
+			"formula": "Drive Cycle Source → șofer PI → limitele motoarelor → harta de pierderi PMSM (etapa 3) → η_inv·η_DC-DC → Datasheet Battery",
+			"intrari": [
+				{
+					"sym": "harta PMSM",
+					"valoare": 96.21512050350705,
+					"text": "96,22",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:harta.eta_max",
+					"din": "Q06"
+				},
+				{
+					"sym": "η_DC-DC (etapa 4)",
+					"valoare": 99.53685979109545,
+					"text": "99,54",
+					"unitate": "%",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.eta_calc",
+					"din": "K01"
+				},
+				{
+					"sym": "commit testat",
+					"valoare": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
+					"text": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
+					"unitate": "",
+					"sursa": "simulink/rezultate/stare_ci.json:vehicul.commit",
+					"din": "simulink/rezultate/stare_ci.json:vehicul.commit"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "0–100 km/h",
+					"valoare": 3.74,
+					"text": "3,74",
+					"unitate": "s",
+					"sursa": "simulink/rezultate/vehicul_performanta.json:t_0_100_s.0"
+				},
+				{
+					"sym": "v_max",
+					"valoare": 327.75540162603886,
+					"text": "327,8",
+					"unitate": "km/h",
+					"sursa": "simulink/rezultate/vehicul_performanta.json:v_max_kmh.0"
+				},
+				{
+					"sym": "panta maximă",
+					"valoare": 78.70000000000003,
+					"text": "78,7",
+					"unitate": "%",
+					"sursa": "simulink/rezultate/vehicul_performanta.json:panta_maxima_pct"
+				},
+				{
+					"sym": "FTP75",
+					"valoare": 201.49431546887195,
+					"text": "201,5",
+					"unitate": "Wh/km",
+					"sursa": "simulink/rezultate/vehicul_cicluri.json:FTP75.consum_Wh_km"
+				},
+				{
+					"sym": "recuperat FTP75",
+					"valoare": 24.10605375269802,
+					"text": "24,1",
+					"unitate": "%",
+					"sursa": "simulink/rezultate/vehicul_cicluri.json:FTP75.recuperare_pct"
+				}
+			],
+			"decizie": "PASS: 0–100 km/h în 3,74 s (P2: 3,66 s), v_max 327,8 ≥ 315,9 km/h. Cerințele de performanță sunt îndeplinite.",
+			"cod": "simulink/verifica_vehicul.m:82-83",
+			"intuitie": "Mașina virtuală pe pista de test: cronometru, viteză de vârf și consum în oraș."
+		},
+		{
+			"id": "S04",
+			"etapa": "Simulink · vehicul",
+			"tip": "verificare",
+			"depinde_de": [
+				"S03",
+				"A04",
+				"E03"
+			],
+			"titlu": "Autonomia pe ciclul P3 complet: cerința de 30 %",
+			"intrebare": "Rămâne 30 % din energia bateriei după 557 km?",
+			"formula": "f_E = ∫₀^SOC OCV dq / ∫₀¹ OCV dq  (rezervă de ENERGIE, nu SOC);  cu 600 W auxiliare",
+			"intrari": [
+				{
+					"sym": "rezervă cerută",
+					"valoare": 30,
+					"text": "30",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:constante.rezerva",
+					"din": "P02"
+				},
+				{
+					"sym": "W instalat",
+					"valoare": 106.02,
+					"text": "106,02",
+					"unitate": "kWh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.W_real_kWh",
+					"din": "B02"
+				},
+				{
+					"sym": "decuplare (A04)",
+					"valoare": 34.345900801027184,
+					"text": "34,3",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:palier.2.rezerva",
+					"din": "A04"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "consum, 3 motoare",
+					"valoare": 163.288821305905,
+					"text": "163,3",
+					"unitate": "Wh/km",
+					"sursa": "simulink/rezultate/vehicul_autonomie.json:consum_Wh_km"
+				},
+				{
+					"sym": "consum, 1 motor",
+					"valoare": 135.62058168841781,
+					"text": "135,6",
+					"unitate": "Wh/km",
+					"sursa": "simulink/rezultate/vehicul_autonomie.json:un_motor.consum_Wh_km"
+				},
+				{
+					"sym": "SOC final, 3 motoare",
+					"valoare": 17.094771569474087,
+					"text": "17,1",
+					"unitate": "%",
+					"sursa": "simulink/rezultate/vehicul_autonomie.json:rezerva_pct"
+				},
+				{
+					"sym": "SOC final, 1 motor",
+					"valoare": 32.849580254754834,
+					"text": "32,8",
+					"unitate": "%",
+					"sursa": "simulink/rezultate/vehicul_autonomie.json:un_motor.rezerva_pct"
+				},
+				{
+					"sym": "energie rămasă, 3 motoare",
+					"valoare": 13.85596380025551,
+					"text": "13,9",
+					"unitate": "%",
+					"sursa": "simulink/rezultate/vehicul_autonomie.json:rezerva_energie_pct"
+				},
+				{
+					"sym": "energie rămasă, 1 motor",
+					"valoare": 28.476337835584815,
+					"text": "28,5",
+					"unitate": "%",
+					"sursa": "simulink/rezultate/vehicul_autonomie.json:un_motor.rezerva_energie_pct"
+				}
+			],
+			"decizie": "NU: 13,9 % cu 3 motoare și 28,5 % cu un motor activ (cu auxiliarele incluse). Decuplarea aproape dublează rezerva, dar nu ajunge: singura cerință de proiectare neîndeplinită.",
+			"cod": "simulink/rezerva_energie.m:8-14; simulink/verifica_vehicul.m:96,104",
+			"intuitie": "Rezervorul nu e gol, dar acul e sub linia roșie de 30 %."
+		},
+		{
+			"id": "R01",
+			"etapa": "Bilanț",
+			"tip": "verificare",
+			"depinde_de": [
+				"B03",
+				"M02",
+				"M03",
+				"M05",
+				"K03",
+				"S02",
+				"S03",
+				"S04"
+			],
+			"titlu": "Rezultate față de cerințe",
+			"intrebare": "Ce trece și ce nu trece?",
+			"formula": "fiecare cerință comparată cu rezultatul modelului care o verifică",
+			"intrari": [
+				{
+					"sym": "0–100 km/h",
+					"valoare": 3.74,
+					"text": "3,74",
+					"unitate": "s",
+					"sursa": "simulink/rezultate/vehicul_performanta.json:t_0_100_s.0",
+					"din": "S03"
+				},
+				{
+					"sym": "v_max",
+					"valoare": 327.75540162603886,
+					"text": "327,8",
+					"unitate": "km/h",
+					"sursa": "simulink/rezultate/vehicul_performanta.json:v_max_kmh.0",
+					"din": "S03"
+				},
+				{
+					"sym": "I celulă",
+					"valoare": 44.03666546620707,
+					"text": "44,0",
+					"unitate": "A",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.I_celula",
+					"din": "B03"
+				},
+				{
+					"sym": "masă pachet",
+					"valoare": 28.176995109671903,
+					"text": "28,2",
+					"unitate": "%",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.procent_pachet",
+					"din": "B03"
+				},
+				{
+					"sym": "cotă recuperare",
+					"valoare": 83.3519414881366,
+					"text": "83,4",
+					"unitate": "%",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.cota_rec",
+					"din": "M05"
+				},
+				{
+					"sym": "modul SiC",
+					"valoare": 717.9487179487179,
+					"text": "717,9",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.I_varf_tranz_Mmax",
+					"din": "K03"
+				},
+				{
+					"sym": "U_dc max",
+					"valoare": 842.5429335195412,
+					"text": "842,5",
+					"unitate": "V",
+					"sursa": "simulink/rezultate/pmsm_slabire_camp.json:Udc_max_V",
+					"din": "S02"
+				},
+				{
+					"sym": "energie rămasă",
+					"valoare": 28.476337835584815,
+					"text": "28,5",
+					"unitate": "%",
+					"sursa": "simulink/rezultate/vehicul_autonomie.json:un_motor.rezerva_energie_pct",
+					"din": "S04"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "performanțe",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "simulink/rezultate/vehicul_performanta.json"
+				},
+				{
+					"sym": "baterie: curent și masă",
+					"valoare": true,
+					"text": "DA",
+					"unitate": "",
+					"sursa": "calculat: I_celulă ≤ 60 A și m_pachet/M ≤ 30 % (din etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.I_celula, etapa2-calcule/date/celula_aleasa.json:I_max_cont, etapa2-calcule/rezultate/rezultate_python.json:medie.baterie.procent_pachet, etapa2-calcule/rezultate/rezultate_python.json:constante.k_masa_bat)"
+				},
+				{
+					"sym": "recuperare 100 %",
+					"valoare": false,
+					"text": "NU (83,4 %)",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.cota_rec"
+				},
+				{
+					"sym": "rezervă SiC 20 %",
+					"valoare": false,
+					"text": "NU",
+					"unitate": "",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.ok_I_Mmax_rezerva"
+				},
+				{
+					"sym": "U_dc ≤ 800 V",
+					"valoare": false,
+					"text": "NU (vârf)",
+					"unitate": "",
+					"sursa": "simulink/rezultate/pmsm_slabire_camp.json:Udc_max_V"
+				},
+				{
+					"sym": "rezervă energie ≥ 30 %",
+					"valoare": false,
+					"text": "NU",
+					"unitate": "",
+					"sursa": "simulink/rezultate/vehicul_autonomie.json:un_motor.rezerva_energie_pct"
+				}
+			],
+			"decizie": "Trec: puterea, accelerarea, v_max, bateria (energie, curent, masă), cuplul pe punți, reductorul, FOC și slăbirea câmpului. Nu trec: rezerva de 30 % pe ciclul P3, vârful de 843 V al magistralei, rezerva de 20 % a modulului SiC la M_max, frânarea 100 % electrică (asumată: frâna mecanică).",
+			"cod": "tools/rezumat_rezultate.py; docs/VERIFICARE_COMPLETA.md §1, §7",
+			"intuitie": "Foaia de examen corectată: majoritatea răspunsurilor bifate, câteva cu roșu — și fiecare roșu are o explicație."
+		},
+		{
+			"id": "O01",
+			"etapa": "Optimizări",
+			"tip": "decizie",
+			"depinde_de": [
+				"A04",
+				"S04",
+				"B03"
+			],
+			"titlu": "Autonomia: decuplare + baterie / auxiliare / rezervă",
+			"intrebare": "Cum recuperăm rezerva de 30 %?",
+			"formula": "varianta baterie mai mare: 190s36p ⇒ m_pachet/M;  varianta decuplare: N_activ = 1 la palier",
+			"intrari": [
+				{
+					"sym": "energie rămasă, 1 motor",
+					"valoare": 28.476337835584815,
+					"text": "28,5",
+					"unitate": "%",
+					"sursa": "simulink/rezultate/vehicul_autonomie.json:un_motor.rezerva_energie_pct",
+					"din": "S04"
+				},
+				{
+					"sym": "baterie necesară cu 3 motoare",
+					"valoare": 121.73991164838472,
+					"text": "121,7",
+					"unitate": "kWh",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:palier.0.W_bat_nec",
+					"din": "A04"
+				},
+				{
+					"sym": "M",
+					"valoare": 2355.8,
+					"text": "2 355,8",
+					"unitate": "kg",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:medie.date.M",
+					"din": "P01"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "190s36p: energie",
+					"valoare": 123.12,
+					"text": "123,12",
+					"unitate": "kWh",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:gt63.baterie.W_real_kWh"
+				},
+				{
+					"sym": "190s36p: masă pachet",
+					"valoare": 770.8571428571428,
+					"text": "770,9",
+					"unitate": "kg",
+					"sursa": "etapa2-calcule/rezultate/rezultate_python.json:gt63.baterie.m_pachet"
+				},
+				{
+					"sym": "% din M",
+					"valoare": 32.72167174026414,
+					"text": "32,7",
+					"unitate": "%",
+					"sursa": "calculat: m_pachet(190s36p)/M (din etapa2-calcule/rezultate/rezultate_python.json:gt63.baterie.m_pachet, etapa2-calcule/rezultate/rezultate_python.json:medie.date.M)"
+				}
+			],
+			"decizie": "Decuplarea motoarelor e cerință a temei (ca unitatea DCU de pe puntea față a GT 63). Bateria de 36 de ramuri ar trece de 30 % din masă ⇒ rămân: auxiliare mai mici, ipoteze realiste (µ_f, ρ: −20 % energie) sau rezervă cerută mai mică.",
+			"cod": "etapa3-tema-motor/matlab/eficienta_palier.m; raport/genereaza_raport.js:995-999",
+			"intuitie": "Mai bine oprești motoarele care nu trag decât să cari un rezervor mai greu."
+		},
+		{
+			"id": "O02",
+			"etapa": "Optimizări",
+			"tip": "decizie",
+			"depinde_de": [
+				"K01",
+				"K03",
+				"S02",
+				"M03"
+			],
+			"titlu": "Protecții, modul SiC, magistrală, reductor",
+			"intrebare": "Ce se schimbă în hardware după verificări?",
+			"formula": "I_bat,max = P_bat/U_min vs 500 A;  I_tranz vs 0,8·I_D;  U_dc,max vs 800 V;  1/i_rd = n_max·2π·r/(60·v_max)",
+			"intrari": [
+				{
+					"sym": "I_bat,max",
+					"valoare": 1204.3158406722584,
+					"text": "1 204",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.I_bat_max",
+					"din": "K01"
+				},
+				{
+					"sym": "I_tranz",
+					"valoare": 717.9487179487179,
+					"text": "717,9",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:invertor.I_varf_tranz_Mmax",
+					"din": "K03"
+				},
+				{
+					"sym": "U_dc max",
+					"valoare": 842.5429335195412,
+					"text": "842,5",
+					"unitate": "V",
+					"sursa": "simulink/rezultate/pmsm_slabire_camp.json:Udc_max_V",
+					"din": "S02"
+				},
+				{
+					"sym": "k_rd",
+					"valoare": 4,
+					"text": "4",
+					"unitate": "",
+					"sursa": "etapa3-tema-motor/rezultate/rezultate_python.json:tema.k_rd",
+					"din": "M03"
+				}
+			],
+			"iesiri": [
+				{
+					"sym": "curent de vârf baterie",
+					"valoare": 1204.3158406722584,
+					"text": "1 204",
+					"unitate": "A",
+					"sursa": "etapa4-convertoare/rezultate/rezultate_python.json:dcdc.I_bat_max"
+				},
+				{
+					"sym": "0,8·I_D",
+					"valoare": 612,
+					"text": "612",
+					"unitate": "A",
+					"sursa": "calculat: 0,8·I_D (din etapa4-convertoare/rezultate/rezultate_python.json:invertor.I_D, etapa4-convertoare/rezultate/rezultate_python.json:invertor.rezerva)"
+				},
+				{
+					"sym": "vârf magistrală",
+					"valoare": 5.317866689942652,
+					"text": "5,3",
+					"unitate": "%",
+					"sursa": "calculat: U_dc,max/800 V − 1 (din simulink/rezultate/pmsm_slabire_camp.json:Udc_max_V, etapa3-tema-motor/date/motor_ales.json:U_dc_max_V)"
+				}
+			],
+			"decizie": "Siguranța și pirotehnica de 500 A ⇒ ≥ 1 250 A; 2 module SiC în paralel pe fază; buclă de tensiune DC-DC mai rapidă sau limitarea puterii recuperate; pe termen lung, motor mai rapid cu reductor 7–9:1 (motor mai mic la același cuplu la roți).",
+			"cod": "docs/VERIFICARE_COMPLETA.md §7; raport/genereaza_raport.js:1001-1023",
+			"intuitie": "După test, întărești piesele care au mers la limită."
+		}
+	],
+	"avertismente": []
+}
