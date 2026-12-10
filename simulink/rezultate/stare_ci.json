@@ -1,14 +1,13 @@
 {
   "simscape": {
-    "commit": "e273b4bcf445657692f33a857d87378d667866b9",
+    "commit": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
     "fisiere": {
       "incarcator.json": "df26482b0c625092d996e8102e8364a41a527924",
-      "parametri_tractiune.json": "867c37e58fac065afc1272f9b5991b72a6e1be3b",
-      "pmsm_ciclu.json": "867c37e58fac065afc1272f9b5991b72a6e1be3b",
-      "pmsm_pornire.json": "867c37e58fac065afc1272f9b5991b72a6e1be3b",
-      "pmsm_slabire_camp.json": "867c37e58fac065afc1272f9b5991b72a6e1be3b"
+      "parametri_tractiune.json": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
+      "pmsm_ciclu.json": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
+      "pmsm_pornire.json": "0181ab995e1ba1260d2bf64ca3596c715029fed8",
+      "pmsm_slabire_camp.json": "0181ab995e1ba1260d2bf64ca3596c715029fed8"
     },
-    "nota": "Secțiunea simscape a fost reconstruită din API-ul GitHub Actions (rularea 48360367198), înainte ca fluxul să scrie singur acest fișier. În acea rulare toate testele au trecut, dar pasul de commit a eșuat (conflict pe figurile PNG cu rularea anterioară), deci fișierele din rezultate/ sunt cele scrise la 867c37e (rularea 48345418618, toți pașii success). Fișierele JSON din artefactul rulării 48360367198 au exact aceleași valori.",
     "pasi": {
       "build": "success",
       "capturi": "success",
@@ -17,8 +16,8 @@
       "pornire": "success",
       "slabire": "success"
     },
-    "run_id": 48360367198,
-    "run_url": "https://github.com/leogamerxxl/cca-motor/actions/runs/48360367198",
+    "run_id": 48420224863,
+    "run_url": "https://github.com/leogamerxxl/cca-motor/actions/runs/48420224863",
     "workflow": "Simscape traction drive"
   },
   "vehicul": {
