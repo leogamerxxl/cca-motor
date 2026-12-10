@@ -81,7 +81,7 @@ const idLa = (n: number) => Math.min(0, (K_ID * (D.V_m / omegaE(n) - D.psi)) / D
 
 const TOK: Tok[] = [
 	{id: 'vq', el: <Vi b="v" s="q" />, color: C.cyan},
-	{id: 'eq', el: <Mn>=</Mn>},
+	{id: 'eq', el: <Mn>≈</Mn>},
 	{id: 'we', el: <Vi b="ω" s="e" />},
 	{id: 'd', el: <Mn>⋅</Mn>},
 	{id: 'p1', el: <Mn>(</Mn>, gap: 0.04},
@@ -303,22 +303,33 @@ export const Slabire: React.FC = () => {
 				</Eticheta>
 			) : null}
 
-			{/* la v_max: verificarea tensiunii */}
+			{/* la v_max: verificarea tensiunii (complet: v_q cu R_s, plus v_d = R_s·i_d − ω_e·L_q·i_q) */}
 			{(() => {
 				const a = aparitie(f, T_VMAX);
 				if (f < T_VMAX) return null;
+				const a2 = aparitie(f, T_VMAX + 12);
 				return (
-					<div style={{position: 'absolute', left: 60, right: 60, top: 196, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, fontSize: 34, color: C.text, scale: `${a.s}`, opacity: (a.o ?? 1) * fin, whiteSpace: 'nowrap'}}>
-						<Mv>ψ</Mv> <Mn>+</Mn> <Vi b="L" s="d" />
-						<Mn>⋅</Mn> <Vi b="i" s="d" /> <Mn>=</Mn>
-						<Mn>
-							{ro(D.psi, 3)} − {ro(D.Ld * 1e5, 1)}⋅10⁻⁵ ⋅ {ro(-D.id, 0)} = {ro(D.psi_ef, 4)} Wb ⇒
-						</Mn>
-						<Vi b="v" s="q" /> <Mn>≈</Mn>
-						<Mn color={C.cyan} bold>
-							{ro(omegaE(D.n) * D.psi_ef, 0)} V ≤ {ro(D.V_m, 1)} V ✓
-						</Mn>
-					</div>
+					<>
+						<div style={{position: 'absolute', left: 60, right: 60, top: 196, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, fontSize: 32, color: C.text, scale: `${a.s}`, opacity: (a.o ?? 1) * fin, whiteSpace: 'nowrap'}}>
+							<Mv>ψ</Mv> <Mn>+</Mn> <Vi b="L" s="d" />
+							<Mn>⋅</Mn> <Vi b="i" s="d" /> <Mn>=</Mn>
+							<Mn>
+								{ro(D.psi, 3)} − {ro(D.Ld * 1e5, 1)}⋅10⁻⁵ ⋅ {ro(-D.id, 0)} = {ro(D.psi_ef, 4)} Wb ⇒
+							</Mn>
+							<Vi b="v" s="q" /> <Mn>=</Mn> <Vi b="R" s="s" /><Mn>⋅</Mn><Vi b="i" s="q" /> <Mn>+</Mn> <Vi b="ω" s="e" /><Mn>⋅{ro(D.psi_ef, 4)} =</Mn>
+							<Mn color={C.cyan} bold>
+								{ro(D.v_q, 0)} V
+							</Mn>
+						</div>
+						<div style={{position: 'absolute', left: 60, right: 600, top: 236, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, fontSize: 28, color: C.text, scale: `${a2.s}`, opacity: (a2.o ?? 1) * fin, whiteSpace: 'nowrap'}}>
+							<Vi b="v" s="d" /> <Mn>=</Mn> <Vi b="R" s="s" /><Mn>⋅</Mn><Vi b="i" s="d" /> <Mn>−</Mn> <Vi b="ω" s="e" /><Mn>⋅</Mn><Vi b="L" s="q" /><Mn>⋅</Mn><Vi b="i" s="q" /> <Mn>=</Mn>
+							<Mn>{ro(D.v_d, 0)} V ⇒</Mn> |<Mv>v</Mv>| <Mn>=</Mn>
+							<Mn color={C.cyan} bold>
+								{ro(D.U, 1)} V ≤ {ro(D.V_m, 1)} V ✓
+							</Mn>
+							<span style={{fontFamily: 'Inter', fontSize: 22, color: C.textSlab}}>(la limită)</span>
+						</div>
+					</>
 				);
 			})()}
 
@@ -355,7 +366,7 @@ export const Slabire: React.FC = () => {
 			</Legenda>
 
 			<FlashEcran frame={f} la={[T_PRIMA, T_VMAX]} />
-			<Titlu frame={f} nr={8} text="Slăbirea câmpului" />
+			<Titlu frame={f} tema="slăbire" text="Slăbirea câmpului" />
 			<Concluzie frame={f} la={T_FINAL} size={34}>
 				Cu <b style={{color: ALBASTRU_ID}}>
 					<Vi b="i" s="d" /> = {ro(D.id, 0)} A

@@ -1,6 +1,11 @@
-// Generează prezentarea de susținere a proiectului CCA: prezentare/CCA_Prezentare_Proiect.pptx
+// Generează prezentarea de susținere a proiectului CCA, în două variante din același cod:
+//   prezentare/CCA_Prezentare_Proiect.pptx        varianta ușoară (în git): fără video; fiecare slide cu animație arată
+//                                                 imaginea-afiș la rezoluția întreagă, iar notele trimit la varianta completă
+//   prezentare/CCA_Prezentare_Proiect_video.pptx  varianta completă (în .gitignore): toate clipurile Blender și cu formule
 //
-//   cd prezentare && npm install && node genereaza_prezentare.js
+//   cd prezentare && npm install && node genereaza_prezentare.js                     # ambele variante
+//   node genereaza_prezentare.js --varianta=usoara                                   # numai varianta ușoară
+//   node genereaza_prezentare.js --varianta=video                                    # numai varianta completă
 //
 // Structura urmează suportul de curs P12 (8 secțiuni, fiecare cu slide de separare, ca prezentarea să se poată
 // împărți între studenți, ~5 minute fiecare):
@@ -17,12 +22,27 @@
 // Media: randările Blender (media/blender/previews, media/blender/video), clipurile cu formule (media/formule/out),
 // figurile etapelor și ale simulărilor. Shot-urile Blender încă nerandate se înlocuiesc cu imaginea statică
 // corespunzătoare; la o nouă rulare, după ce MP4-ul apare în media/blender/video/, se înglobează automat.
+// Clipurile Blender pot fi la 960×540 sau la 1920×1080 (se înlocuiesc pe loc la o nouă randare): rezoluția se citește
+// cu ffprobe la generare.
 'use strict';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 const { execFileSync } = require('child_process');
+
+const VARIANTE = { usoara: 'CCA_Prezentare_Proiect.pptx', video: 'CCA_Prezentare_Proiect_video.pptx' };
+const ARG = (process.argv.slice(2).find(a => a.startsWith('--varianta=')) || '--varianta=ambele').slice('--varianta='.length);
+if (ARG !== 'ambele' && !VARIANTE[ARG]) {
+  console.error(`Variantă necunoscută: „${ARG}”. Folosiți --varianta=usoara, --varianta=video sau nimic (ambele).`);
+  process.exit(2);
+}
+if (ARG === 'ambele') {
+  // Aceeași cale de cod, rulată de două ori (starea modulului — slide-uri, surse, lipsuri — rămâne separată).
+  for (const v of Object.keys(VARIANTE)) execFileSync(process.execPath, [__filename, '--varianta=' + v], { stdio: 'inherit' });
+  process.exit(0);
+}
+const CU_VIDEO = ARG === 'video';
 const pptxgen = require('pptxgenjs');
 
 const ROOT = path.join(__dirname, '..');
@@ -100,6 +120,16 @@ const PCT_NOM = idx(E3, 'puncte', x => /^nominal/.test(x.nume));
 const PCT_50 = idx(E3, 'puncte', x => /^50 km\/h/.test(x.nume));
 const PAL1 = idx(E3, 'palier', x => x.N_activ === 1);
 const PAL3 = idx(E3, 'palier', x => x.N_activ === 3);
+// Tensiunea bus-ului față de maximul motorului (fișa YM720): aceeași verificare pe toate testele Simscape, ca în prezentarea web.
+const U_MOT = () => N(MOT, 'U_dc_max_V');
+const pctU = u => op((a, b) => (a / b - 1) * 100, u, U_MOT());
+const peste = u => op((a, b) => a > b, u, U_MOT());
+// Consemnul care ar ține vârful din testul de slăbire sub U_dc,max: U_dc · U_dc,max / U_vârf.
+const U_REF = () => op((u, um, v) => u * um / v, N(E4, 'dcdc.U_dc'), U_MOT(), N(SLB, 'Udc_max_V'));
+const verUt = u => (peste(u) === undefined ? '' : peste(u)
+  ? `Vârful de ${f(u, 0)} V depășește cu ${f(pctU(u), 1)} % tensiunea maximă a motorului (${f(U_MOT(), 0)} V, motor_ales.json); consemnul bus-ului, ${V(E4, 'dcdc.U_dc', 0)} V, este chiar această limită, deci orice supracreștere iese din domeniul motorului. Remediul: un consemn sub U_dc,max (de exemplu ${f(U_REF(), 0)} V, cu V_m și turațiile de bază recalculate) sau un motor pentru peste ${f(U_MOT(), 0)} V.`
+  : `Vârful de ${f(u, 0)} V rămâne sub tensiunea maximă a motorului (${f(U_MOT(), 0)} V).`);
+const etU = (u, ce) => (peste(u) ? `${ce}: vârf cu ${f(pctU(u), 1)} % peste U_{dc,max} = ${f(U_MOT(), 0)} V al motorului` : `${ce}: în domeniul motorului (≤ ${f(U_MOT(), 0)} V)`);
 
 // Valori citite din fișiere text ale proiectului (cotele scenei 3D), cu sursa lor.
 function dinText(rel, re, k = 1) {
@@ -221,7 +251,7 @@ function pngRGBA(w, h, px) {
   const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
 }
-const dataUri = buf => 'data:image/png;base64,' + buf.toString('base64');
+const dataUri = (buf, mime = 'image/png') => `data:${mime};base64,` + buf.toString('base64');
 const BG_RGB = [7, 9, 12];
 const smooth = t => t * t * (3 - 2 * t);
 // a(t) cu t ∈ [0,1] de-a lungul direcției: 'jos' (de sus în jos), 'stanga' (de la dreapta la stânga)
@@ -241,20 +271,28 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cca-prez-'));
 function durata(file) {
   try { return parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' })); } catch (e) { return NaN; }
 }
-// Afișul unui clip cu formulă: cadrul cu concluzia (cu ~1,2 s înainte de final), extras cu ffmpeg.
-function afisClip(rel) {
-  const file = path.isAbsolute(rel) ? rel : rd(rel);
-  const out = path.join(TMP, path.basename(rel, '.mp4') + '.png');
-  const d = durata(file);
+// Rezoluția reală a unui clip (ffprobe): clipurile Blender pot fi la 960×540 sau, după noua randare, la 1920×1080.
+function rezolutie(file) {
   try {
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(def(d) ? Math.max(0, d - 1.2) : 10), '-i', file, '-frames:v', '1', '-vf', 'scale=960:-2', out]);
-    return out;
+    const [w, h] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', file], { encoding: 'utf8' }).trim().split(',').map(Number);
+    return w > 0 && h > 0 ? { w, h } : null;
   } catch (e) { return null; }
 }
+// Un cadru dintr-un clip, la rezoluția clipului: JPEG de calitate mare pentru imaginile de pe slide (varianta ușoară),
+// PNG pentru afișul (cover) clipurilor înglobate (pptxgenjs scrie afișul întotdeauna ca .png).
+let CADRU_NR = 0;
+function cadru(file, t, fmt = 'jpg') {
+  const out = path.join(TMP, `cadru_${++CADRU_NR}.${fmt}`);
+  try {
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(Math.max(0, t)), '-i', file, '-frames:v', '1', ...(fmt === 'jpg' ? ['-q:v', '2'] : []), out]);
+    return fs.existsSync(out) && fs.statSync(out).size > 0 ? out : null;
+  } catch (e) { return null; }
+}
+// Afișul unui clip cu formulă: cadrul cu concluzia (cu ~1,2 s înainte de final), același ca în prezentarea web.
+function afisClip(rel, fmt) { const file = rd(rel); const d = durata(file); return cadru(file, def(d) ? d - 1.2 : 10, fmt); }
 
-// Shot-urile Blender: [video, imaginea statică (afiș / înlocuitor)]. Cele încă nerandate se înglobează doar dacă
-// MP4-ul există la generare. Totalul se ține sub BUGET; dacă e depășit, clipurile Blender cele mai mari devin imagini.
-const BUGET = 80 * 1024 * 1024, IMAGINI_EST = 22 * 1024 * 1024;
+// Shot-urile Blender: [video, imaginea statică (afiș / înlocuitor)]. Un MP4 încă în scriere (randarea rulează în
+// fundal) nu are durată validă: rămâne imaginea statică.
 const FORMULE = ['Aer', 'Aderenta', 'Tractiune', 'Baterie', 'Reductor', 'Cuplu', 'Tensiune', 'Slabire', 'Pierderi', 'Autonomie'];
 const SHOT = {
   masina_turnanta: ['media/blender/video/masina_turnanta.mp4', 'media/blender/previews/masina_profil_grafit_it4.png'],
@@ -264,12 +302,14 @@ const SHOT = {
   pachet_explodat: ['media/blender/video/pachet_explodat.mp4', 'media/blender/previews/pachet_explodat_it3.png'],
   celula: ['media/blender/video/celula.mp4', 'media/blender/previews/celula_macro_it3.png'],
 };
-// Un MP4 încă în scriere (randarea rulează în fundal) nu are durată validă: rămâne imaginea statică.
 let FFPROBE = true;
 try { execFileSync('ffprobe', ['-version'], { stdio: 'ignore' }); } catch (e) { FFPROBE = false; }
 const videoValid = rel => exists(rel) && (!FFPROBE || (() => { const d = durata(rd(rel)); return def(d) && d > 0.5; })());
-const VIDEO_OK = new Set(Object.keys(SHOT).filter(k => videoValid(SHOT[k][0])));
-{
+const VIDEO_VALID = new Set(Object.keys(SHOT).filter(k => videoValid(SHOT[k][0])));
+// Shot-urile înglobate ca video: toate cele valide în varianta completă, niciunul în varianta ușoară.
+const VIDEO_OK = new Set(CU_VIDEO ? VIDEO_VALID : []);
+const BUGET = 250 * 1024 * 1024, IMAGINI_EST = 22 * 1024 * 1024;   // plasă de siguranță, numai pentru varianta completă
+if (CU_VIDEO) {
   const formule = FORMULE.reduce((a, n) => a + sizeOf(`media/formule/out/${n}.mp4`), 0);
   const blender = () => [...VIDEO_OK].reduce((a, k) => a + sizeOf(SHOT[k][0]), 0);
   while (VIDEO_OK.size && formule + blender() + IMAGINI_EST > BUGET) {
@@ -279,6 +319,45 @@ const VIDEO_OK = new Set(Object.keys(SHOT).filter(k => videoValid(SHOT[k][0])));
   }
 }
 const MEDIA_FOLOSITE = [];
+const AFISE = [];                         // varianta ușoară: imaginile-afiș puse în locul clipurilor
+const NOTA_VIDEO = '▶ video în varianta completă / prezentarea web';
+
+// Imaginea fixă a unui shot Blender: randarea statică din previews/, dacă are cel puțin rezoluția clipului; altfel
+// (clipul a fost randat din nou la 1920×1080, randarea statică este mai mică) ultimul cadru al clipului, la rezoluția lui.
+const STATIC = {};
+// Imaginile pe tot slide-ul (titlul, separatoarele): sub 1000 px înălțime arată moale pe un ecran Full HD. Când clipul
+// Blender al aceleiași scene are ≥ 1000 px, se folosește un cadru din clip; altfel imaginea rămâne, cu avertisment la generare
+// (se rezolvă singur după ce randarea din fundal înlocuiește clipul cu varianta 1920×1080).
+const AVERT_HD = [];
+function fundalHD(s, rel, box, o = {}) {
+  const vid = o.video;
+  if (vid && exists(vid) && FFPROBE) {
+    const rv = rezolutie(rd(vid)), ri = exists(rel) ? pngSize(rd(rel)) : { h: 0 };
+    const d = durata(rd(vid));
+    if (rv && rv.h >= 1000 && rv.h > ri.h && def(d) && d > 0.5) {
+      const c = cadru(rd(vid), o.t === 'sf' ? d - 0.1 : (o.t || 0), 'jpg');
+      if (c) { s.addImage({ path: c, ...box, altText: rel }); CUR.media.push(`Fundalul este un cadru din ${vid} (${rv.w}×${rv.h}).`); return; }
+    }
+  }
+  if (exists(rel)) { const r = pngSize(rd(rel)); if (r.h < 1000) AVERT_HD.push(`${rel} (${r.w}×${r.h}${vid ? `; clipul ${vid} nu are încă 1080 p` : ''})`); }
+  imagine(s, rel, box, 'cover');
+}
+function staticShot(key, fmt) {
+  const ck = key + '|' + fmt;
+  if (STATIC[ck]) return STATIC[ck];
+  const [vid, img] = SHOT[key];
+  let r = { file: rd(img), rel: img };
+  if (VIDEO_VALID.has(key) && exists(img)) {
+    const rv = rezolutie(rd(vid)), ri = pngSize(rd(img));
+    if (rv && rv.h > ri.h) {
+      const d = durata(rd(vid));
+      const c = cadru(rd(vid), def(d) ? d - 0.1 : 0, fmt);
+      if (c) r = { file: c, rel: `${vid} (ultimul cadru, ${rv.w}×${rv.h})` };
+    }
+  }
+  STATIC[ck] = r;
+  return r;
+}
 
 // Clipurile pornesc singure la intrarea pe slide (nodul <p:timing> se adaugă la scriere, vezi finalul fișierului);
 // pe slide nu apare nicio indicație „clic…”: calea fișierului și indicația de redare stau în notele vorbitorului.
@@ -290,51 +369,42 @@ function inregVideo(rel, nume, file) {
 function shot(s, key, box) {
   const [vid, img] = SHOT[key];
   if (VIDEO_OK.has(key)) {
-    s.addMedia({ type: 'video', path: rd(vid), ...box, cover: dataUri(fs.readFileSync(rd(img))), objectName: 'Video ' + key });
-    MEDIA_FOLOSITE.push(vid);
+    const st = staticShot(key, 'png');
+    s.addMedia({ type: 'video', path: rd(vid), ...box, cover: dataUri(fs.readFileSync(st.file)), objectName: 'Video ' + key });
+    const r = rezolutie(rd(vid));
+    MEDIA_FOLOSITE.push(vid + (r ? ` (${r.w}×${r.h})` : ''));
     inregVideo(vid, 'Video ' + key);
     CUR.media.push(`Animația 3D (${vid}) pornește singură la intrarea pe slide; un clic pe ea o oprește sau o reia.`);
     return true;
   }
-  s.addImage({ path: rd(img), ...box, altText: key });
-  CUR.media.push(`Pe slide este imaginea statică ${img}; animația ${vid} nu era randată la generarea prezentării (se înglobează automat la o nouă rulare).`);
+  if (!exists(img)) { lipsaFig(s, img, box); return false; }
+  const st = staticShot(key, 'jpg');
+  s.addImage({ path: st.file, ...box, altText: key });
+  if (!CU_VIDEO && VIDEO_VALID.has(key)) {
+    AFISE.push(st.rel);
+    CUR.media.push(`${NOTA_VIDEO}: animația ${vid}. Pe slide este imaginea fixă ${st.rel}.`);
+  } else CUR.media.push(`Pe slide este imaginea statică ${img}; animația ${vid} nu era randată la generarea prezentării (se înglobează automat la o nouă rulare).`);
   return false;
 }
 // Numele afișate ale clipurilor (fișierele nu au diacritice).
 const NUME_CLIP = { Aer: 'Aerul', Aderenta: 'Aderența', Tractiune: 'Tracțiunea', Baterie: 'Bateria', Reductor: 'Reductorul', Cuplu: 'Cuplul',
   Tensiune: 'Tensiunea', Slabire: 'Slăbirea câmpului', Pierderi: 'Pierderile', Autonomie: 'Autonomia' };
-// Clipul „Baterie” are, de la cadrul T_400 al scenei Remotion, o comparație greșită cu o baterie de ~400 V: calculează
-// I²R cu rezistența pachetului de 800 V (P_J_400V = 4·P_J), deși un pachet de 400 V din aceleași 5 890 de celule
-// (95s62p) ar avea rezistența de 4 ori mai mică și exact aceleași pierderi în celule. Până la corectarea scenei
-// (media/formule/src/scene/Baterie.tsx), clipul se taie înainte de acel cadru; cadrul și fps-ul se citesc din sursă.
-function clipTaiat(name, rel) {
-  if (name !== 'Baterie') return null;
-  const scena = 'media/formule/src/scene/Baterie.tsx';
-  let srcTxt = '';
-  try { srcTxt = fs.readFileSync(rd(scena), 'utf8'); } catch (e) { return null; }
-  if (!/P_J_400V/.test(srcTxt)) return null;                       // scena a fost corectată: clipul întreg
-  const t400 = srcTxt.match(/const T_400 = (\d+);/);
-  let fps = null;
-  try { const m = fs.readFileSync(rd('media/formule/src/Root.tsx'), 'utf8').match(/const FPS = (\d+);/); fps = m ? +m[1] : null; } catch (e) { /* lipsă */ }
-  if (!t400 || !fps) { console.log('Baterie.mp4: nu am găsit T_400/FPS; clipul NU este înglobat.'); return 'fara'; }
-  const t = (+t400[1] - 1) / fps;
-  const out = path.join(TMP, 'Baterie_800V.mp4');
-  try {
-    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', rd(rel), '-t', t.toFixed(3), '-an', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out]);
-    return out;
-  } catch (e) { console.log('Baterie.mp4: tăierea cu ffmpeg a eșuat; clipul NU este înglobat.'); return 'fara'; }
-}
-// Clip cu formulă (Remotion), cu cadrul-concluzie ca afiș.
+// Clip cu formulă (Remotion), cu cadrul-concluzie ca afiș. Varianta ușoară pune numai afișul, la rezoluția clipului.
 function clip(s, name, box) {
   const rel = `media/formule/out/${name}.mp4`;
   if (!exists(rel)) { lipsaFig(s, rel, box); return; }
-  const taiat = clipTaiat(name, rel);
-  if (taiat === 'fara') { lipsaFig(s, rel, box); return; }
-  const file = taiat || rd(rel);
-  const afis = afisClip(file);
-  s.addMedia({ type: 'video', path: file, ...box, cover: afis ? dataUri(fs.readFileSync(afis)) : undefined, objectName: 'Formula ' + name });
-  MEDIA_FOLOSITE.push(rel + (taiat ? ' (tăiat înainte de comparația cu 400 V)' : ''));
-  inregVideo(rel, 'Formula ' + name, file);
+  if (!CU_VIDEO) {
+    const afis = afisClip(rel, 'jpg');
+    if (!afis) { lipsaFig(s, rel, box); return; }
+    s.addImage({ path: afis, ...box, altText: 'Formula ' + name });
+    AFISE.push(rel);
+    CUR.media.push(`${NOTA_VIDEO}: animația „${NUME_CLIP[name] || name}” (${rel}). Pe slide este cadrul ei final.`);
+    return;
+  }
+  const afis = afisClip(rel, 'png');
+  s.addMedia({ type: 'video', path: rd(rel), ...box, cover: afis ? dataUri(fs.readFileSync(afis)) : undefined, objectName: 'Formula ' + name });
+  MEDIA_FOLOSITE.push(rel);
+  inregVideo(rel, 'Formula ' + name);
   CUR.media.push(`Animația „${NUME_CLIP[name] || name}” (${rel}) pornește singură la intrarea pe slide; un clic pe ea o oprește sau o reia.`);
 }
 function lipsaFig(s, rel, box) {
@@ -507,8 +577,13 @@ function note(s, t) { const sl = SLIDES.find(x => x.s === s); s.addNotes([t, ...
 function separator(nr, titlu, sub, key, o = {}) {
   sectiune(nr, titlu);
   const s = nou('separator');
-  if (o.imagine) imagine(s, o.imagine, { x: 0, y: 0, w: W, h: H }, 'cover');
-  else shot(s, key, { x: 0, y: 0, w: W, h: H });
+  if (o.imagine) fundalHD(s, o.imagine, { x: 0, y: 0, w: W, h: H }, o);
+  else {
+    shot(s, key, { x: 0, y: 0, w: W, h: H });
+    const rv = VIDEO_VALID.has(key) ? rezolutie(rd(SHOT[key][0])) : null, ri = exists(SHOT[key][1]) ? pngSize(rd(SHOT[key][1])) : null;
+    const hMax = Math.max(rv ? rv.h : 0, ri ? ri.h : 0);
+    if (hMax && hMax < 1000) AVERT_HD.push(`${key} (${hMax} px; clipul ${SHOT[key][0]} nu are încă 1080 p)`);
+  }
   const dy = o.scara ? -0.42 : 0;                           // cu nota de scară, banda de jos urcă pentru încă două rânduri
   scrim(s, 'jos', { x: 0, y: 3.9 + dy, w: W, h: H - 3.9 - dy });
   scrim(s, 'stanga', { x: 0, y: 4.6 + dy, w: 7.5, h: H - 4.6 - dy });
@@ -536,7 +611,7 @@ sectiune(1, 'Date de identificare');
 { // Titlul
   const s = nou('titlu');
   CUR.caroserie = true;
-  imagine(s, 'media/blender/previews/cheie_1_vopsea.png', { x: 0, y: 0, w: W, h: H }, 'cover');
+  fundalHD(s, 'media/blender/previews/cheie_1_vopsea.png', { x: 0, y: 0, w: W, h: H }, { video: SHOT.masina_turnanta[0], t: 0 });
   scrim(s, 'jos', { x: 0, y: 3.7, w: W, h: H - 3.7 });
   scrim(s, 'antet', { x: 0, y: 0, w: W, h: 1.15 });          // banda de sus acoperă barele de lumină ale tunelului
   s.addText('UNSTPB  ·  CONCEPȚIA ASISTATĂ DE CALCULATOR A ACȚIONĂRILOR ELECTRICE (CCA)  ·  PROIECT', { x: MX, y: 0.2, w: 11, h: 0.3, fontFace: FB, fontSize: 10.5, bold: true, color: C.cyan, charSpacing: 2.5, margin: 0 });
@@ -612,7 +687,7 @@ const AGENDA = continut('Structura prezentării');
   ], { x: MX, y: 2.0, w: 6.8 }, { colW: [3.3, 1.9, 1.6], rowH: 0.42, size: 13, left: [0] });
   s.addText('2. Reductor  ·  3. Baterie', { x: 7.75, y: 1.6, w: 5, h: 0.34, fontFace: FB, fontSize: 14, bold: true, color: C.cyan, margin: 0 });
   tabel(s, ['Mărime', 'Valoare'], [
-    ['raport n_motor / n_roată', `${V(E3, 'tema.k_rd', 0)} : 1 (i = ${V(E3, 'tema.i_rd', 2)})`],
+    ['k_rd = n_motor / n_roată', `${V(E3, 'tema.k_rd', 0)} (i = 1 + Z_coroană/Z_soare = ${V(FOR, 'reductor.i', 0)})`],
     ['energie necesară / instalată', `${V(E3, 'tema.W_bat_nec', 1, 1 / 3.6e6)} / ${V(E3, 'tema.W_bat_inst', 1, 1 / 3.6e6)} kWh`],
     ['configurație', `${V(E2, 'medie.baterie.Ns', 0)}s${V(E2, 'medie.baterie.Np', 0)}p, ${V(E2, 'medie.baterie.N', 0)} celule`],
   ], { x: 7.75, y: 2.0, w: 4.95 }, { colW: [2.55, 2.4], rowH: 0.42, size: 13, left: [0] });
@@ -696,7 +771,7 @@ urm(); slideClip('Energia și bateria: 190 de celule în serie, 31 în paralel',
   [V(E2, 'medie.baterie.W_real_kWh', 1), 'kWh', `instalat · ${V(E2, 'medie.baterie.U_min', 0)}–${V(E2, 'medie.baterie.U_max', 0)} V`, C.green],
   [V(E2, 'medie.baterie.I_celula', 1), 'A', `pe celulă la P_max și U_min (limita: ${V(CEL, 'I_max_cont', 0)} A)`, C.amber],
 ], `N_s = ⌊${V(FOR, 'baterie.U_admis', 0)} V / ${V(CEL, 'U_max', 1)} V⌋ = ${V(E2, 'medie.baterie.Ns', 0)};  N_p = ⌈${V(E2, 'medie.baterie.N_min', 0)} / ${V(E2, 'medie.baterie.Ns', 0)}⌉ = ${V(E2, 'medie.baterie.Np', 0)}.`,
-`Energia ciclului P3 (accelerare la 50 km/h, palier pe toată autonomia, frânare), împărțită la randamentul global ${V(E2, 'constante.eta', 1)} și cu rezerva de ${V(E2, 'constante.rezerva', 0, 100)} %, dă ${V(E2, 'medie.p3.Wbat_kWh', 1)} kWh. Celula aleasă este ${T(CEL, 'nume')}: ${V(CEL, 'U_nom', 1)} V, ${V(CEL, 'Cap_Ah', 1)} Ah, ${V(CEL, 'I_max_cont', 0)} A continuu. Cel mult ${V(E2, 'medie.baterie.Ns', 0)} celule în serie rămân sub ${V(FOR, 'baterie.U_admis', 0)} V la ${V(CEL, 'U_max', 1)} V pe celulă; ${V(E2, 'medie.baterie.Np', 0)} ramuri în paralel dau ${V(E2, 'medie.baterie.W_real_kWh', 1)} kWh. La puterea maximă și tensiunea minimă fiecare celulă dă ${V(E2, 'medie.baterie.I_celula', 1)} A, sub limita fișei. De ce 800 V: la aceeași putere curentul este pe jumătate față de 400 V, deci pierderile I²R în conductoarele cu aceeași secțiune (cabluri, bare, înfășurări, invertoare) scad de 4 ori. În celule pierderile nu se schimbă: un pachet de 400 V din aceleași ${V(FOR, 'baterie.N', 0)} celule ar avea de 2 ori mai puține celule în serie și de 2 ori mai multe ramuri, deci o rezistență de 4 ori mai mică (${f(op(x => x * 1000 / 4, N(FOR, 'baterie.R_pachet')), 1)} mΩ față de ${V(FOR, 'baterie.R_pachet', 1, 1000)} mΩ) și aceleași ${V(FOR, 'baterie.P_J', 1, 1e-3)} kW la curent dublu. Clipul se oprește înainte de comparația cu bateria de 400 V din scena Remotion, care folosea rezistența pachetului de 800 V.`);
+`Energia ciclului P3 (accelerare la 50 km/h, palier pe toată autonomia, frânare), împărțită la randamentul global ${V(E2, 'constante.eta', 1)} și cu rezerva de ${V(E2, 'constante.rezerva', 0, 100)} %, dă ${V(E2, 'medie.p3.Wbat_kWh', 1)} kWh. Celula aleasă este ${T(CEL, 'nume')}: ${V(CEL, 'U_nom', 1)} V, ${V(CEL, 'Cap_Ah', 1)} Ah, ${V(CEL, 'I_max_cont', 0)} A continuu. Cel mult ${V(E2, 'medie.baterie.Ns', 0)} celule în serie rămân sub ${V(FOR, 'baterie.U_admis', 0)} V la ${V(CEL, 'U_max', 1)} V pe celulă; ${V(E2, 'medie.baterie.Np', 0)} ramuri în paralel dau ${V(E2, 'medie.baterie.W_real_kWh', 1)} kWh. La puterea maximă și tensiunea minimă fiecare celulă dă ${V(E2, 'medie.baterie.I_celula', 1)} A, sub limita fișei. De ce 800 V: la puterea electrică maximă, ${V(FOR, 'baterie.P_el_max', 0, 1e-3)} kW, pachetul ${V(FOR, 'baterie.Ns', 0)}s${V(FOR, 'baterie.Np', 0)}p (${V(FOR, 'baterie.U_nom', 0)} V nominal) dă ${V(FOR, 'baterie.I_bat', 0)} A, iar rezistența lui, ${V(FOR, 'baterie.Ns', 0)} × ${V(FOR, 'baterie.R_cel_mOhm', 1)} mΩ / ${V(FOR, 'baterie.Np', 0)} = ${V(FOR, 'baterie.R_pachet', 1, 1000)} mΩ, înseamnă ${V(FOR, 'baterie.P_J', 1, 1e-3)} kW pierduți în celule. Un pachet de ~400 V din aceleași ${V(FOR, 'baterie.N', 0)} celule (${V(FOR, 'baterie.v400.Ns', 0)}s${V(FOR, 'baterie.v400.Np', 0)}p, ${V(FOR, 'baterie.v400.U_nom', 0)} V nominal) ar avea rezistența de ${V(FOR, 'baterie.v400.raport_R', 0)} ori mai mică, ${V(FOR, 'baterie.v400.R_pachet', 1, 1000)} mΩ, și ar da ${V(FOR, 'baterie.v400.I_bat', 0)} A: în celule aceleași ${V(FOR, 'baterie.v400.P_J', 1, 1e-3)} kW, pentru că fiecare celulă duce același curent, ${V(FOR, 'baterie.v400.I_cel', 1)} A. Diferența este în conductoarele cu secțiune dată (cabluri, bare, conectoare): la curent de ${V(FOR, 'baterie.v400.raport_I', 0)} ori mai mare pierderile lor cresc de ${V(FOR, 'baterie.v400.raport_cupru', 0)} ori, sau secțiunea de cupru trebuie să crească de ${V(FOR, 'baterie.v400.raport_cupru', 0)} ori. Animația arată această comparație ca tabel.`);
 
 // ================================================================== 4. ALEGEREA COMPONENTELOR
 {
@@ -818,8 +893,8 @@ function sageata(s, x1, y1, x2, y2, color = C.cyan, o = {}) {
   s.addText(rich('θ_e, i_{abc}'), { x: xs[4] + bw / 2 + 0.08, y: y + h + 0.25, w: 1.2, h: 0.3, fontFace: FB, fontSize: 10, color: C.mute, margin: 0 });
   bloc(s, xs[0], 5.85, bw, 0.75, `Încărcător ${V(E4, 'incarcator.P_AC', 0, 1e-3)} kW`, 'CC-CV', C.green, { size: 12, sub: 10 });
   sageata(s, xs[0] + bw / 2, 5.85, xs[0] + bw / 2, yc + hc + 0.02, C.green, { w: 1.25 });
-  txt(s, `Valori pe ansamblu: P_{bat,max} = ${V(E4, 'dcdc.P_bat_max', 0, 1e-3)} kW, I_{bat,max} = ${V(E4, 'dcdc.I_bat_max', 0)} A, P_dc = ${V(E4, 'dcdc.P_dc_max', 0, 1e-3)} kW la ${V(E4, 'dcdc.U_dc', 0)} V.`,
-    { x: xs[1], y: 6.0, w: 10.4, h: 0.5 }, { fontSize: 13, color: C.soft });
+  txt(s, `Valori pe ansamblu: P_{bat,max} = ${V(E4, 'dcdc.P_bat_max', 0, 1e-3)} kW, I_{bat,max} = ${V(E4, 'dcdc.I_bat_max', 0)} A (cu η_{DC-DC} = ${V(CNV, 'dcdc.eta_dcdc_ipoteza', 2)}, ipoteză de dimensionare), P_dc = ${V(E4, 'dcdc.P_dc_max', 0, 1e-3)} kW la ${V(E4, 'dcdc.U_dc', 0)} V.`,
+    { x: xs[1], y: 6.0, w: 10.4, h: 0.6 }, { fontSize: 12.5, color: C.soft });
   note(s, `Schema bloc a acționării. Puterea circulă de la baterie (${V(E2, 'medie.baterie.U_min', 0)}–${V(E2, 'medie.baterie.U_max', 0)} V) prin DC-DC-ul cu ${V(E4, 'dcdc.N_faze', 0)} faze în circuitul intermediar de ${V(E4, 'dcdc.U_dc', 0)} V, apoi prin cele trei invertoare SiC în cele trei PMSM și prin reductoarele 1:${V(E3, 'tema.k_rd', 0)} la roți. La frânare sensul se inversează: motoarele lucrează ca generatoare, DC-DC-ul lucrează coborâtor și încarcă bateria. Comanda are trei niveluri: regulatorul de viteză sau de cuplu produce T*, limitat de cuplul și puterea motorului și de aderență; comanda vectorială transformă T* în referințele de curent i_d*, i_q*; DC-DC-ul își reglează tensiunea de ieșire cu o buclă de tensiune peste o buclă de curent. BMS-ul supraveghează bateria, încărcătorul CC-CV o încarcă din rețea.`);
 }
 { // FOC
@@ -864,23 +939,23 @@ urm(); slideClip('Cuplul vine din curentul pe axa q', 'Schema bloc a acționări
 // ================================================================== 6. SIMULARE
 {
   urm();
-  const s = separator(6, 'Simulare', 'Modelul PMSM d-q, limita de tensiune, slăbirea câmpului, pierderile · modelele Simulink', null, { imagine: 'media/blender/previews/motor_sectiune_it3.png' });
-  note(s, 'Secțiunea 6: simularea. Întâi modelul d-q al motorului (calculat în MATLAB/Octave și verificat independent în Python), apoi modelele Simulink cu blocuri Simscape Electrical, rulate automat în GitHub Actions. Imaginea: secțiunea motorului YM720 (randare Blender după cotele din design/motor-ym720/model.mjs).');
+  const s = separator(6, 'Simulare', 'Modelul PMSM d-q, limita de tensiune, slăbirea câmpului, pierderile · modelele Simulink', null, { imagine: SHOT.motor_explodat[1], video: SHOT.motor_explodat[0], t: 'sf' });
+  note(s, 'Secțiunea 6: simularea. Întâi modelul d-q al motorului (calculat în MATLAB/Octave și verificat independent în Python), apoi modelele Simulink cu blocuri Simscape Electrical, rulate automat în GitHub Actions. Imaginea: motorul YM720 desfăcut (randare Blender după cotele din design/motor-ym720/model.mjs).');
 }
 urm(); slideClip('Limita de tensiune: viteza de bază', 'Simulare · modelul PMSM', 'Tensiune', [
   [V(FOR, 'tensiune.V_m', 1), 'V', `V_m = ${V(FOR, 'tensiune.kV', 2)}·U_dc/√3, U_dc = ${V(FOR, 'tensiune.U_dc', 0)} V`, C.cyan],
-  [`${V(FOR, 'tensiune.n_baza_Tmax', 0)}–${V(FOR, 'tensiune.n_baza_T0', 0)}`, 'rot/min', 'viteza de bază pe hartă: la cuplul maxim … în gol (U_dc = 800 V)', C.cyan, 34],
-  [`${f(vRoata(N(FOR, 'tensiune.n_baza_Tmax')), 0)}–${f(vRoata(N(FOR, 'tensiune.n_baza_T0')), 0)}`, 'km/h', `aceeași limită ca viteză a vehiculului (1:${V(FOR, 'tensiune.i', 0)}, r = ${V(FOR, 'tensiune.r', 2)} m)`, C.amber, 34],
+  [`${V(FOR, 'tensiune.n_baza_Mmax', 0)}–${V(FOR, 'tensiune.n_baza_T0', 0)}`, 'rot/min', `turația de bază: la M_max … în gol (U_dc = ${V(FOR, 'tensiune.U_dc_n_baza_Mmax', 0)} V)`, C.cyan, 34],
+  [`${f(vRoata(N(FOR, 'tensiune.n_baza_Mmax')), 0)}–${f(vRoata(N(FOR, 'tensiune.n_baza_T0')), 0)}`, 'km/h', `aceeași limită ca viteză a vehiculului (1:${V(FOR, 'tensiune.i', 0)}, r = ${V(FOR, 'tensiune.r', 2)} m)`, C.amber, 34],
   [V(FOR, 'tensiune.E_vmax', 0), 'V', 'ω_e·ψ la v_max, fără slăbire', C.magenta],
 ], 'Tensiunea indusă crește cu turația; peste viteza de bază curentul nu mai „intră” fără i_d < 0.',
-`Invertorul poate da cel mult V_m = ${V(FOR, 'tensiune.V_m', 1)} V pe fază (vârf), cu rezerva k_V = ${V(FOR, 'tensiune.kV', 2)}. Tensiunea indusă de magneți, ω_e·ψ, crește liniar cu turația, iar la cuplu mare se adaugă căderea ω_e·L_q·i_q: de aceea viteza de bază depinde de cuplu. Pe harta de randament limita este atinsă la ${V(FOR, 'tensiune.n_baza_T0', 0)} rot/min în gol și la ${V(FOR, 'tensiune.n_baza_Tmax', 0)} rot/min la cuplul maxim, adică ${f(vRoata(N(FOR, 'tensiune.n_baza_T0')), 0)} și ${f(vRoata(N(FOR, 'tensiune.n_baza_Tmax')), 0)} km/h; exact intervalul din animație. Dacă vă întreabă de alte valori: ${V(E3, 'caracteristici.n_b.0', 0)} rot/min este viteza de bază la curentul I_max = ${V(E3, 'pmsm.I_FOC', 1)} A (curbele cuplu-turație), iar ${V(E3, 'caracteristici.n_baza_anv', 0)} rot/min este cea de pe anvelopa din catalog, la ${V(E3, 'caracteristici.T_baza_anv', 0)} N·m. La viteza maximă tensiunea indusă ar fi ${V(FOR, 'tensiune.E_vmax', 0)} V, mult peste V_m: fără slăbirea câmpului viteza maximă nu poate fi atinsă.`);
+`Invertorul poate da cel mult V_m = ${V(FOR, 'tensiune.V_m', 1)} V pe fază (vârf), cu rezerva k_V = ${V(FOR, 'tensiune.kV', 2)}. Tensiunea de fază cerută, |v_dq|, crește cu turația: tensiunea indusă de magneți, ω_e·ψ, plus, la cuplu mare, căderea ω_e·L_q·i_q; de aceea turația de bază depinde de cuplu. |v_dq| atinge V_m la ${V(FOR, 'tensiune.n_baza_T0', 0)} rot/min în gol și la ${V(FOR, 'tensiune.n_baza_Mmax', 0)} rot/min la cuplul maxim M_max = ${V(MOT, 'M_max_Nm', 0)} N·m, adică ${f(vRoata(N(FOR, 'tensiune.n_baza_T0')), 0)} și ${f(vRoata(N(FOR, 'tensiune.n_baza_Mmax')), 0)} km/h; exact intervalul din animație. Harta de randament arată ${V(E3, 'harta.n_baza_Tmax', 0)} rot/min la colțul anvelopei din catalog (${V(FOR, 'tensiune.T_colt', 0)} N·m la acea turație), puțin peste. Dacă vă întreabă de alte valori: ${V(E3, 'caracteristici.n_b.0', 0)} rot/min este viteza de bază la curentul I_max = ${V(E3, 'pmsm.I_FOC', 1)} A (curbele cuplu-turație), iar ${V(E3, 'caracteristici.n_baza_anv', 0)} rot/min este cea de pe anvelopa din catalog, la ${V(E3, 'caracteristici.T_baza_anv', 0)} N·m. La viteza maximă tensiunea indusă ar fi ${V(FOR, 'tensiune.E_vmax', 0)} V, mult peste V_m: fără slăbirea câmpului viteza maximă nu poate fi atinsă.`);
 urm(); slideClip('Slăbirea câmpului: i_d negativ', 'Simulare · modelul PMSM', 'Slabire', [
   [V(FOR, 'slabire.id', 0), 'A', `i_d la v_max (i_q = ${V(FOR, 'slabire.iq', 0)} A)`, C.cyan],
   [V(FOR, 'slabire.I', 0), 'A', `|i| ≤ I_max = ${V(FOR, 'slabire.I_FOC', 0)} A`],
   [V(FOR, 'slabire.psi_ef', 4), 'Wb', `flux rezultant (ψ = ${V(FOR, 'slabire.psi', 3)} Wb)`, C.amber],
   [V(FOR, 'slabire.eta', 1, 100), '%', 'randamentul motorului la v_max', C.green],
-], 'v_q = ω_e·(ψ + L_d·i_d) ≤ V_m;  |i| = √(i_d² + i_q²) ≤ I_max.',
-`Curentul negativ pe axa d produce un flux opus magneților: fluxul rezultant scade la ${V(FOR, 'slabire.psi_ef', 4)} Wb, tensiunea rămâne sub V_m și motorul atinge ${V(FOR, 'slabire.n', 0)} rot/min. Prețul: i_d = ${V(FOR, 'slabire.id', 0)} A pentru un cuplu de doar ${V(FOR, 'slabire.T', 1)} N·m, deci pierderi în cupru de ${V(FOR, 'slabire.P_Cu', 0, 1e-3)} kW în loc de ${V(FOR, 'slabire.P_Cu_fara', 1, 1e-3)} kW; în schimb pierderile în fier scad de la ${V(FOR, 'slabire.P_Fe_fara', 1, 1e-3)} la ${V(FOR, 'slabire.P_Fe', 1, 1e-3)} kW. Curentul total, ${V(FOR, 'slabire.I', 0)} A, rămâne sub I_max.`);
+], 'v_q = R_s·i_q + ω_e·(ψ + L_d·i_d),  v_d = R_s·i_d − ω_e·L_q·i_q;  √(v_d² + v_q²) ≤ V_m;  |i| ≤ I_max.',
+`Curentul negativ pe axa d produce un flux opus magneților: fluxul rezultant scade la ${V(FOR, 'slabire.psi_ef', 4)} Wb, tensiunea rămâne sub V_m și motorul atinge ${V(FOR, 'slabire.n', 0)} rot/min. Prețul: i_d = ${V(FOR, 'slabire.id', 0)} A pentru un cuplu de doar ${V(FOR, 'slabire.T', 1)} N·m, deci pierderi în cupru de ${V(FOR, 'slabire.P_Cu', 0, 1e-3)} kW în loc de ${V(FOR, 'slabire.P_Cu_fara', 1, 1e-3)} kW; în schimb pierderile în fier scad de la ${V(FOR, 'slabire.P_Fe_fara', 1, 1e-3)} la ${V(FOR, 'slabire.P_Fe', 1, 1e-3)} kW. Curentul total, ${V(FOR, 'slabire.I', 0)} A, rămâne sub I_max. Verificarea completă a tensiunii la v_max, ca în animație: v_q = ${V(FOR, 'slabire.v_q', 0)} V și v_d = ${V(FOR, 'slabire.v_d', 0)} V (căderea ω_e·L_q·i_q nu se neglijează), deci |v| = ${V(FOR, 'slabire.U', 1)} V, exact la limita V_m = ${V(FOR, 'slabire.V_m', 1)} V a invertorului: punctul de funcționare este pe limita de tensiune.`);
 urm(); slideClip('Pierderile și randamentul', 'Simulare · modelul PMSM', 'Pierderi', [
   [V(E3, `puncte.${PCT_NOM}.eta`, 2, 100), '%', `în punctul nominal (${V(MOT, 'P_n_kW', 0)} kW, ${V(MOT, 'M_n_Nm', 0)} N·m)`, C.green],
   [V(E3, 'harta.eta_max', 2, 100), '%', `maxim, la ${V(E3, 'harta.n_eta_max', 0)} rot/min și ${V(E3, 'harta.T_eta_max', 0)} N·m`, C.green],
@@ -890,11 +965,11 @@ urm(); slideClip('Pierderile și randamentul', 'Simulare · modelul PMSM', 'Pier
 `Pierderile modelului: în cupru R_s·i², în fier după K_H și K_F (histerezis și curenți turbionari), mecanice. În punctul nominal randamentul este ${V(E3, `puncte.${PCT_NOM}.eta`, 2, 100)} %, iar maximul hărții, ${V(E3, 'harta.eta_max', 2, 100)} %, este la ${V(E3, 'harta.n_eta_max', 0)} rot/min și ${V(E3, 'harta.T_eta_max', 0)} N·m. La 50 km/h, cu trei motoare care împart doar ${V(E3, `puncte.${PCT_50}.T`, 1)} N·m fiecare, pierderile în fier și ventilație domină și randamentul cade la ${V(E3, `puncte.${PCT_50}.eta`, 1, 100)} %. Aceasta este cauza principală a rezervei insuficiente de energie din secțiunea 7.`);
 { // Harta de randament + caracteristici
   const s = continut('Harta de randament și caracteristicile cuplu-turație', 'Simulare · modelul PMSM');
-  figura(s, 'etapa3-tema-motor/figuri/c3_harta_randament_pmsm.png', { x: MX, y: 1.55, w: 6.35, h: 4.85 }, `harta de randament, un motor YM720 · viteza de bază ${V(E3, 'harta.n_baza_Tmax', 0)}–${V(E3, 'harta.n_baza_T0', 0)} rot/min`);
+  figura(s, 'etapa3-tema-motor/figuri/c3_harta_randament_pmsm.png', { x: MX, y: 1.55, w: 6.35, h: 4.85 }, `harta de randament, un motor · viteza de bază ${V(E3, 'harta.n_baza_Tmax', 0)} (colțul anvelopei) … ${V(E3, 'harta.n_baza_T0', 0)} rot/min (în gol)`);
   figura(s, 'etapa3-tema-motor/figuri/c3_caracteristici_pmsm.png', { x: 7.15, y: 1.55, w: 5.56, h: 4.85 }, `anvelopa la 800 / 684 / 400 V · n_b = ${V(E3, 'caracteristici.n_b.0', 0)} rot/min la I_max`);
   txt(s, `Curentul: comanda FOC limitează la I_max = M_max/K_t = ${V(E3, 'pmsm.I_FOC', 1)} A; harta și anvelopa din catalog ajung la ${V(E3, 'harta.I_max_harta', 1)} A, pentru că acolo cuplul la ax este M_max și curentul acoperă și pierderile mecanice. Pe anvelopa din catalog slăbirea începe la ${V(E3, 'caracteristici.n_baza_anv', 0)} rot/min.`,
     { x: MX, y: 6.45, w: 12.1, h: 0.45 }, { fontSize: 11, color: C.mute });
-  note(s, `Harta de randament a unui motor, calculată cu modelul d-q pe o grilă de 120 × 120 puncte, în limitele de curent și de tensiune (V_m = ${V(E3, 'pmsm.V_m', 1)} V). Linia portocalie este viteza de bază; la dreapta ei i_d < 0. Viteza de bază depinde de cuplu: ${V(E3, 'harta.n_baza_T0', 0)} rot/min în gol, ${V(E3, 'harta.n_baza_Tmax', 0)} rot/min la cuplul maxim al hărții. Randamentul maxim este ${V(E3, 'harta.eta_max', 2, 100)} %. În dreapta: anvelopa cuplu-turație la trei tensiuni ale circuitului intermediar și curenții de-a lungul anvelopei. La ${V(E3, 'caracteristici.U_dc.0', 0)} V viteza de bază la curentul I_max = ${V(E3, 'pmsm.I_FOC', 1)} A este ${V(E3, 'caracteristici.n_b.0', 0)} rot/min, iar pe anvelopa din catalog (${V(E3, 'caracteristici.T_baza_anv', 0)} N·m la ax) ${V(E3, 'caracteristici.n_baza_anv', 0)} rot/min; la ${V(E3, 'caracteristici.U_dc.1', 0)} V (tensiunea nominală a bateriei, fără DC-DC) ar scădea la ${V(E3, 'caracteristici.n_b.1', 0)} rot/min. De aceea circuitul intermediar se ține la 800 V. Despre curent: comanda FOC limitează la I_max = M_max/K_t = ${V(E3, 'pmsm.I_FOC', 1)} A, iar figurile ajung la ${V(E3, 'harta.I_max_harta', 1)} A (în titlul figurii, rotunjit: ${V(E3, 'harta.I_max_harta', 0)} A), pentru că pe anvelopa din catalog cuplul la ax este M_max și curentul acoperă în plus pierderile mecanice.`);
+  note(s, `Harta de randament a unui motor, calculată cu modelul d-q pe o grilă de 120 × 120 puncte, în limitele de curent și de tensiune (V_m = ${V(E3, 'pmsm.V_m', 1)} V). Linia portocalie este viteza de bază; la dreapta ei i_d < 0. Viteza de bază depinde de cuplu: ${V(E3, 'harta.n_baza_T0', 0)} rot/min în gol, ${V(E3, 'harta.n_baza_Tmax', 0)} rot/min la colțul anvelopei din catalog (la M_max = ${V(MOT, 'M_max_Nm', 0)} N·m: ${V(FOR, 'tensiune.n_baza_Mmax', 0)} rot/min). Randamentul maxim este ${V(E3, 'harta.eta_max', 2, 100)} %. În dreapta: anvelopa cuplu-turație la trei tensiuni ale circuitului intermediar și curenții de-a lungul anvelopei. La ${V(E3, 'caracteristici.U_dc.0', 0)} V viteza de bază la curentul I_max = ${V(E3, 'pmsm.I_FOC', 1)} A este ${V(E3, 'caracteristici.n_b.0', 0)} rot/min, iar pe anvelopa din catalog (${V(E3, 'caracteristici.T_baza_anv', 0)} N·m la ax) ${V(E3, 'caracteristici.n_baza_anv', 0)} rot/min; la ${V(E3, 'caracteristici.U_dc.1', 0)} V (tensiunea nominală a bateriei, fără DC-DC) ar scădea la ${V(E3, 'caracteristici.n_b.1', 0)} rot/min. De aceea circuitul intermediar se ține la 800 V. Despre curent: comanda FOC limitează la I_max = M_max/K_t = ${V(E3, 'pmsm.I_FOC', 1)} A, iar figurile ajung la ${V(E3, 'harta.I_max_harta', 1)} A (în titlul figurii, rotunjit: ${V(E3, 'harta.I_max_harta', 0)} A), pentru că pe anvelopa din catalog cuplul la ax este M_max și curentul acoperă în plus pierderile mecanice.`);
 }
 { // Modelele Simulink + CI
   const s = continut('Patru modele Simulink, rulate automat în GitHub Actions', 'Simulare · Simulink');
@@ -907,21 +982,25 @@ urm(); slideClip('Pierderile și randamentul', 'Simulare · modelul PMSM', 'Pier
   mod.forEach((m, i) => { panou(s, MX, 1.62 + i * 1.12, 5.9, 0.98, m[2]); s.addText([{ text: m[0] + '\n', options: { bold: true, color: C.text, fontSize: 14, fontFace: 'Consolas' } }, { text: m[1], options: { color: C.mute, fontSize: 12 } }], { x: MX + 0.25, y: 1.66 + i * 1.12, w: 5.5, h: 0.9, fontFace: FB, margin: 0, valign: 'middle' }); });
   const pasi = pasiCI();
   const nOK = pasi.filter(p => p.rez === 'success').length;
-  mare(s, 6.95, 1.55, 5.7, `${nOK} / ${pasi.length}`, '', `pași trecuți la ultima rulare (commit ${ciCommit('simscape')}${ciCommit('vehicul') !== ciCommit('simscape') ? ' / ' + ciCommit('vehicul') : ''})`, nOK === pasi.length && pasi.length ? C.green : C.red, 54);
+  mare(s, 6.95, 1.55, 5.7, `${nOK} / ${pasi.length}`, '', 'teste automate trecute la ultima rulare în GitHub Actions', nOK === pasi.length && pasi.length ? C.green : C.red, 54);
+  const commit = `${ciCommit('simscape')}${ciCommit('vehicul') !== ciCommit('simscape') ? ' / ' + ciCommit('vehicul') : ''}`;
   const act = ['simscape', 'vehicul'].map(ciActual);
-  const stare = act.every(a => a === true) ? 'rezultatele corespund fișierelor actuale' : (act.some(a => a === false) ? 'fișierele citite de modele s-au schimbat după rulare: rezultatele sunt „în verificare”' : 'starea față de commitul curent nu a putut fi verificată (simulink/stare_ci.py)');
+  const stare = act.every(a => a === true) ? 'rezultatele corespund fișierelor actuale' : (act.some(a => a === false) ? 'fișierele citite de modele s-au schimbat după rulare: rezultatele sunt „în verificare”' : 'starea față de versiunea curentă a fișierelor nu a putut fi verificată');
   txt(s, stare, { x: 6.95, y: 3.0, w: 5.75, h: 0.5 }, { fontSize: 12, color: act.every(a => a === true) ? C.green : C.amber });
-  tabel(s, ['Flux', 'Pas', 'Rezultat'], pasi.map(p => [p.flux, p.pas, da(p.rez === 'success', 'success', p.rez)]), { x: 6.95, y: 3.5, w: 5.75 }, { colW: [1.6, 2.55, 1.6], rowH: 0.3, size: 11 });
-  note(s, `Modelele Simulink se construiesc din scripturi (nu sunt desenate de mână) și citesc aceleași fișiere de date ca și calculele: parametrii mașinii, ai convertoarelor și ai bateriei. GitHub Actions le construiește și le rulează pe MATLAB R2023b, apoi scrie rezultatele în simulink/rezultate/*.json; un pas eșuează dacă un rezultat iese din toleranță. La ultima rulare: ${nOK} din ${pasi.length} pași trecuți. ${stare[0].toUpperCase() + stare.slice(1)}.`);
+  const FLUX_RO = { simscape: 'acționarea (Simscape)', vehicul: 'vehiculul' };
+  const PAS_RO = { build: 'construire', construire: 'construire', incarcator: 'încărcător', slabire: 'slăbirea câmpului', performanta: 'performanță',
+    pornire: 'pornire', ciclu: 'ciclu de conducere', cicluri: 'cicluri de omologare', autonomie: 'autonomie', tractiune: 'tracțiune' };
+  tabel(s, ['Model', 'Test automat', 'Rezultat'], pasi.map(p => [FLUX_RO[p.flux] || p.flux, PAS_RO[p.pas] || p.pas, da(p.rez === 'success', 'TRECUT', p.rez === 'failure' ? 'EȘUAT' : 'nerulat')]), { x: 6.95, y: 3.5, w: 5.75 }, { colW: [2.05, 2.3, 1.4], rowH: 0.3, size: 11 });
+  note(s, `Modelele Simulink se construiesc din scripturi (nu sunt desenate de mână) și citesc aceleași fișiere de date ca și calculele: parametrii mașinii, ai convertoarelor și ai bateriei. GitHub Actions le construiește și le rulează pe MATLAB R2023b, apoi scrie rezultatele în simulink/rezultate/*.json; un pas eșuează dacă un rezultat iese din toleranță. La ultima rulare (commit ${commit}): ${nOK} din ${pasi.length} pași trecuți (${pasi.map(p => `${p.flux}/${p.pas}: ${p.rez}`).join(', ')}). ${stare[0].toUpperCase() + stare.slice(1)}; starea se verifică cu simulink/stare_ci.py.`);
 }
 { // Pornirea cu PWM real
   const s = continut('Pornirea cu PWM real: curenții urmăresc referința', 'Simulare · Simulink', 'fig');
   mare(s, MX, 1.62, 4.2, `${V(PORN, 'iq_A', 1)}`, 'A', `i_q măsurat (referința: ${V(PORN, 'iq_ref_A', 1)} A)`, C.cyan, 44);
   mare(s, MX, 2.95, 4.2, V(PORN, 'id_A', 1), 'A', 'i_d măsurat (referința: 0 sub viteza de bază)', C.cyan, 44);
-  mare(s, MX, 4.28, 4.2, `${V(PORN, 'Udc_min_V', 0)}–${V(PORN, 'Udc_max_V', 0)}`, 'V', 'circuitul intermediar în timpul pornirii', C.amber, 36);
+  mare(s, MX, 4.28, 4.2, `${V(PORN, 'Udc_min_V', 0)}–${V(PORN, 'Udc_max_V', 0)}`, 'V', etU(N(PORN, 'Udc_max_V'), 'U_dc la pornire') + (peste(N(PORN, 'Udc_max_V')) ? '; remediu: consemn sub U_{dc,max}' : ''), peste(N(PORN, 'Udc_max_V')) ? C.red : C.amber, 36);
   mare(s, MX, 5.5, 4.2, `${V(PORN, 'f_PWM_invertor_Hz', 0, 1e-3)} / ${V(PORN, 'f_PWM_dcdc_Hz', 0, 1e-3)}`, 'kHz', 'PWM invertor / DC-DC, pas de calcul ' + V(PORN, 'Ts_s', 0, 1e6) + ' µs', C.text, 36);
   figura(s, 'simulink/rezultate/pmsm_pornire_pwm.png', { x: 5.0, y: 1.6, w: 7.71, h: 5.35 }, 'cca_tractiune_YM720 · curenții de fază, i_d / i_q, tensiunile');
-  note(s, `Modelul cu comutație reală: invertor SiC trifazat la ${V(PORN, 'f_PWM_invertor_Hz', 0, 1e-3)} kHz, DC-DC la ${V(PORN, 'f_PWM_dcdc_Hz', 0, 1e-3)} kHz, blocul PMSM din Simscape cu parametrii etapei 3, pas de calcul ${V(PORN, 'Ts_s', 0, 1e6)} µs. La pornirea cu cuplu mare, i_q ajunge la ${V(PORN, 'iq_A', 1)} A față de referința ${V(PORN, 'iq_ref_A', 1)} A, iar i_d rămâne aproape de zero (${V(PORN, 'id_A', 1)} A): decuplarea axelor funcționează. Tensiunea circuitului intermediar rămâne între ${V(PORN, 'Udc_min_V', 0)} și ${V(PORN, 'Udc_max_V', 0)} V.`);
+  note(s, `Modelul cu comutație reală: invertor SiC trifazat la ${V(PORN, 'f_PWM_invertor_Hz', 0, 1e-3)} kHz, DC-DC la ${V(PORN, 'f_PWM_dcdc_Hz', 0, 1e-3)} kHz, blocul PMSM din Simscape cu parametrii etapei 3, pas de calcul ${V(PORN, 'Ts_s', 0, 1e6)} µs. La pornirea cu cuplu mare, i_q ajunge la ${V(PORN, 'iq_A', 1)} A față de referința ${V(PORN, 'iq_ref_A', 1)} A, iar i_d rămâne aproape de zero (${V(PORN, 'id_A', 1)} A): decuplarea axelor funcționează. Tensiunea circuitului intermediar rămâne între ${V(PORN, 'Udc_min_V', 0)} și ${V(PORN, 'Udc_max_V', 0)} V. ${verUt(N(PORN, 'Udc_max_V'))}`);
 }
 { // Slăbirea câmpului în Simscape (panourile curenți și tensiuni ale figurii)
   const s = continut('Slăbirea câmpului în Simscape: rampa de viteză', 'Simulare · Simulink', 'fig');
@@ -929,19 +1008,21 @@ urm(); slideClip('Pierderile și randamentul', 'Simulare · modelul PMSM', 'Pier
   const uMax = N(SLB, 'Udc_max_V'), uMot = N(MOT, 'U_dc_max_V');
   mare(s, MX, 1.62, 4.2, V(SLB, 'v_max_kmh', 1), 'km/h', 'atins pe rampa de viteză impusă', C.cyan, 40);
   mare(s, MX, 2.85, 4.2, V(SLB, 'id_min_A', 0), 'A', `i_d minim; |i| ≤ ${V(SLB, 'i_max_A', 0)} A din I_max = ${V(SLB, 'Imax_A', 0)} A`, C.cyan, 40);
-  mare(s, MX, 4.08, 4.2, `${V(SLB, 'Udc_min_V', 0)}…${V(SLB, 'Udc_max_V', 0)}`, 'V', `U_dc: vârf cu ${f(op((a, b) => (a / b - 1) * 100, uMax, uMot), 1)} % peste ${f(uMot)} V, tensiunea maximă a motorului`, C.amber, 34);
-  txt(s, `În zona de slăbire curenții și U_dc oscilează, tot mai tare până la capătul rampei. Testul trece (criteriul: ${crit}), dar oscilația și vârful de tensiune sunt reale: reglarea DC-DC-ului trebuie îmbunătățită.`,
-    { x: MX, y: 5.35, w: 4.2, h: 1.45 }, { fontSize: 12.5, color: C.soft });
+  mare(s, MX, 4.08, 4.2, `${V(SLB, 'Udc_min_V', 0)}…${V(SLB, 'Udc_max_V', 0)}`, 'V', `U_dc: vârf cu ${f(op((a, b) => (a / b - 1) * 100, uMax, uMot), 1)} % peste ${f(uMot)} V, tensiunea maximă a motorului`, peste(uMax) ? C.red : C.amber, 34);
+  txt(s, `Curenții și U_dc oscilează tot mai tare până la capătul rampei. Testul trece (criteriul: ${crit}), dar vârful iese din domeniul motorului; și pornirea (${V(PORN, 'Udc_max_V', 0)} V) și ciclul (${V(CIC, 'Udc_range_V.1', 0)} V) trec de ${f(uMot)} V, pentru că consemnul este chiar U_{dc,max}. Remediu: consemn sub U_{dc,max} sau un motor pentru peste ${f(uMot)} V.`,
+    { x: MX, y: 5.3, w: 4.2, h: 1.6 }, { fontSize: 11.5, color: C.soft });
   figura(s, 'simulink/rezultate/pmsm_slabire_camp.png', { x: 5.0, y: 1.55, w: 7.71, h: 5.3 }, 'curenții i_d, i_q, |i| și tensiunile U_dc, U_bat (panourile 2 și 3 ale figurii), motorul din față', { panouri: '2-3' });
-  note(s, `Modelul cu valori medii accelerează pe o rampă de viteză impusă, mai rapidă decât poate vehiculul, până la ${V(SLB, 'v_max_kmh', 1)} km/h. Peste viteza de bază comanda produce i_d negativ, până la ${V(SLB, 'id_min_A', 0)} A, iar curentul total rămâne ${V(SLB, 'i_max_A', 0)} A, sub I_max = ${V(SLB, 'Imax_A', 0)} A. Spunem deschis ce se vede în figură: în zona de slăbire curenții, tensiunea circuitului intermediar și curentul bateriei oscilează, cu amplitudine crescătoare, iar U_dc ajunge la ${V(SLB, 'Udc_max_V', 1)} V, cu ${f(op((a, b) => (a / b - 1) * 100, uMax, uMot), 1)} % peste tensiunea maximă a motorului (${f(uMot)} V, motor_ales.json). Testul trece pentru că criteriul lui de tensiune este ${crit}, dar vârful iese din domeniul motorului. Cauza cea mai probabilă este bucla de tensiune a DC-DC-ului, prea lentă la puterea mare; remediile notate în simulink/README.md sunt o buclă de tensiune DC-DC mai rapidă sau limitarea puterii recuperate. Căderea bruscă a curenților de la sfârșit nu este un colaps: vehiculul a ajuns la referința de viteză, iar regulatorul de viteză reduce cuplul la cel de croazieră. Testul acoperă numai începutul zonei de slăbire; slăbirea adâncă, până la viteza maximă, este verificată cu modelul d-q al etapei 3.`);
+  note(s, `Modelul cu valori medii accelerează pe o rampă de viteză impusă, mai rapidă decât poate vehiculul, până la ${V(SLB, 'v_max_kmh', 1)} km/h. Peste viteza de bază comanda produce i_d negativ, până la ${V(SLB, 'id_min_A', 0)} A, iar curentul total rămâne ${V(SLB, 'i_max_A', 0)} A, sub I_max = ${V(SLB, 'Imax_A', 0)} A. Spunem deschis ce se vede în figură: în zona de slăbire curenții, tensiunea circuitului intermediar și curentul bateriei oscilează, cu amplitudine crescătoare, iar U_dc ajunge la ${V(SLB, 'Udc_max_V', 1)} V, cu ${f(op((a, b) => (a / b - 1) * 100, uMax, uMot), 1)} % peste tensiunea maximă a motorului (${f(uMot)} V, motor_ales.json). Testul trece pentru că criteriul lui de tensiune este ${crit}, dar vârful iese din domeniul motorului. Cauza cea mai probabilă este bucla de tensiune a DC-DC-ului, prea lentă la puterea mare; o buclă de tensiune DC-DC mai rapidă sau limitarea puterii recuperate (simulink/README.md) doar micșorează vârful. ${verUt(uMax)} Căderea bruscă a curenților de la sfârșit nu este un colaps: vehiculul a ajuns la referința de viteză, iar regulatorul de viteză reduce cuplul la cel de croazieră. Testul acoperă numai începutul zonei de slăbire; slăbirea adâncă, până la viteza maximă, este verificată cu modelul d-q al etapei 3.`);
 }
 { // Ciclul P3 scurtat în Simscape (panourile viteză, tensiuni, curentul pe celulă)
   const s = continut('Ciclul P3 scurtat în Simscape: frânarea recuperativă', 'Simulare · Simulink', 'fig');
-  mare(s, MX, 1.62, 4.2, `${V(CIC, 'Udc_range_V.0', 1)}…${V(CIC, 'Udc_range_V.1', 1)}`, 'V', 'U_dc pe ciclul P3 scurtat', C.amber, 34);
+  mare(s, MX, 1.62, 4.2, `${V(CIC, 'Udc_range_V.0', 1)}…${V(CIC, 'Udc_range_V.1', 1)}`, 'V', etU(N(CIC, 'Udc_range_V.1'), 'U_dc pe ciclul P3 scurtat'), peste(N(CIC, 'Udc_range_V.1')) ? C.red : C.amber, 34);
+  if (peste(N(CIC, 'Udc_range_V.1'))) txt(s, `Consemnul bus-ului, ${V(E4, 'dcdc.U_dc', 0)} V, este chiar U_{dc,max} al motorului: orice supracreștere la frânare iese din domeniul lui. Remediu: consemn sub U_{dc,max} (de exemplu ${f(U_REF(), 0)} V) sau un motor pentru peste ${f(U_MOT(), 0)} V (secțiunea 8).`,
+    { x: MX, y: 5.35, w: 4.2, h: 1.5 }, { fontSize: 12, color: C.soft });
   mare(s, MX, 2.85, 4.2, `${V(CIC, 'Icel_range_A.0', 1)}…${V(CIC, 'Icel_range_A.1', 1)}`, 'A', `curentul pe celulă, frânare … accelerare (limita: ${V(CEL, 'I_max_cont', 0)} A)`, C.green, 34);
   mare(s, MX, 4.08, 4.2, V(CIC, 'charge_during_braking_Wh', 1), 'Wh', 'întorși în baterie la frânare', C.green, 40);
   figura(s, 'simulink/rezultate/pmsm_ciclu.png', { x: 5.0, y: 1.55, w: 7.71, h: 5.3 }, 'viteza, tensiunile U_dc și U_bat, curentul pe celulă (panourile 1–3 ale figurii)', { panouri: '1-3' });
-  note(s, `Ciclul P3 scurtat, pe modelul cu valori medii: accelerare la 50 km/h, palier, frânare recuperativă. Tensiunea circuitului intermediar rămâne între ${V(CIC, 'Udc_range_V.0', 1)} și ${V(CIC, 'Udc_range_V.1', 1)} V, curentul pe celulă între ${V(CIC, 'Icel_range_A.0', 1)} și ${V(CIC, 'Icel_range_A.1', 1)} A; la frânare se întorc în baterie ${V(CIC, 'charge_during_braking_Wh', 1)} Wh. Figura completă (simulink/rezultate/pmsm_ciclu.png) are încă două panouri: cuplurile și curenții i_d, i_q.`);
+  note(s, `Ciclul P3 scurtat, pe modelul cu valori medii: accelerare la 50 km/h, palier, frânare recuperativă. Tensiunea circuitului intermediar rămâne între ${V(CIC, 'Udc_range_V.0', 1)} și ${V(CIC, 'Udc_range_V.1', 1)} V, curentul pe celulă între ${V(CIC, 'Icel_range_A.0', 1)} și ${V(CIC, 'Icel_range_A.1', 1)} A; la frânare se întorc în baterie ${V(CIC, 'charge_during_braking_Wh', 1)} Wh. ${verUt(N(CIC, 'Udc_range_V.1'))} Figura completă (simulink/rezultate/pmsm_ciclu.png) are încă două panouri: cuplurile și curenții i_d, i_q.`);
 }
 
 // ================================================================== 7. REZULTATE
@@ -955,11 +1036,11 @@ urm(); slideClip('Pierderile și randamentul', 'Simulare · modelul PMSM', 'Pier
   mare(s, MX, 1.62, 4.2, V(VP, 't_0_100_s.0', 2), 's', `0–100 km/h pe drum orizontal (calcul P2: ${V(E2, 'medie.p2.ta', 2)} s)`, C.cyan, 54);
   mare(s, MX, 3.05, 4.2, V(VP, 'v_max_kmh.0', 1), 'km/h', `viteza maximă (tema: ${V(E2, 'medie.date.vmax', 1, 3.6)} km/h)`, C.cyan, 54);
   mare(s, MX, 4.48, 2.0, V(VP, 'a_max_ms2.0', 2), 'm/s²', 'a_max', C.amber, 32);
-  mare(s, MX + 2.15, 4.48, 2.1, V(VP, 'panta_maxima_pct', 1), '%', 'panta maximă la pornire', C.amber, 32);
+  mare(s, MX + 2.15, 4.48, 2.1, V(VP, 'panta_maxima_pct', 1), '%', 'panta maximă la pornire (calcul analitic, limita de aderență)', C.amber, 32);
   mare(s, MX, 5.6, 2.0, V(VC, 'FTP75.consum_Wh_km', 1), 'Wh/km', 'consum FTP75', C.green, 32);
   mare(s, MX + 2.15, 5.6, 2.1, V(VC, 'FTP75.recuperare_pct', 1), '%', 'energie recuperată pe FTP75', C.green, 32);
   figura(s, 'simulink/rezultate/vehicul_performanta.png', { x: 5.0, y: 1.6, w: 7.71, h: 5.35 }, 'accelerare la maxim pe pante 0–30 % · viteza maximă pe fiecare pantă');
-  note(s, `Modelul la nivel de vehicul folosește harta de cuplu și de pierderi a motoarelor, bateria și convertoarele, cu aceleași date. Pe drum orizontal: 0–100 km/h în ${V(VP, 't_0_100_s.0', 2)} s, limitat de aderență ca în calculul P2 (${V(E2, 'medie.p2.ta', 2)} s; diferența vine din inerția rotoarelor), viteza maximă ${V(VP, 'v_max_kmh.0', 1)} km/h, peste cerința temei. Pe o pantă de 30 % accelerarea 0–100 durează ${V(VP, 't_0_100_s.6', 2)} s. Pe ciclul urban FTP75 consumul este ${V(VC, 'FTP75.consum_Wh_km', 1)} Wh/km, iar frânarea recuperativă întoarce ${V(VC, 'FTP75.recuperare_pct', 1)} % din energie.`);
+  note(s, `Modelul la nivel de vehicul folosește harta de cuplu și de pierderi a motoarelor, bateria și convertoarele, cu aceleași date. Pe drum orizontal: 0–100 km/h în ${V(VP, 't_0_100_s.0', 2)} s, limitat de aderență ca în calculul P2 (${V(E2, 'medie.p2.ta', 2)} s; diferența vine din inerția rotoarelor), viteza maximă ${V(VP, 'v_max_kmh.0', 1)} km/h, peste cerința temei. Pe o pantă de 30 % accelerarea 0–100 durează ${V(VP, 't_0_100_s.6', 2)} s. Pe ciclul urban FTP75 consumul este ${V(VC, 'FTP75.consum_Wh_km', 1)} Wh/km, iar frânarea recuperativă întoarce ${V(VC, 'FTP75.recuperare_pct', 1)} % din energie; autonomia estimată pe FTP75 este ${V(VC, 'FTP75.autonomie_estimata_km', 0)} km, cu ${V(VC, 'FTP75.energie_utila_kWh', 1)} kWh utilizabili (${f(op((a, b) => a / b * 100, N(VC, 'FTP75.energie_utila_kWh'), N(E2, 'medie.baterie.W_real_kWh')), 0)} % din ${V(E2, 'medie.baterie.W_real_kWh', 1)} kWh). Panta maximă la pornire, ${V(VP, 'panta_maxima_pct', 1)} %, este calculul analitic al limitei de aderență, nu o simulare.`);
 }
 { // Energia pe P3 — cerința neîndeplinită
   const s = continut(`Rezerva de energie: cerința de ${V(E2, 'constante.rezerva', 0, 100)} % NU este îndeplinită`, 'Rezultate · ciclul P3 complet', 'fig');
@@ -972,13 +1053,13 @@ urm(); slideClip('Pierderile și randamentul', 'Simulare · modelul PMSM', 'Pier
   txt(s, `${V(VA, 'energie_kWh', 1)} kWh consumați (${V(VA, 'consum_Wh_km', 1)} Wh/km) cu 3 motoare · ${V(VA, 'un_motor.energie_kWh', 1)} kWh (${V(VA, 'un_motor.consum_Wh_km', 1)} Wh/km) cu unul`, { x: 5.0, y: 6.4, w: 7.71, h: 0.45 }, { fontSize: 12, color: C.mute, align: 'center' });
   note(s, `Aceasta este cerința de proiectare pe care NU o îndeplinim și o spunem deschis. Pe ciclul P3 complet, ${V(VA, 'distanta_km', 1)} km la 50 km/h, modelul de vehicul lasă în baterie ${f(r3, 1)} % din energie cu toate cele trei motoare cuplate (SOC ${V(VA, 'soc_final', 1, 100)} %). Cu motoarele nefolosite decuplate (o soluție folosită de unele vehicule electrice de performanță cu mai multe motoare), rămân ${f(r1, 1)} % (SOC ${V(VA, 'un_motor.soc_final', 1, 100)} %): mult mai bine, dar tot sub ${f(rc, 0)} %. Calculul static al etapei 3 (fără consum auxiliar) dădea ${V(E3, `palier.${PAL3}.rezerva`, 1, 100)} % și ${V(E3, `palier.${PAL1}.rezerva`, 1, 100)} %; modelul de vehicul include consumul auxiliar și este mai sever. Cauza este pe slide-ul următor.`);
 }
-urm(); slideClip('De ce: la 50 km/h, trei motoare mari mai mult încălzesc decât trag', 'Rezultate · ciclul P3 complet', 'Autonomie', [
+urm(); slideClip('De ce: la 50 km/h, trei motoare mari pierd aproape o treime din putere în mers în gol', 'Rezultate · ciclul P3 complet', 'Autonomie', [
   [V(E3, `palier.${PAL3}.T_motor`, 1), 'N·m', `pe motor cu 3 motoare: η_motor = ${V(E3, `palier.${PAL3}.eta_motor`, 1, 100)} %`, C.magenta],
   [V(E3, `palier.${PAL1}.T_motor`, 1), 'N·m', `cu un singur motor activ: η_motor = ${V(E3, `palier.${PAL1}.eta_motor`, 1, 100)} %`, C.green],
   [`${V(E3, `palier.${PAL3}.P_pierderi`, 0)} → ${V(E3, `palier.${PAL1}.P_pierderi`, 0)}`, 'W', 'pierderile motoarelor pe palier, 3 → 1 motor', C.amber, 32],
-  [V(E3, 'tema.cota_rec', 1, 100), '%', `din forța de frânare preluată electric (T_rec = ${V(E3, 'tema.T_rec_max', 1)} N·m)`, C.cyan],
+  [V(E3, 'tema.cota_rec', 1, 100), '%', `din forța de frânare preluată electric (generator: față ${V(FOR, 'autonomie.T_gen_fata', 0)} · spate ${V(FOR, 'autonomie.T_gen_spate', 0)} N·m)`, C.cyan],
 ], 'Pierderile de mers în gol (fier + ventilație) nu depind de cuplu: decuplarea motoarelor nefolosite le elimină.',
-`Pe palierul de 50 km/h fiecare din cele trei motoare dă doar ${V(E3, `palier.${PAL3}.T_motor`, 1)} N·m, la un randament de ${V(E3, `palier.${PAL3}.eta_motor`, 1, 100)} %: pierderile în fier și ventilație, aproape independente de cuplu, domină. Cu un singur motor activ cuplul pe motor se triplează, randamentul urcă la ${V(E3, `palier.${PAL1}.eta_motor`, 1, 100)} %, iar pierderile scad de la ${V(E3, `palier.${PAL3}.P_pierderi`, 0)} la ${V(E3, `palier.${PAL1}.P_pierderi`, 0)} W. La frânare, aderența pe punți limitează partea preluată electric la ${V(E3, 'tema.cota_rec', 1, 100)} % din forță; restul merge în frânele mecanice. Animația „Autonomie” arată exact acest bilanț.`);
+`Pe palierul de 50 km/h fiecare din cele trei motoare dă doar ${V(E3, `palier.${PAL3}.T_motor`, 1)} N·m, la un randament de ${V(E3, `palier.${PAL3}.eta_motor`, 1, 100)} %: pierderile în fier și ventilație, aproape independente de cuplu, domină. Cu un singur motor activ cuplul pe motor se triplează, randamentul urcă la ${V(E3, `palier.${PAL1}.eta_motor`, 1, 100)} %, iar pierderile scad de la ${V(E3, `palier.${PAL3}.P_pierderi`, 0)} la ${V(E3, `palier.${PAL1}.P_pierderi`, 0)} W. La frânare motoarele preiau ${V(E3, 'tema.cota_rec', 1, 100)} % din forță: pe puntea față limita este cuplul motorului (${V(FOR, 'autonomie.F_fata_fr', 1, 1e-3)} kN din ${V(FOR, 'autonomie.F_fata_aderenta', 1, 1e-3)} kN permiși de aderență, ${V(FOR, 'autonomie.T_gen_fata', 0)} N·m generator), pe puntea spate aderența (${V(FOR, 'autonomie.F_spate_fr', 1, 1e-3)} kN, ${V(FOR, 'autonomie.T_gen_spate', 0)} N·m pe fiecare motor); restul merge în frânele mecanice. Animația „Autonomie” arată acest bilanț și rezerva de energie calculată exact, cu tensiunea de circuit deschis: f_E = ∫₀^SOC OCV dq / ∫₀¹ OCV dq = ${V(FOR, 'autonomie.trei.E_rest_kWh', 2)} / ${V(FOR, 'autonomie.E_tot_ocv_kWh', 2)} kWh = ${V(FOR, 'autonomie.trei.E_rest', 1, 100)} % cu 3 motoare și ${V(FOR, 'autonomie.unul.E_rest_kWh', 2)} / ${V(FOR, 'autonomie.E_tot_ocv_kWh', 2)} kWh = ${V(FOR, 'autonomie.unul.E_rest', 1, 100)} % cu motoarele nefolosite decuplate, față de ${V(FOR, 'autonomie.rezerva_ceruta', 0, 100)} % cerut.`);
 { // Respectarea temei
   const s = continut('Respectarea temei de proiectare', 'Rezultate');
   const t100 = N(VP, 't_0_100_s.0'), ta = N(E2, 'medie.p2.ta'), vmx = N(VP, 'v_max_kmh.0'), vt = op(x => x * 3.6, N(E2, 'medie.date.vmax'));
@@ -989,9 +1070,11 @@ urm(); slideClip('De ce: la 50 km/h, trei motoare mari mai mult încălzesc dec�
   const tolAcc = dinText('simulink/README.md', /t 0–100 − [\d,]+ s \(P2\)\\\| < ([\d,]+) s/);
   const p3lo = dinText('simulink/README.md', /✓ (\d+) < distanța < \d+ km/), p3hi = dinText('simulink/README.md', /✓ \d+ < distanța < (\d+) km/);
   const dAcc = op((a, b) => (a / b - 1) * 100, t100, ta);
+  const uPk = [N(PORN, 'Udc_max_V'), N(CIC, 'Udc_range_V.1'), N(SLB, 'Udc_max_V')];
   tabel(s, ['Cerință', 'Țintă (toleranța testului)', 'Obținut', 'Respectat'], [
     ['Viteza maximă', `≥ ${f(vt, 1)} km/h`, `${f(vmx, 1)} km/h (modelul de vehicul)`, da(op((a, b) => a >= b, vmx, vt))],
-    ['Accelerarea 0–100 km/h', `${f(ta, 2)} s ± ${f(tolAcc, 1)} s (aderență)`, `${f(t100, 2)} s: ${dAcc >= 0 ? '+' : ''}${f(dAcc, 1)} %, inerția rotoarelor`, da(op((a, b, t) => Math.abs(a - b) < t, t100, ta, tolAcc))],
+    ['Accelerarea 0–100 km/h (µ_a, P2)', `${f(ta, 2)} s ± ${f(tolAcc, 1)} s`, `${f(t100, 2)} s: ${dAcc >= 0 ? '+' : ''}${f(dAcc, 1)} %, inerția rotoarelor`, da(op((a, b, t) => Math.abs(a - b) < t, t100, ta, tolAcc))],
+    ['0–100 km/h declarat (media)', `${V(E2, 'medie.p2.ta_doc', 2)} s`, `${f(t100, 2)} s (ar cere µ = ${V(E2, 'medie.p2.mu_necesar', 2)})`, da(op((a, b) => a <= b, t100, N(E2, 'medie.p2.ta_doc')))],
     ['Puterea maximă la ax', `≥ ${V(E3, 'tema.P_nec_max', 1, 1e-3)} kW`, `${f(nM)} × ${V(MOT, 'P_max_kW', 0)} kW (folosiți ${f(op((a, b) => a * b / 1000, nM, N(E3, 'tema.P_lim_motor')), 1)} kW)`, da(N(E3, 'tema.ok_P_max'))],
     ['Puterea nominală', `≥ ${V(E3, 'tema.P_nec_n', 1, 1e-3)} kW`, `${f(nM)} × ${V(MOT, 'P_n_kW', 0)} kW`, da(N(E3, 'tema.ok_P_n'))],
     ['Cuplul la roți', `≥ ${V(E3, 'tema.M_rmax', 0)} N·m`, `${V(E3, 'tema.M_roti_disp', 0)} N·m`, da(N(E3, 'tema.ok_M_roti'))],
@@ -1001,10 +1084,11 @@ urm(); slideClip('De ce: la 50 km/h, trei motoare mari mai mult încălzesc dec�
     ['Ciclul P3 complet', `${V(E2, 'medie.date.autonomie', 2, 1e-3)} km (${f(p3lo)}…${f(p3hi)} km)`, `${V(VA, 'distanta_km', 2)} km parcurși`, da(op((a, lo, hi) => a > lo && a < hi, N(VA, 'distanta_km'), p3lo, p3hi))],
     ['Rezerva de energie, 3 motoare', `≥ ${f(rc, 0)} %`, `${f(r3, 1)} %`, da(op((a, b) => a >= b, r3, rc))],
     ['Rezerva, motoare nefolosite decuplate', `≥ ${f(rc, 0)} %`, `${f(r1, 1)} %`, da(op((a, b) => a >= b, r1, rc))],
-    ['Frânarea recuperativă', 'toată forța de frânare', `${V(E3, 'tema.cota_rec', 1, 100)} % din forță`, da(N(E3, 'tema.ok_frana'), 'DA', 'parțial')],
+    ['Frânarea recuperativă', 'toată forța de frânare', `${V(E3, 'tema.cota_rec', 1, 100)} % din forță`, da(N(E3, 'tema.ok_frana'))],
     ['Modulul SiC, rezervă 20 % la M_max', `≤ ${f(lim, 0)} A`, `${V(E4, 'invertor.I_varf_tranz_Mmax', 1)} A (I_D = ${V(E4, 'invertor.I_D', 0)} A)`, da(N(E4, 'invertor.ok_I_Mmax_rezerva'))],
-  ], { x: MX, y: 1.55, w: 12.1 }, { colW: [3.45, 2.45, 4.6, 1.6], rowH: 0.375, size: 12.5 });
-  note(s, `Fiecare cerință a temei comparată cu rezultatul; unde rezultatul nu atinge exact ținta, coloana Țintă arată toleranța testului Simulink din GitHub Actions. Accelerarea: ${f(t100, 2)} s față de ${f(ta, 2)} s din calculul P2, adică ${dAcc >= 0 ? '+' : ''}${f(dAcc, 1)} %, din cauza inerției rotoarelor; testul admite ± ${f(tolAcc, 1)} s. Ciclul P3: ${V(VA, 'distanta_km', 2)} km parcurși din ${V(E2, 'medie.date.autonomie', 2, 1e-3)} km, în intervalul ${f(p3lo)}…${f(p3hi)} km al testului. Performanțele (viteza maximă, accelerarea) vin din modelul de vehicul; puterile, cuplul, turația și bateria din alegerea componentelor. Trei verificări au rezultatul NU sau parțial și le asumăm: rezerva de energie de ${f(rc, 0)} % pe ciclul P3 (${f(r3, 1)} % cu trei motoare, ${f(r1, 1)} % cu motoarele nefolosite decuplate), frânarea recuperativă care preia ${V(E3, 'tema.cota_rec', 1, 100)} % din forța de frânare și modulul SiC, care la cuplul maxim lucrează peste rezerva de 20 % pe care ne-am impus-o. Lista completă a verificărilor este în docs/VERIFICARE_COMPLETA.md.`);
+    ['U_dc în testele Simscape', `≤ ${f(U_MOT(), 0)} V (U_{dc,max} motor)`, `${uPk.map(u => f(u, 0)).join(' / ')} V (pornire / ciclu / slăbire)`, da(uPk.every(def) ? uPk.every(u => !peste(u)) : undefined)],
+  ], { x: MX, y: 1.5, w: 12.1 }, { colW: [3.45, 2.6, 4.45, 1.6], rowH: 0.335, size: 11.5 });
+  note(s, `Fiecare cerință a temei comparată cu rezultatul; unde rezultatul nu atinge exact ținta, coloana Țintă arată toleranța testului Simulink din GitHub Actions. Accelerarea: ${f(t100, 2)} s față de ${f(ta, 2)} s din calculul P2, adică ${dAcc >= 0 ? '+' : ''}${f(dAcc, 1)} %, din cauza inerției rotoarelor; testul automat admite ± ${f(tolAcc, 1)} s față de P2 (simulink/README.md), singura toleranță folosită. Valoarea declarată de producători, ${V(E2, 'medie.p2.ta_doc', 2)} s, nu este atinsă: ar cere µ = ${V(E2, 'medie.p2.mu_necesar', 2)}. Ciclul P3: ${V(VA, 'distanta_km', 2)} km parcurși din ${V(E2, 'medie.date.autonomie', 2, 1e-3)} km, în intervalul ${f(p3lo)}…${f(p3hi)} km al testului. Performanțele (viteza maximă, accelerarea) vin din modelul de vehicul; puterile, cuplul, turația și bateria din alegerea componentelor. Verificările cu rezultatul NU le asumăm: 0–100 declarat; rezerva de energie de ${f(rc, 0)} % pe ciclul P3 (${f(r3, 1)} % cu trei motoare, ${f(r1, 1)} % cu motoarele nefolosite decuplate); frânarea recuperativă, care preia ${V(E3, 'tema.cota_rec', 1, 100)} % din forța de frânare (față: cuplul motorului, spate: aderența); modulul SiC, care la cuplul maxim lucrează peste rezerva de 20 % pe care ne-am impus-o; tensiunea bus-ului, care în toate cele trei teste Simscape trece de ${f(U_MOT(), 0)} V (${uPk.map(u => f(u, 0)).join(' / ')} V), pentru că consemnul de ${V(E4, 'dcdc.U_dc', 0)} V este chiar U_dc,max al motorului. Lista completă a verificărilor este în docs/VERIFICARE_COMPLETA.md.`);
 }
 { // Verificarea
   const s = continut('Cât de mult ne putem baza pe rezultate', 'Rezultate · verificare');
@@ -1018,10 +1102,10 @@ urm(); slideClip('De ce: la 50 km/h, trei motoare mari mai mult încălzesc dec�
   puncte(s, [
     ['Două implementări independente:', 'fiecare calcul al etapelor 2–4 este scris în MATLAB/Octave și în Python; valorile se compară cu toleranța relativă 10^{−6}.'],
     ['Modelele Simulink citesc aceleași fișiere', 'ca și calculele: nicio valoare nu este copiată de mână; GitHub Actions le construiește și le rulează pe MATLAB R2023b.'],
-    ['Prezentarea, raportul și animațiile', 'citesc la generare aceleași fișiere de rezultate (acest fișier: prezentare/genereaza_prezentare.js).'],
-    ['Limitele asumate:', 'parametrii PMSM nepublicați de YASA (p, ψ, L_d, L_q) sunt ipoteze (etapa3-tema-motor/date/ipoteze_masina.json).'],
+    ['Prezentarea, raportul și animațiile', 'citesc la generare aceleași fișiere de rezultate; nicio cifră nu este scrisă de mână.'],
+    ['Limitele asumate:', 'parametrii PMSM nepublicați de YASA (p, ψ, L_d, L_q) sunt ipoteze, calibrate pe catalog.'],
   ], { x: MX, y: 4.15, w: 12.1, h: 2.7 }, { size: 14, gap: 7 });
-  note(s, `Cum am verificat. Calculele etapelor 2, 3 și 4 sunt scrise de două ori, în MATLAB/Octave și în Python; la generarea acestei prezentări am comparat din nou toate mărimile numerice ale celor două fișiere de rezultate: ${P.map(p => `${p[0]}: ${p[1] ? f(p[1].nr) + ' mărimi, ' + f(p[1].dif) + ' diferențe' : '—'}`).join('; ')}. Modelele Simulink rulează automat în GitHub Actions. Limita principală: YASA nu publică parametrii electrici ai motorului, așa că numărul de perechi de poli, fluxul magneților și inductanțele sunt ipoteze, calibrate pe datele din catalog (randamentul nominal, cuplul, turația de colț).`);
+  note(s, `Cum am verificat. Calculele etapelor 2, 3 și 4 sunt scrise de două ori, în MATLAB/Octave și în Python; la generarea acestei prezentări am comparat din nou toate mărimile numerice ale celor două fișiere de rezultate: ${P.map(p => `${p[0]}: ${p[1] ? f(p[1].nr) + ' mărimi, ' + f(p[1].dif) + ' diferențe' : '—'}`).join('; ')}. Modelele Simulink rulează automat în GitHub Actions. Limita principală: YASA nu publică parametrii electrici ai motorului, așa că numărul de perechi de poli, fluxul magneților și inductanțele sunt ipoteze, calibrate pe datele din catalog (randamentul nominal, cuplul, turația de colț); ele sunt în etapa3-tema-motor/date/ipoteze_masina.json. Această prezentare este generată de prezentare/genereaza_prezentare.js.`);
 }
 
 // ================================================================== 8. OPTIMIZĂRI ȘI CONCLUZII
@@ -1036,10 +1120,10 @@ urm(); slideClip('De ce: la 50 km/h, trei motoare mari mai mult încălzesc dec�
   const lim = op((a, b) => a * b, N(E4, 'invertor.I_D'), N(E4, 'invertor.rezerva'));
   const items = [
     ['Decuplarea motoarelor nefolosite', C.green, `Energia rămasă urcă de la ${f(r3, 1)} % la ${f(r1, 1)} %. Pentru ${f(rc, 0)} % mai lipsesc ${f(op((a, b) => a - b, rc, r1), 1)} puncte: consum auxiliar mai mic sau câteva ramuri în plus în pachet.`],
-    ['Motor mai mic pe puntea față', C.cyan, `La 50 km/h un motor dă ${V(E3, `palier.${PAL1}.T_motor`, 1)} N·m din ${V(MOT, 'M_max_Nm', 0)}. Un motor de croazieră cu pierderi de mers în gol mai mici ar urca η de la ${V(E3, `palier.${PAL1}.eta_motor`, 1, 100)} %.`],
-    ['Aderența', C.amber, `Cu µ_a = ${V(E2, 'constante.mu_a', 1)}: 0–100 în ${V(E2, 'medie.p2.ta', 2)} s. Valoarea declarată (${V(E2, 'medie.p2.ta_doc', 2)} s) cere µ ≈ ${V(E2, 'medie.p2.mu_necesar', 2)}: anvelope de performanță, aceleași motoare.`],
-    ['Modulul SiC', C.magenta, `${V(E4, 'invertor.I_varf_tranz_Mmax', 1)} A la M_max, peste rezerva de 20 % (${f(lim, 0)} A): module în paralel sau limitarea cuplului de vârf.`],
-    ['Frânarea recuperativă', C.cyan, `Preia ${V(E3, 'tema.cota_rec', 1, 100)} % din forță, limitată de aderența pe punți (T_rec = ${V(E3, 'tema.T_rec_max', 1)} N·m pe motor). Repartiția de frânare față/spate poate fi optimizată.`],
+    ['Pierderi în fier mai mici la cuplu mic', C.cyan, `La 50 km/h un motor dă ${V(E3, `palier.${PAL1}.T_motor`, 1)} N·m din ${V(MOT, 'M_max_Nm', 0)}, cu η = ${V(E3, `palier.${PAL1}.eta_motor`, 1, 100)} %. Tole mai subțiri pe motorul față ridică η; un motor față mai mic nu, pentru că el limitează deja frânarea recuperativă.`],
+    ['Aderența', C.amber, `Cu µ_a = ${V(E2, 'constante.mu_a', 1)}: 0–100 în ${V(E2, 'medie.p2.ta', 2)} s. Peste µ ≈ ${V(FOR, 'aderenta.mu_limita_motoare', 2)} limita devine cuplul motoarelor (${V(FOR, 'aderenta.F_motoare_roti', 1, 1e-3)} kN la roți): 0–\u2060100 ≈ ${V(FOR, 'aderenta.t_100_gt63_motoare', 2)} s. Cele ${V(E2, 'medie.p2.ta_doc', 2)} s declarate cer și motoare mai puternice.`],
+    ['Electronica de putere', C.magenta, `SiC: ${V(E4, 'invertor.I_varf_tranz_Mmax', 1)} A > ${f(lim, 0)} A; module în paralel pe fază. Bus: consemnul ${V(E4, 'dcdc.U_dc', 0)} V = U_{dc,max}; consemn ≤ ${f(U_REF(), 0)}\u00a0V sau un motor pentru peste ${f(U_MOT(), 0)}\u00a0V.`],
+    ['Frânarea recuperativă', C.cyan, `Preia ${V(E3, 'tema.cota_rec', 1, 100)} %. Față: cuplul motorului (${V(FOR, 'autonomie.F_fata_fr', 1, 1e-3)} din ${V(FOR, 'autonomie.F_fata_aderenta', 1, 1e-3)} kN, ${V(FOR, 'autonomie.T_gen_fata', 0)} N·m); spate: aderența (${V(FOR, 'autonomie.T_gen_spate', 0)} N·m/motor). Remediu: un motor față mai puternic sau două motoare față.`],
     ['Raportul reductorului', C.amber, `La v_max motorul are ${V(E3, 'tema.n_m_vmax', 0)} din ${V(MOT, 'n_max_rpm', 0)} rot/min. Un motor mai rapid cu raport mai mare ar da același cuplu la roată cu un motor mai mic și mai ușor.`],
   ];
   items.forEach((it, i) => {
@@ -1049,7 +1133,7 @@ urm(); slideClip('De ce: la 50 km/h, trei motoare mari mai mult încălzesc dec�
     s.addText(it[0], { x: x + 0.95, y: y + 0.15, w: 2.85, h: 0.5, fontFace: FB, fontSize: 15, bold: true, color: C.text, margin: 0, valign: 'middle' });
     txt(s, it[2], { x: x + 0.25, y: y + 0.78, w: 3.5, h: 1.65 }, { fontSize: 13, color: C.soft });
   });
-  note(s, `Șase direcții, toate cuantificate cu datele proiectului. Prima și cea mai importantă: decuplarea motoarelor nefolosite la viteză mică ridică energia rămasă de la ${f(r3, 1)} % la ${f(r1, 1)} %; diferența până la ${f(rc, 0)} % se poate acoperi prin consum auxiliar mai mic sau prin mai multe ramuri în paralel. A doua: un motor de croazieră pe puntea față, cu pierderi de mers în gol mai mici. Accelerarea este limitată de aderență, nu de motoare. Modulul SiC trebuie redimensionat pentru rezerva de 20 %. Frânarea recuperativă e limitată de aderența pe punți. Raportul reductorului rezultă din turația maximă a motorului ales.`);
+  note(s, `Șase direcții, toate cuantificate cu datele proiectului. Prima și cea mai importantă: decuplarea motoarelor nefolosite la viteză mică ridică energia rămasă de la ${f(r3, 1)} % la ${f(r1, 1)} %; diferența până la ${f(rc, 0)} % se poate acoperi prin consum auxiliar mai mic sau prin mai multe ramuri în paralel. A doua: pierderi în fier mai mici pe motorul față, care rămâne cuplat la viteză mică (tole mai subțiri); nu un motor față mai mic, pentru că pe puntea față cuplul motorului limitează deja frânarea recuperativă, deci cele două direcții trebuie cântărite împreună. Accelerarea este limitată de aderență la µ_a = ${V(E2, 'constante.mu_a', 1)}; peste µ ≈ ${V(FOR, 'aderenta.mu_limita_motoare', 2)} limita devine cuplul motoarelor, ${V(FOR, 'aderenta.F_motoare_roti', 1, 1e-3)} kN la roți, iar 0–100 nu coboară sub ≈ ${V(FOR, 'aderenta.t_100_gt63_motoare', 2)} s. µ ≈ ${V(E2, 'gt63.p2.mu_necesar', 2)} este valoarea cerută de GT 63 pentru accelerația lui declarată (media declarată cere ${V(E2, 'medie.p2.mu_necesar', 2)}); cu anvelope de performanță aceleași motoare dau ≈ ${V(FOR, 'aderenta.t_100_gt63_motoare', 2)} s, deci valoarea declarată cere și motoare mai puternice. Modulul SiC își recâștigă rezerva de 20 % cu module în paralel pe fază. Tensiunea bus-ului: consemnul de ${V(E4, 'dcdc.U_dc', 0)} V este chiar U_dc,max al motorului, iar vârfurile simulate ajung la ${V(PORN, 'Udc_max_V', 0)} (pornire), ${V(CIC, 'Udc_range_V.1', 0)} (ciclu) și ${V(SLB, 'Udc_max_V', 0)} V (slăbire); remediul este un consemn sub U_dc,max, de exemplu ${f(U_REF(), 0)} V, cu V_m și turațiile de bază recalculate, sau un motor dimensionat pentru peste ${f(U_MOT(), 0)} V. Frânarea recuperativă: pe față limita este cuplul motorului (${V(FOR, 'autonomie.T_gen_fata', 0)} N·m generator), pe spate aderența (${V(FOR, 'autonomie.T_gen_spate', 0)} N·m pe motor); un motor față mai puternic sau două motoare față ar crește partea recuperată. Raportul reductorului rezultă din turația maximă a motorului ales.`);
 }
 { // Concluzii
   const s = continut('Concluzii', 'Concluzii');
@@ -1058,12 +1142,13 @@ urm(); slideClip('De ce: la 50 km/h, trei motoare mari mai mult încălzesc dec�
     [V(VA, 'distanta_km', 0), 'km', 'ciclul P3 complet, parcurs', C.green], [`${f(r3, 1)} / ${f(r1, 1)}`, '%', 'energie rămasă: 3 motoare / decuplate (cerință 30 %)', C.red]]
     .forEach((c, i) => mare(s, MX + i * 3.07, 1.6, 2.95, c[0], c[1], c[2], c[3], 40));
   puncte(s, [
-    `Vehiculul mediu (${V(E2, 'medie.date.M', 1)} kg) cere ${V(E2, 'medie.p2.P_max', 1, 1e-3)} kW la accelerare (limitat de aderență) și ${V(E2, 'medie.p2.P_nom', 1, 1e-3)} kW la v_max.`,
+    `Vehiculul mediu (${V(E2, 'medie.date.M', 1)} kg) cere ${V(E2, 'medie.p2.P_max', 1, 1e-3)} kW la axele motoarelor (${V(E3, 'tema.P_rmax', 1, 1e-3)} kW la roți) la accelerare, limitat de aderență, și ${V(E2, 'medie.p2.P_nom', 1, 1e-3)} kW la v_max.`,
     `${V(E3, 'tema.N', 0)} × ${T(MOT, 'nume')} cu reductor planetar 1:${V(E3, 'tema.k_rd', 0)}, baterie ${V(E2, 'medie.baterie.Ns', 0)}s${V(E2, 'medie.baterie.Np', 0)}p de ${V(E2, 'medie.baterie.W_real_kWh', 1)} kWh, DC-DC cu ${V(E4, 'dcdc.N_faze', 0)} faze la ${V(E4, 'dcdc.U_dc', 0)} V și invertoare SiC la ${V(E4, 'invertor.f_pwm', 0, 1e-3)} kHz: componente reale, cu fișe tehnice.`,
     `Modelul PMSM d-q cu slăbirea câmpului dă η_max = ${V(E3, 'harta.eta_max', 2, 100)} % și permite v_max fără a depăși I_max sau V_m; modelele Simscape confirmă calculele.`,
     `Cerința de rezervă de 30 % pe ciclul P3 nu este îndeplinită: ${f(r3, 1)} % cu 3 motoare, ${f(r1, 1)} % cu motoarele nefolosite decuplate.`,
-  ], { x: MX, y: 3.35, w: 12.1, h: 3.5 }, { size: 16, gap: 10 });
-  note(s, 'Concluziile urmează cele opt secțiuni. Toate valorile din prezentare sunt citite la generare din fișierele de rezultate ale proiectului: calculele etapelor (MATLAB/Octave, verificate independent în Python), modelele Simulink rulate în GitHub Actions și animațiile generate din aceleași date. Ce am obținut: performanțele cerute, cu componente reale. Ce nu am obținut: rezerva de energie de 30 % pe ciclul P3; cauza (pierderile de mers în gol ale motoarelor la sarcină mică) și remediul (decuplarea, un motor de croazieră, mai multă energie) sunt identificate.');
+    `Consemnul bus-ului, ${V(E4, 'dcdc.U_dc', 0)} V, este chiar U_{dc,max} al motorului: vârfurile simulate ajung la ${V(PORN, 'Udc_max_V', 0)} / ${V(CIC, 'Udc_range_V.1', 0)} / ${V(SLB, 'Udc_max_V', 0)} V; remediu: consemn sub U_{dc,max} sau un motor pentru peste ${f(U_MOT(), 0)} V.`,
+  ], { x: MX, y: 3.3, w: 12.1, h: 3.6 }, { size: 15, gap: 8 });
+  note(s, `Concluziile urmează cele opt secțiuni. Toate valorile din prezentare sunt citite la generare din fișierele de rezultate ale proiectului: calculele etapelor (MATLAB/Octave, verificate independent în Python), modelele Simulink rulate în GitHub Actions și animațiile generate din aceleași date. Ce am obținut: performanțele cerute, cu componente reale. Ce nu am obținut: rezerva de energie de 30 % pe ciclul P3; cauza (pierderile de mers în gol ale motoarelor la sarcină mică) și remediul (decuplarea, un motor de croazieră, mai multă energie) sunt identificate. Tot deschis: vârful de ${V(SLB, 'Udc_max_V', 0)} V al bus-ului la slăbirea câmpului (și ${V(PORN, 'Udc_max_V', 0)} / ${V(CIC, 'Udc_range_V.1', 0)} V la pornire și pe ciclu) trece de U_dc,max = ${f(U_MOT(), 0)} V al motorului, pentru că consemnul este chiar această limită; frânarea recuperativă preia ${V(E3, 'tema.cota_rec', 1, 100)} % din forță.`);
 }
 { // Prezentarea web
   const s = continut('Figurile 3D interactive: prezentarea web', 'Materiale interactive');
@@ -1084,26 +1169,26 @@ urm(); slideClip('De ce: la 50 km/h, trei motoare mari mai mult încălzesc dec�
     s.addText(sh[1], { x, y: y + h + 0.03, w, h: 0.26, fontFace: FB, fontSize: 11.5, bold: true, color: C.text, margin: 0, align: 'center' });
   });
   puncte(s, [
-    ['Prezentarea web:', 'aceleași secțiuni, cu randările, animațiile și figurile vii (prezentare/web/index.html).'],
-    ['Cinci figuri izometrice:', 'se desfac pe subansambluri la atingere sau la trecerea cu mouse-ul; fără server, fără internet (design/<figura>/<figura>.html).'],
+    ['Prezentarea web:', 'aceleași secțiuni, cu randările, animațiile și figurile vii.'],
+    ['Cinci figuri izometrice:', 'se desfac pe subansambluri la atingere sau la trecerea cu mouse-ul; fără server, fără internet.'],
   ], { x: MX, y: 6.36, w: 12.1, h: 0.66 }, { size: 12.5, gap: 2 });
-  note(s, 'Pentru demonstrația live a componentelor: prezentarea web (prezentare/web/index.html) și cele cinci figuri interactive din design/. Fiecare figură este o pagină HTML de sine stătătoare: la trecerea cu mouse-ul se desface pe subansambluri, iar un text spune ce este fiecare piesă și ce valori din proiect folosește. Figurile folosesc kitul de anatomie izometrică (licență MIT).');
+  note(s, 'Pentru demonstrația live a componentelor: prezentarea web (prezentare/web/index.html) și cele cinci figuri interactive din design/. Fiecare figură este o pagină HTML de sine stătătoare: la trecerea cu mouse-ul se desface pe subansambluri, iar un text spune ce este fiecare piesă și ce valori din proiect folosește. Fișierele: design/<figura>/<figura>.html. Figurile folosesc kitul de anatomie izometrică (licență MIT).');
 }
 const CREDITE = continut('Credite', 'Credite');
 function crediteFinal() { // după ce se cunosc numerele slide-urilor cu caroseria
   const s = CREDITE;
   const cu = SLIDES.map((x, i) => (x.caroserie ? i + 1 : null)).filter(Boolean);
   puncte(s, [
-    ['Model 3D al caroseriei:', `Mercedes-AMG GT 4-Door Coupé (X290) — model 3D de ZapupaNekra, Sketchfab, licență CC BY 4.0; proveniența modelului nu poate fi verificată independent (media/blender/README.md). Apare pe slide-urile ${cu.join(', ')}.`],
-    ['Grupul de propulsie:', 'modelat în acest proiect (motoare, reductoare, invertoare, DC-DC, pachet, celule), după cotele din design/*/model.mjs; pachetul apare scalat în scena cu caroseria (vezi secțiunea 3).'],
-    ['Randări și animații 3D:', 'Blender 4.2 LTS (Cycles), scripturi proprii în media/blender/.'],
-    ['Animațiile cu formule:', 'Remotion (media/formule/), cifrele citite din media/formule/src/date.json.'],
-    ['Figurile interactive:', 'anatomy kit (licență MIT, design/LICENSE-anatomy-kit), figurile din design/.'],
+    ['Model 3D al caroseriei:', `Mercedes-AMG GT 4-Door Coupé (X290) — model 3D de ZapupaNekra, Sketchfab, licență CC BY 4.0; proveniența modelului nu poate fi verificată independent. Apare pe slide-urile ${cu.join(', ')}.`],
+    ['Grupul de propulsie:', 'modelat în acest proiect (motoare, reductoare, invertoare, DC-DC, pachet, celule), după cotele din fișele tehnice; pachetul apare scalat în scena cu caroseria (vezi secțiunea 3).'],
+    ['Randări și animații 3D:', 'Blender 4.2 LTS (Cycles), scripturi proprii.'],
+    ['Animațiile cu formule:', 'Remotion, cu cifrele citite din rezultatele proiectului.'],
+    ['Figurile interactive:', 'anatomy kit (licență MIT).'],
     ['Simulare:', 'MATLAB R2023b, Simulink, Simscape Electrical, Powertrain Blockset, rulate în GitHub Actions; calcule în MATLAB/Octave și Python.'],
-    ['Prezentarea:', 'generată cu pptxgenjs din fișierele de rezultate (prezentare/genereaza_prezentare.js).'],
+    ['Prezentarea:', 'generată cu pptxgenjs din fișierele de rezultate.'],
     ['Mărci:', 'Mercedes-Benz, Mercedes-AMG, YASA, Molicel, Wolfspeed sunt mărci ale deținătorilor lor, folosite doar descriptiv; nu am adăugat sigle. Sigla vizibilă pe caroserie face parte din modelul 3D.'],
   ], { x: MX, y: 1.6, w: 12.1, h: 5.3 }, { size: 14, gap: 9 });
-  note(s, 'Creditele materialelor folosite. Modelul 3D al caroseriei aparține autorului ZapupaNekra (Sketchfab, CC BY 4.0); tot ce ține de grupul de propulsie a fost modelat în acest proiect. Numele de producători sunt folosite doar pentru a descrie componentele reale alese.');
+  note(s, 'Creditele materialelor folosite. Modelul 3D al caroseriei aparține autorului ZapupaNekra (Sketchfab, CC BY 4.0); tot ce ține de grupul de propulsie a fost modelat în acest proiect. Numele de producători sunt folosite doar pentru a descrie componentele reale alese. Fișierele: proveniența modelului 3D în media/blender/README.md; cotele grupului de propulsie în design/*/model.mjs; scripturile Blender în media/blender/; animațiile cu formule în media/formule/ (cifrele din media/formule/src/date.json); licența kitului în design/LICENSE-anatomy-kit; generatorul acestei prezentări: prezentare/genereaza_prezentare.js.');
 }
 
 // ---------------------------------------------------------------- structura prezentării (numerele slide-urilor sunt cunoscute acum)
@@ -1186,7 +1271,7 @@ function animaSlide(xml, sl) {
 }
 
 // ---------------------------------------------------------------- scriere
-const out = path.join(__dirname, 'CCA_Prezentare_Proiect.pptx');
+const out = path.join(__dirname, VARIANTE[ARG]);
 (async () => {
   const JSZip = require('jszip');
   const src = await JSZip.loadAsync(await pres.write({ outputType: 'nodebuffer' }));
@@ -1210,9 +1295,15 @@ const out = path.join(__dirname, 'CCA_Prezentare_Proiect.pptx');
   fs.writeFileSync(out, await dst.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
   fs.rmSync(TMP, { recursive: true, force: true });
   const mb = fs.statSync(out).size / 1048576;
-  console.log(`Scris: ${out} (${SLIDES.length} slide-uri, ${mb.toFixed(1)} MB)`);
-  console.log('Clipuri înglobate: ' + MEDIA_FOLOSITE.join(', '));
-  const nefolosite = Object.keys(SHOT).filter(k => !VIDEO_OK.has(k)).map(k => SHOT[k][0]);
-  if (nefolosite.length) console.log('Shot-uri înlocuite cu imagini statice (MP4 inexistent sau peste buget): ' + nefolosite.join(', '));
+  console.log(`Scris: ${out} (varianta ${CU_VIDEO ? 'completă, cu video' : 'ușoară, fără video'}; ${SLIDES.length} slide-uri, ${mb.toFixed(1)} MB)`);
+  if (CU_VIDEO) {
+    console.log('Clipuri înglobate: ' + MEDIA_FOLOSITE.join(', '));
+    const nefolosite = Object.keys(SHOT).filter(k => !VIDEO_OK.has(k)).map(k => SHOT[k][0]);
+    if (nefolosite.length) console.log('Shot-uri înlocuite cu imagini statice (MP4 inexistent sau peste buget): ' + nefolosite.join(', '));
+  } else {
+    console.log(`Fără video: ${AFISE.length} clipuri înlocuite cu imaginea-afiș (${AFISE.join(', ')}).`);
+    if (mb > 15) console.log(`ATENȚIE: varianta ușoară are ${mb.toFixed(1)} MB, peste ținta de 15 MB.`);
+  }
+  if (AVERT_HD.length) console.log('ATENȚIE: imagini pe tot slide-ul sub 1000 px (se înlocuiesc singure când clipul ajunge la 1080 p):\n  ' + [...new Set(AVERT_HD)].join('\n  '));
   if (LIPSA.length) console.log('Valori lipsă („—” pe slide):\n  ' + LIPSA.join('\n  '));
 })();

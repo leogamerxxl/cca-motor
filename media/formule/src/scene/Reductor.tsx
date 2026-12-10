@@ -298,7 +298,7 @@ export const Reductor: React.FC = () => {
 			})()}
 
 			<FlashEcran frame={f} la={[T_I]} />
-			<Titlu frame={f} nr={5} text="Reductorul planetar" />
+			<Titlu frame={f} tema="reductor" text="Reductorul planetar" />
 			<Concluzie frame={f} la={T_FINAL} size={38}>
 				<Mv>i</Mv> = {ro(R.i, 0)}: Volt (motorul) aleargă de {ro(R.i, 0)} ori mai repede, roata primește de {ro(R.i, 0)} ori cuplul.
 				<br />

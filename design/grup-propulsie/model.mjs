@@ -2,11 +2,14 @@
 // pachetul 190s31p cu BDU, convertorul DC-DC bidirecțional spre circuitul de 800 V, unitatea față (1 × YM720),
 // unitatea spate (2 × YM720, câte una pe roată), încărcătorul de 22 kW cu priza AC, DC-DC-ul auxiliar 12 V,
 // bateria de 12 V și cablurile HV.
-// Modul pur (fără DOM, fără Node): build.mjs îl importă, iar pagina îl include ca text, deci cititorul,
+// Modul pur (fără DOM): build.mjs îl importă, iar pagina îl include ca text, deci cititorul,
 // mișcarea, legenda și textul de sub figură citesc aceleași numere.
 //
-// Surse (în proiect): etapa2-calcule (P2, P3), etapa3-tema-motor (P4, C3, simularea B), etapa4-convertoare (P5, P6),
-// PREZENTARE_PROIECT.md, figurile 6 (pachetul) și 8 (unitatea spate) din design/.
+// Rezultatele (REZ) nu sunt scrise aici: se citesc la construire din etapa2-calcule (P2, P3, bateria),
+// etapa3-tema-motor (tema, frânarea, simularea B) și etapa4-convertoare (DC-DC, invertor, încărcător),
+// prin design/kit/rezultate.mjs; în pagină importul devine o constantă cu aceleași valori.
+// Aici rămân doar datele de catalog (cu sursa) și cotele alese pentru desen.
+import { REZ } from "../kit/rezultate.mjs";
 
 const TAU = Math.PI * 2;
 
@@ -16,15 +19,15 @@ export const CAR = {
   wheelbase: 3040, // mm, oficial
   length: 5094, // mm, oficial
   width: 1959, // mm, oficial
-  mass: 2355.8, // kg, vehiculul mediu de proiectare (P2)
-  rDyn: 0.35, // m, raza dinamică (P2)
-  cx: 0.2596,
-  S: 2.38, // m²
-  rho: 1.293, // kg/m³
-  muF: 0.013,
-  muA: 0.8,
-  g: 9.81,
-  va: 100, // km/h, capătul probei 0–100
+  mass: REZ.vehicul.M, // kg, vehiculul mediu de proiectare (P2)
+  rDyn: REZ.vehicul.r, // m, raza dinamică (P2)
+  cx: REZ.vehicul.Cx,
+  S: REZ.vehicul.S, // m²
+  rho: REZ.vehicul.rho, // kg/m³
+  muF: REZ.vehicul.muF,
+  muA: REZ.vehicul.muA,
+  g: REZ.vehicul.g,
+  va: REZ.vehicul.Va_kmh, // km/h, capătul probei 0–100
   // ALES (nepublicat în proiect): ecartament față / spate
   trackF: 1680, // mm
   trackR: 1650, // mm
@@ -37,20 +40,21 @@ export const TYRE = {
 };
 export const tyreD = (t) => t.rim * 25.4 + 2 * t.w * t.ar; // mm: față 718,9, spate 716,4
 
-// ---------------------------------------------------------------- bateria (figura 6, pachet-baterie/model.mjs)
+// ---------------------------------------------------------------- bateria (etapa 2; figura 6, pachet-baterie)
 export const PACK = {
-  s: 190,
-  p: 31,
-  modules: 19, // 10s31p
-  cells: 5890,
+  s: REZ.baterie.Ns,
+  p: REZ.baterie.Np,
+  modules: REZ.baterie.Ns / 10, // module 10s31p
+  cells: REZ.baterie.N,
   cell: "Molicel INR-21700-P50B",
-  vNom: 684,
-  vMin: 475,
-  vMax: 798,
-  ah: 155,
-  kwh: 106.0,
-  cellsKg: 418.2,
-  massRange: [627, 664], // kg cu carcasă
+  vNom: REZ.baterie.U_nom,
+  vMin: REZ.baterie.U_min,
+  vMax: REZ.baterie.U_max,
+  ah: REZ.baterie.Ah,
+  kwh: REZ.baterie.kWh,
+  cellsKg: REZ.baterie.m_celule,
+  // kg cu carcasă: 627 din research_notes (106 kWh / (0,65 · 260 Wh/kg)), limita de sus = masa pachetului din etapa 2
+  massRange: [627, Math.round(REZ.baterie.m_pachet)],
   // Cote: 1 712 × 140 mm ca în figura 6; lungimea, 2 340 mm în figura 6, se potrivește între anvelopele de Ø719 mm
   // pe ampatamentul de 3 040 mm (rămân 2 362 mm la înălțimea capacului), deci se păstrează.
   size: [2340, 1712, 140], // mm (L × l × h)
@@ -72,54 +76,55 @@ export const BDU = {
   shunt: "Isabellenhütte IVT-S",
   shuntA: 1000,
   bms: "BMS master + TI BQ79600",
-  slaves: 19,
+  slaves: PACK.modules, // o placă slave pe modul
 };
 
-// ---------------------------------------------------------------- DC-DC bidirecțional, 4 faze intercalate (P5)
+// ---------------------------------------------------------------- DC-DC bidirecțional, faze intercalate (etapa 4, P5)
 export const DCDC = {
-  phases: 4,
-  module: "Wolfspeed CAB760M12HM3", // semipunte SiC 1 200 V, una pe fază
-  L: 107.1, // µH pe fază
-  C: 1.78, // mF, DC-link
-  fs: 20, // kHz
-  power: 559, // kW, dimensionare
-  bus: 800, // V
-  ibatMax: 1202, // A
-  losses: 2.6, // kW
+  phases: REZ.dcdc.faze,
+  module: "Wolfspeed CAB760M12HM3", // semipunte SiC 1 200 V, una pe fază (fișa Wolfspeed)
+  L: REZ.dcdc.L * 1e6, // µH pe fază
+  C: REZ.dcdc.C * 1e3, // mF, DC-link
+  fs: REZ.dcdc.f_s / 1000, // kHz
+  power: REZ.dcdc.P_dc_max / 1000, // kW, dimensionare
+  bus: REZ.dcdc.U_dc, // V
+  ibatMax: REZ.dcdc.I_bat_max, // A
 };
 export const dutyOf = (ubat, udc = DCDC.bus) => 1 - ubat / udc; // ridicător: D = 1 − U_bat/U_dc
 
-// ---------------------------------------------------------------- motoarele și reductoarele (P4)
+// ---------------------------------------------------------------- motoarele (catalogul YASA, etapa 3) și reductoarele
 export const MOTOR = {
   name: "YASA YM720",
-  count: 3, // 1 față + 2 spate
-  peak: 350, // kW, 30 s
-  cont: 180, // kW
-  peakTorque: 700, // N·m
-  maxRpm: 10000,
-  mass: 33, // kg
-  limit: 172.9, // kW / motor: P_max (P2) / 3, puterea sistemului
-  tAdh: 545, // N·m / motor la limita de aderență
-  tRec: 426.8, // N·m / motor la frânarea recuperativă
-  iMax: 361, // A la 3 032 rot/min
-  J: 0.2, // kg·m², rotorul (simularea B)
+  count: REZ.motor.N, // 1 față + 2 spate
+  peak: REZ.motor.P_max / 1000, // kW, 30 s
+  cont: REZ.motor.P_n / 1000, // kW
+  peakTorque: REZ.motor.M_max, // N·m
+  maxRpm: REZ.motor.n_max,
+  mass: REZ.motor.masa, // kg
+  limit: REZ.tema.P_lim_motor / 1000, // kW / motor: P_max (P2) / 3, puterea sistemului
+  tAdh: REZ.tema.T_ad, // N·m / motor la limita de aderență
+  tRec: REZ.tema.T_rec_max, // N·m / motor la frânarea recuperativă
+  J: REZ.pmsm.J_rotor, // kg·m², rotorul (simularea B)
 };
-export const GEAR = { ratio: 4, eta: 0.99 };
+export const GEAR = { ratio: REZ.tema.k_rd, eta: REZ.tema.eta_rd };
 
-// ---------------------------------------------------------------- încărcătorul (P6) și 12 V
+// ---------------------------------------------------------------- încărcătorul (etapa 4, P6) și 12 V
 export const CHARGER = {
-  power: 22, // kW
-  pfc: 880, // V, circuitul intermediar al PFC
-  icc: 26.75, // A, CC (0,17C)
-  vcv: 798, // V
-  icut: 1.55, // A, sfârșitul CV
-  hoursCc: 5.16,
-  hours: 5.31, // 10 → 100 %
-  socFrom: 10,
+  power: REZ.incarcator.P_AC / 1000, // kW
+  pfc: REZ.incarcator.U_PFC, // V, circuitul intermediar al PFC
+  icc: REZ.incarcator.I_CC, // A, CC
+  vcv: REZ.incarcator.U_CV, // V
+  icut: REZ.incarcator.I_taiere, // A, sfârșitul CV
+  hoursCc: REZ.incarcator.h_CC,
+  hours: REZ.incarcator.h_total, // SOC0 → 100 %
+  socFrom: REZ.incarcator.SOC0,
 };
+// DC-DC-ul auxiliar 12 V: clasa de catalog din research_notes/…/electronica_de_putere.md (nu e calculat în etape)
 export const AUX = { pMin: 2.5, pMax: 3.5, vIn: [340, 850], vOut: 12 }; // kW, V
 
 // ---------------------------------------------------------------- dinamica (P2, P3, simularea B)
+// Rezultatele de referință pentru 0–100 km/h: simularea B (etapa 3, comanda vectorială) și P2 (etapa 2).
+export const T100 = { simB: REZ.simB.t_100, p2: REZ.vehicul.ta_P2 };
 const kmh = (v) => v / 3.6;
 export const Fa = () => CAR.muA * CAR.mass * CAR.g; // 18 488 N
 export const Ff = () => CAR.muF * CAR.mass * CAR.g; // 300,4 N
@@ -135,9 +140,12 @@ export function traction(v) {
   return { F, pAxle: (F * v) / GEAR.eta, adhesion: F >= Fa() - 1e-6 };
 }
 
-// Frânarea P3: decelerare 7,688 m/s²; forța electrică maximă 14,78 kN (cuplul motoarelor și aderența fiecărei punți),
-// restul frâna mecanică. Forța cerută se calculează din masa P3 (fără rotoare), ca în proiect.
-export const BRAKE = { a: 7.688, fEl: 14780, fP3: 17730, vP3: 50 };
+// Frânarea P3 (etapa 3): decelerarea a_fr; forța electrică maximă F_rec_max (cuplul motoarelor și aderența fiecărei
+// punți), restul frâna mecanică. Forța cerută se calculează din masa P3 (fără rotoare), ca în proiect.
+export const BRAKE = { a: REZ.tema.a_fr, fEl: REZ.tema.F_rec_max, fP3: REZ.tema.F_fr_nec, share: REZ.tema.cota_rec, vP3: REZ.vehicul.V1_kmh };
+// cuplul de generator pe punți: față limitat de cuplul motorului, spate de aderență (etapa 3, model_p4.py)
+BRAKE.fFata = REZ.tema.F_fata_fr; BRAKE.fSpate = REZ.tema.F_spate_fr;
+BRAKE.fFataAd = REZ.tema.f_fata_fr * REZ.vehicul.muA * CAR.mass * REZ.vehicul.g;
 export function regen(v) {
   const need = CAR.mass * BRAKE.a - Ff() - Fra(v);
   const el = Math.min(BRAKE.fEl, need);
@@ -178,7 +186,7 @@ export const at = (rows, t, key = "v") => {
   return rows[index][key] + (rows[index + 1][key] - rows[index][key]) * f;
 };
 
-// Încărcarea (P6, model mediu): CC 26,75 A până la 798 V (5,16 h), apoi CV până la 1,55 A; 10 → 100 % în 5,31 h.
+// Încărcarea (P6, model mediu): CC până la U_CV (h_CC), apoi CV până la I_taiere; SOC0 → 100 % în h_total.
 export function charging(hours) {
   const ccRate = (CHARGER.icc / PACK.ah) * 100; // %/h
   if (hours <= CHARGER.hoursCc) return { soc: Math.min(100, CHARGER.socFrom + ccRate * hours), phase: "CC", amps: CHARGER.icc };
@@ -235,29 +243,30 @@ export function sayings({ parts = 10, moved = 7 } = {}) {
     apart: `desfăcut · ${parts} subansambluri, ${moved} scoase din loc`,
     opening: "se desface",
     closing: "se asamblează",
+    // t este ceasul animației (timpul scurs de la pornire), nu timpul 0–100: de aceea „t =”.
     launch: (t, v) => {
       const T = traction(v);
-      return `tracțiune · ${ro(t, 1)} s · ${ro(v * 3.6)} km/h · ${ro(T.pAxle / 1000)} kW la axe · ${T.adhesion ? "aderență" : "putere"}`;
+      return `tracțiune · t = ${ro(t, 1)} s · ${ro(v * 3.6)} km/h · ${ro(T.pAxle / 1000)} kW la axe · ${T.adhesion ? "aderență" : "putere"}`;
     },
-    top: `0–100 km/h în ${ro(L.t100, 1)} s · ${ro(pAxleMax() / 1000, 1)} kW = 3 × ${ro(per, 1)} kW`,
+    top: `0–${ro(CAR.va)} km/h în ${ro(T100.simB, 2)} s (simularea B) · ${ro(pAxleMax() / 1000, 1)} kW = ${MOTOR.count} × ${ro(per, 1)} kW`,
     regen: (v) => {
       const R = regen(v);
       return `recuperare · ${ro(v * 3.6)} km/h · ${ro(R.el / 1000, 2)} din ${ro(R.need / 1000, 2)} kN electric (${ro(R.share * 100)} %) · ${ro(R.pAxle / 1000)} kW`;
     },
-    stop: `oprit · la 50 km/h (P3) ${ro(BRAKE.fEl / 1000, 2)} / ${ro(BRAKE.fP3 / 1000, 2)} kN = ${ro((BRAKE.fEl / BRAKE.fP3) * 100, 1)} % recuperat`,
+    stop: `oprit · la ${ro(BRAKE.vP3)} km/h (P3) ${ro(BRAKE.fEl / 1000, 2)} / ${ro(BRAKE.fP3 / 1000, 2)} kN = ${ro(BRAKE.share * 100, 1)} % recuperat`,
     charge: (h) => {
       const C = charging(h);
-      return `încărcare ${CHARGER.power} kW · ${ro(h, 2)} h · ${C.phase} ${ro(C.amps, 2)} A · SOC ${ro(C.soc)} %`;
+      return `încărcare ${ro(CHARGER.power)} kW · ${ro(h, 2)} h · ${C.phase} ${ro(C.amps, 2)} A · SOC ${ro(C.soc)} %`;
     },
-    charged: `încărcat · ${CHARGER.socFrom} → 100 % în ${ro(CHARGER.hours, 2)} h (CC ${ro(CHARGER.icc, 2)} A până la ${CHARGER.vcv} V)`,
+    charged: `încărcat · ${ro(CHARGER.socFrom)} → 100 % în ${ro(CHARGER.hours, 2)} h (CC ${ro(CHARGER.icc, 2)} A până la ${ro(CHARGER.vcv)} V)`,
     pieces: {
-      roti: `4 roți · 265/35 R21 față, 305/30 R21 spate · r dinamic ${ro(CAR.rDyn, 2)} m · ampatament ${ro(CAR.wheelbase)} mm`,
+      roti: `4 roți · ${TYRE.front.w}/${TYRE.front.ar * 100} R${TYRE.front.rim} față, ${TYRE.rear.w}/${TYRE.rear.ar * 100} R${TYRE.rear.rim} spate · r dinamic ${ro(CAR.rDyn, 2)} m · ampatament ${ro(CAR.wheelbase)} mm`,
       fata: `unitatea față · 1 × ${MOTOR.name} + reductor 1:${GEAR.ratio} + invertor · decuplare (DCU)`,
       spate: `unitatea spate · 2 × ${MOTOR.name}, câte unul pe roată · 2 × 1:${GEAR.ratio} · 2 invertoare, câte unul pe motor · vectorizarea cuplului`,
-      dcdc: `DC-DC ${DCDC.phases} faze · ${DCDC.phases} × ${DCDC.module.replace("Wolfspeed ", "")} · ${DCDC.phases} × ${ro(DCDC.L, 1)} µH · ${ro(DCDC.C, 2)} mF · ${DCDC.fs} kHz · ${PACK.vMin}–${PACK.vMax} V → ${DCDC.bus} V`,
+      dcdc: `DC-DC ${DCDC.phases} faze · ${DCDC.phases} × ${DCDC.module.replace("Wolfspeed ", "")} · ${DCDC.phases} × ${ro(DCDC.L, 1)} µH · ${ro(DCDC.C, 2)} mF · ${ro(DCDC.fs)} kHz · ${ro(DCDC.power, 1)} kW · ${PACK.vMin}–${PACK.vMax} V → ${DCDC.bus} V`,
       bdu: `BDU în locul modulului 20 · ${BDU.contactors} contactoare · preîncărcare ${BDU.prechargeOhm} Ω · pirosiguranță ${BDU.pyroMs} ms · siguranță ${BDU.fuseA} A · șunt ${ro(BDU.shuntA)} A`,
       baterie: `pachet ${PACK.s}s${PACK.p}p · ${PACK.modules} module · ${ro(PACK.cells)} celule · ${PACK.vNom} V (${PACK.vMin}–${PACK.vMax}) · ${PACK.ah} Ah · ${ro(PACK.kwh, 1)} kWh · lanț daisy prin ${BDU.slaves} plăci slave`,
-      incarcator: `încărcător ${CHARGER.power} kW · PFC ${CHARGER.pfc} V + coborâtor · CC ${ro(CHARGER.icc, 2)} A până la ${CHARGER.vcv} V · intră după contactoarele BDU`,
+      incarcator: `încărcător ${ro(CHARGER.power)} kW · PFC ${ro(CHARGER.pfc)} V + coborâtor · CC ${ro(CHARGER.icc, 2)} A până la ${ro(CHARGER.vcv)} V · intră după contactoarele BDU`,
       aux: `DC-DC auxiliar ${ro(AUX.pMin, 1)}–${ro(AUX.pMax, 1)} kW · ${AUX.vIn[0]}–${AUX.vIn[1]} V → ${AUX.vOut} V · bateria de 12 V`,
       cabluri: `cabluri HV portocalii, ecranate · bateria, circuitul de ${DCDC.bus} V, încărcătorul și priza AC · 12 V: gri`,
     },

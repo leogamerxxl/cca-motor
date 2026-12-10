@@ -301,7 +301,7 @@ export const Aer: React.FC = () => {
 			) : null}
 
 			<FlashEcran frame={f} la={[TMAX]} />
-			<Titlu frame={f} nr={1} text="Rezistența aerului" />
+			<Titlu frame={f} tema="aer" text="Rezistența aerului" />
 			<Concluzie frame={f} la={T_ATERIZARE + 12} size={40}>
 				La <b style={{color: C.cyan}}>{ro(A.vmax_kmh, 0)} km/h</b> aerul cere <b style={{color: C.amber}}>{ro(A.Fra_vmax, 0)} N</b> ⇒ <Vi b="F" s="ra" />{'\u2009'}<Mn>⋅</Mn>{'\u2009'}<Mv>v</Mv> ≈{' '}
 				<b style={{color: C.magenta}}>{ro((A.P_aer_vmax ?? 0) / 1000, 0)} kW</b> doar pentru aer.

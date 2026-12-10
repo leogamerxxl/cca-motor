@@ -263,7 +263,7 @@ export const Tensiune: React.FC = () => {
 							unit="rpm motor"
 							color={peste ? C.magenta : C.cyan}
 							rosu={D.n_baza_T0}
-							marcaje={[[D.n_baza_Tmax, C.amber, '']]}
+							marcaje={[[D.n_baza_Mmax, C.amber, '']]}
 							afisaj={ro(n, 0)}
 						/>
 					</g>
@@ -311,7 +311,7 @@ export const Tensiune: React.FC = () => {
 						<Mn color={C.cyan} bold>
 							{ro(D.V_m, 1)} V
 						</Mn>
-						<span style={{fontFamily: 'Inter', fontSize: 24, color: C.textSlab, marginLeft: 12}}>(tensiunea de fază maximă a invertorului)</span>
+						<span style={{fontFamily: 'Inter', fontSize: 24, color: C.textSlab, marginLeft: 12}}>(amplitudinea maximă a tensiunii de fază)</span>
 					</div>
 				);
 			})()}
@@ -337,7 +337,7 @@ export const Tensiune: React.FC = () => {
 				<div style={{position: 'absolute', left: 1580, top: 796, translate: '-50% -50%', fontFamily: 'Inter', fontWeight: 700, fontSize: 28, color: C.text, opacity: fin, scale: `${pop(f, T_BAZA, 30, 9)}`, lineHeight: 1.35, textAlign: 'center', whiteSpace: 'nowrap'}}>
 					turația de bază: <b style={{color: C.magenta}}>{ro(D.n_baza_T0, 0)} rpm</b> fără cuplu
 					<br />
-					<b style={{color: C.amber}}>{ro(D.n_baza_Tmax, 0)} rpm</b> la {ro(date.pmsm.T_max, 0)} N⋅m
+					<b style={{color: C.amber}}>{ro(D.n_baza_Mmax, 0)} rpm</b> la {ro(date.pmsm.T_max, 0)} N⋅m
 					<br />
 					<span style={{fontSize: 24, color: C.textSlab, fontWeight: 600}}>
 						(la cuplu mare se adaugă <Vi b="v" s="d" /> = −<Vi b="ω" s="e" />⋅<Vi b="L" s="q" />⋅<Vi b="i" s="q" />)
@@ -356,13 +356,13 @@ export const Tensiune: React.FC = () => {
 			</Legenda>
 
 			<FlashEcran frame={f} la={[T_BAZA]} />
-			<Titlu frame={f} nr={7} text="Limita de tensiune a invertorului" />
+			<Titlu frame={f} tema="tensiune" text="Limita de tensiune a invertorului" />
 			<Concluzie frame={f} la={T_FINAL} size={34}>
-				Invertorul dă cel mult <b style={{color: C.cyan}}>{ro(D.V_m, 1)} V</b> pe fază; <Vi b="ω" s="e" />⋅ψ îl atinge la{' '}
+				Invertorul dă cel mult <b style={{color: C.cyan}}>{ro(D.V_m, 1)} V</b> (amplitudine) pe fază; |<Vi b="v" s="dq" />| îl atinge la{' '}
 				<b>
-					{ro(D.n_baza_Tmax, 0)}–{ro(D.n_baza_T0, 0)} rpm
+					{ro(D.n_baza_Mmax, 0)}–{ro(D.n_baza_T0, 0)} rpm
 				</b>{' '}
-				({ro(kmh(D.n_baza_Tmax), 0)}–{ro(kmh(D.n_baza_T0), 0)} km/h).
+				({ro(kmh(D.n_baza_Mmax), 0)}–{ro(kmh(D.n_baza_T0), 0)} km/h).
 				<br />
 				La {ro(D.vmax_kmh, 0)} km/h ar fi <b style={{color: C.magenta}}>{ro(D.E_vmax, 0)} V</b> ⇒ fără slăbirea câmpului, viteza maximă e imposibilă.
 			</Concluzie>

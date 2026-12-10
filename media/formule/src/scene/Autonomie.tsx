@@ -62,6 +62,29 @@ const TOK: Tok[] = [
 	{id: 'dt', el: <span><Mn>d</Mn><Mv>t</Mv></span>},
 ];
 
+/** ∫ cu limite (stil KaTeX). */
+const Int: React.FC<{lo: string; hi: string}> = ({lo, hi}) => (
+	<span style={{display: 'inline-flex', alignItems: 'center', marginRight: '0.12em'}}>
+		<span style={{fontFamily: 'KaTeX_Size1', fontSize: '1.15em'}}>∫</span>
+		<span style={{display: 'inline-flex', flexDirection: 'column', justifyContent: 'space-between', fontFamily: 'KaTeX_Main', fontSize: '0.55em', lineHeight: 1.1, marginLeft: '0.32em', marginRight: '0.1em', height: '2.2em'}}>
+			<span>{hi}</span>
+			<span>{lo}</span>
+		</span>
+	</span>
+);
+
+/** Verdictul la sosire: fracția de ENERGIE rămasă (cu kWh din integralele OCV), apoi SOC-ul, separat. */
+const Verdict: React.FC<{f: number; la: number; culoare: string; r: {E_rest: number; E_rest_kWh: number; soc_final: number}; total: number; rez: number; aproape?: boolean}> = ({f, la, culoare, r, total, rez, aproape}) => (
+	<>
+		<Eticheta x={BX} y={256} size={40} weight={800} color={culoare} scale={pop(f, la, 30, 8)}>
+			<Vi b="f" s="E" /> = {ro(r.E_rest_kWh, 2)} / {ro(total, 2)} kWh = {ro(r.E_rest * 100, 1)} % &lt; {ro(rez * 100, 0)} % ✗{aproape ? ' (aproape)' : ''}
+		</Eticheta>
+		<Eticheta x={BX} y={306} size={26} weight={600} color={C.textSlab} opacity={track(f, [[la + 6, 0], [la + 12, 1]])}>
+			SOC (sarcina rămasă) = {ro(r.soc_final * 100, 1)} % — mai mult decât energia: ultima sarcină iese la OCV mic
+		</Eticheta>
+	</>
+);
+
 /** Energia rămasă în baterie (0..1) de-a lungul scenei; cerința de 30 % este o rezervă de energie. */
 const soc = (f: number) => {
 	if (f < T_REW0) return track(f, [[T_RUN1, 1], [T_SOS1, A.trei.E_rest, E.lin]]);
@@ -301,7 +324,7 @@ export const Autonomie: React.FC = () => {
 				energie rămasă
 			</Eticheta>
 			{f >= T_RUN1 && !regen ? (
-				<Eticheta x={BX} y={330} size={34} weight={800} color={C.text}>
+				<Eticheta x={BX} y={352} size={34} weight={800} color={C.text}>
 					{ro(d, 0)} km · <Mv>E</Mv> = {ro(E_acum, 1)} kWh · {run2 ? `1 motor: ${ro(A.T_motor_1, 0)} N⋅m` : `3 motoare × ${ro(A.T_motor_3, 0)} N⋅m`}
 				</Eticheta>
 			) : null}
@@ -327,31 +350,26 @@ export const Autonomie: React.FC = () => {
 					return c;
 				}}
 			/>
+			<Eticheta x={760} y={214} size={22} weight={600} color={C.textSlab} opacity={aparitie(f, 30).o}>
+				energia scoasă la bornele bateriei
+			</Eticheta>
 			{(() => {
 				const a = aparitie(f, 24);
 				return (
-					<div style={{position: 'absolute', left: 1000, top: 124, translate: '0 -50%', display: 'flex', alignItems: 'center', gap: 10, fontSize: 46, color: C.text, scale: `${a.s}`, opacity: a.o, whiteSpace: 'nowrap'}}>
-						<span style={{fontFamily: 'Inter', fontWeight: 700, fontSize: 38}}>rezerva</span> <Mn>=</Mn> <Mn>1 −</Mn>
-						<Fr
-							n={
-								<span>
-									<span style={{fontFamily: 'KaTeX_Size1'}}>∫</span>
-									<Vi b="P" s="bat" /> <Mn>d</Mn>
-									<Mv>t</Mv>
-								</span>
-							}
-							d={<Vi b="W" s="bat" />}
-							size={0.72}
-						/>
+					<div style={{position: 'absolute', left: 1030, top: 124, translate: '0 -50%', display: 'flex', alignItems: 'center', gap: 10, fontSize: 46, color: C.text, scale: `${a.s}`, opacity: a.o, whiteSpace: 'nowrap'}}>
+						<Vi b="f" s="E" color={C.verde} /> <Mn>=</Mn>
+						<Fr n={<span><Int lo="0" hi="SOC" /><Mn>OCV d</Mn><Mv>q</Mv></span>} d={<span><Int lo="0" hi="1" /><Mn>OCV d</Mn><Mv>q</Mv></span>} size={0.86} />
+						<Mn>≥</Mn> <Mn color={C.amber}>{ro(REZ * 100, 0)} %</Mn>
 					</div>
 				);
 			})()}
+			<Eticheta x={1270} y={214} size={22} weight={600} color={C.textSlab} opacity={aparitie(f, 30).o}>
+				rezerva cerută = fracția de energie rămasă
+			</Eticheta>
 
 			{/* verdictele */}
 			{f >= T_SOS1 && f < T_REW0 + 6 ? (
-				<Eticheta x={BX} y={240} size={40} weight={800} color={C.magenta} scale={pop(f, T_SOS1, 30, 8)}>
-					SOC {ro(A.trei.soc_final * 100, 1)} % → energie rămasă {ro(A.trei.E_rest * 100, 1)} % &lt; {ro(REZ * 100, 0)} % ✗
-				</Eticheta>
+				<Verdict f={f} la={T_SOS1} culoare={C.magenta} r={A.trei} total={A.E_tot_ocv_kWh} rez={REZ} />
 			) : null}
 			{f >= T_REW0 && f < T_RUN2 + 10 ? (
 				<Eticheta x={BX} y={420} size={44} weight={800} color={C.alb} scale={pop(f, T_REW0, 30, 8)} style={{background: 'rgba(11,13,18,0.85)', padding: '4px 20px', borderRadius: 14}}>
@@ -359,20 +377,18 @@ export const Autonomie: React.FC = () => {
 				</Eticheta>
 			) : null}
 			{f >= T_SOS2 && f < T_REGEN + 4 ? (
-				<Eticheta x={BX} y={240} size={40} weight={800} color={C.amber} scale={pop(f, T_SOS2, 30, 8)}>
-					SOC {ro(A.unul.soc_final * 100, 1)} % → energie {ro(A.unul.E_rest * 100, 1)} % &lt; {ro(REZ * 100, 0)} % ✗ (aproape)
-				</Eticheta>
+				<Verdict f={f} la={T_SOS2} culoare={C.amber} r={A.unul} total={A.E_tot_ocv_kWh} rez={REZ} aproape />
 			) : null}
 
 			{/* frânarea recuperativă */}
 			{regen ? (
 				<>
-					<Eticheta x={BX} y={240} size={36} weight={800} color={C.text} scale={pop(f, T_REGEN + 4, 30, 9)} opacity={fin}>
+					<Eticheta x={BX} y={258} size={36} weight={800} color={C.text} scale={pop(f, T_REGEN + 4, 30, 9)} opacity={fin}>
 						frânare la {ro(A.a_fr, 1)} m/s²: motoarele dau <span style={{color: C.verde}}>{ro(A.F_rec_max, 0)} N</span> din {ro(A.F_fr_nec, 0)} N
 					</Eticheta>
 					<div style={{position: 'absolute', left: BX - 380, width: 760, top: 900, height: 44, display: 'flex', borderRadius: 12, overflow: 'hidden', opacity: fin, scale: `${pop(f, T_REGEN + 14, 30, 10)}`}}>
 						<div style={{width: `${A.cota_rec * 100}%`, background: C.verde, color: C.fundal, fontFamily: 'Inter', fontWeight: 800, fontSize: 28, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
-							{ro(A.cota_rec * 100, 0)} % electric → baterie
+							{ro(A.cota_rec * 100, 0)} % din forță → motoare (recuperare)
 						</div>
 						<div style={{flex: 1, background: C.rosu, color: C.fundal, fontFamily: 'Inter', fontWeight: 800, fontSize: 24, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
 							{ro((1 - A.cota_rec) * 100, 0)} %
@@ -395,12 +411,13 @@ export const Autonomie: React.FC = () => {
 			</Legenda>
 
 			<FlashEcran frame={f} la={[T_SOS1, T_SOS2]} color={f < T_SOS2 ? '#ff3d9a' : '#ffffff'} />
-			<Titlu frame={f} nr={10} text="Autonomia și rezerva bateriei" />
+			<Titlu frame={f} tema="autonomie" text="Autonomia și rezerva bateriei" />
 			<Concluzie frame={f} la={T_FINAL} size={33}>
-				Cu 3 motoare cuplate rămân doar <b style={{color: C.magenta}}>{ro(A.trei.E_rest * 100, 1)} %</b> din energie după {ro(A.distanta_km, 0)} km;
+				Cu 3 motoare cuplate rămân doar <b style={{color: C.magenta}}>{ro(A.trei.E_rest * 100, 1)} %</b> din energie (SOC {ro(A.trei.soc_final * 100, 1)} %) după {ro(A.distanta_km, 0)} km;
 				<br />
-				decuplând motoarele nefolosite urcă la <b style={{color: C.amber}}>{ro(A.unul.E_rest * 100, 1)} %</b> — tot sub {ro(REZ * 100, 0)} %. La frânare,{' '}
-				<b style={{color: C.verde}}>{ro(A.cota_rec * 100, 0)} %</b> din forță e recuperată electric.
+				decuplând motoarele nefolosite urcă la <b style={{color: C.amber}}>{ro(A.unul.E_rest * 100, 1)} %</b> (SOC {ro(A.unul.soc_final * 100, 1)} %) — tot sub {ro(REZ * 100, 0)} %.
+				<br />
+				La frânare, <b style={{color: C.verde}}>{ro(A.cota_rec * 100, 0)} %</b> din forța de frânare e recuperată electric.
 			</Concluzie>
 		</AbsoluteFill>
 	);

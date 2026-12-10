@@ -8,7 +8,8 @@ import * as k from "../kit/iso-kit.mjs";
 import * as G from "../kit/lathe.mjs";
 import { tubePieces, tubeSvg, crossingsOf } from "../kit/tube.mjs";
 import * as A from "../kit/audit.mjs";
-import { kitScript } from "../scripts/inline-kit.mjs";
+import { kitScript, modelScript } from "../scripts/inline-kit.mjs";
+import { REZ, potriveste } from "../kit/rezultate.mjs";
 import * as M from "./model.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -24,14 +25,14 @@ const PIECES = {
   roti: { name: "Roțile (4)", move: [0, 0, 0] },
   rotiD: { name: "", move: [0, 42, 4] },
   rotiS: { name: "", move: [0, -42, 4] },
-  fata: { name: "Unitatea față: YM720 + 1:4 + invertor + DCU", move: [72, 0, 24] },
-  spate: { name: "Unitatea spate: 2 × YM720 + 2 × 1:4 + 2 invertoare", move: [-72, 0, 8] },
-  dcdc: { name: "Convertorul DC-DC 4 faze → 800 V", move: [0, -10, 40] },
+  fata: { name: `Unitatea față: YM720 + 1:${M.GEAR.ratio} + invertor + DCU`, move: [72, 0, 24] },
+  spate: { name: `Unitatea spate: 2 × YM720 + 2 × 1:${M.GEAR.ratio} + 2 invertoare`, move: [-72, 0, 8] },
+  dcdc: { name: `Convertorul DC-DC ${M.DCDC.phases} faze → ${M.DCDC.bus} V`, move: [0, -10, 40] },
   bduCapac: { name: "", move: [0, 0, 32] },
   bdu: { name: "BDU: contactoare, preîncărcare, pirosiguranță, siguranță, șunt", move: [0, 0, 0] },
-  incarcator: { name: "Încărcătorul de 22 kW + priza AC", move: [0, 36, 84] },
+  incarcator: { name: `Încărcătorul de ${ro(M.CHARGER.power)} kW + priza AC`, move: [0, 36, 84] },
   aux: { name: "DC-DC auxiliar + bateria de 12 V", move: [40, 0, 4] },
-  baterie: { name: "Pachetul 190s31p (106 kWh)", move: [0, 0, 0] },
+  baterie: { name: `Pachetul ${M.PACK.s}s${M.PACK.p}p (${ro(M.PACK.kwh)} kWh)`, move: [0, 0, 0] },
   cabluri: { name: "Cablurile HV", move: [0, 0, 0] },
   sasiu: { name: "Șasiul, brațele, planetarele", move: [0, 0, 0] },
   stand: { name: "", move: [0, 0, 0] },
@@ -747,6 +748,10 @@ const groups = items.map((item, index) => {
 
 const MOVED = ORDER.filter((id) => R.items.some((item) => item.piece === id && item.move.some((v) => v !== 0)));
 const SAY = M.sayings({ parts: ORDER.length, moved: MOVED.length });
+// verificări: ce calculează figura trebuie să dea rezultatele proiectului
+potriveste("P_ax max (P2)", M.pAxleMax(), REZ.vehicul.Pax_max);
+potriveste("P_lim pe motor", (M.pAxleMax() / M.MOTOR.count) / 1000, M.MOTOR.limit);
+potriveste("0–100 km/h al animației față de simularea B", SAY.t100, M.T100.simB, 0.01);
 const O = at([0, 0, 0]);
 const vec = (p) => {
   const q = at(p);
@@ -765,26 +770,26 @@ const DATA = {
   order: ORDER,
 };
 const LABEL_TEXT =
-  "Grupul de propulsie al unei mașini electrice cu trei motoare, fără caroserie, pe un banc de asamblare cu patru plăci rotitoare: pachetul de baterie plat între roți, cu BDU-ul în față, în locul celui de-al 20-lea modul; convertorul DC-DC cu patru faze pe capacul pachetului, lângă BDU, cu cele patru module SiC, cele patru bobine și condensatorul DC-link deasupra; DC-DC-ul auxiliar și bateria de 12 V pe o tavă în colțul din față, legate printr-un cablu scurt la borna laterală; unitatea față cu un motor YASA YM720, reductor cu roți dințate, unitate de decuplare și invertor; unitatea spate cu două motoare YM720, câte unul pe roată, cu reductoare planetare, și două invertoare, câte unul pe motor; încărcătorul de 22 kW pe capacul pachetului, cu priza AC pe longeron; cablurile HV portocalii, planetarele, brațele, fuzetele, discurile de frână cu etriere și cele patru roți cu jante cu spițe.";
+  `Grupul de propulsie al unei mașini electrice cu trei motoare, fără caroserie, pe un banc de asamblare cu patru plăci rotitoare: pachetul de baterie plat între roți, cu BDU-ul în față, în locul celui de-al 20-lea modul; convertorul DC-DC cu patru faze pe capacul pachetului, lângă BDU, cu cele patru module SiC, cele patru bobine și condensatorul DC-link deasupra; DC-DC-ul auxiliar și bateria de 12 V pe o tavă în colțul din față, legate printr-un cablu scurt la borna laterală; unitatea față cu un motor YASA YM720, reductor cu roți dințate, unitate de decuplare și invertor; unitatea spate cu două motoare YM720, câte unul pe roată, cu reductoare planetare, și două invertoare, câte unul pe motor; încărcătorul de ${ro(M.CHARGER.power)} kW pe capacul pachetului, cu priza AC pe longeron; cablurile HV portocalii, planetarele, brațele, fuzetele, discurile de frână cu etriere și cele patru roți cu jante cu spițe.`;
 const svg = k.figureSvg({ width: W, height: H, label: LABEL_TEXT, body: [...back, `<g class="gp-items">${groups.join("")}</g>`], className: "gp-svg" });
 
 const PARTS = ORDER.map((id, index) => `<button type="button" class="gp-part" data-part="${id}"><span class="gp-num">${String(index + 1).padStart(2, "0")}</span>${PIECES[id].name}</button>`).join("");
 const MODES = `<span class="gp-modes" role="group" aria-label="Regim">${[
   ["drive", "Tracțiune 0–100"],
   ["regen", "Frânare recuperativă"],
-  ["charge", "Încărcare 22 kW"],
+  ["charge", `Încărcare ${ro(M.CHARGER.power)} kW`],
 ]
   .map(([id, label]) => `<button type="button" class="gp-mode" data-mode="${id}">${label}</button>`)
   .join("")}</span>`;
-const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig. 10</span><span class="iso-plate-corner" data-corner="title">Grup de propulsie · 800 V · 3 × YM720</span><span class="iso-plate-corner" data-corner="hint"><span class="gp-hint">Treceți cu mouse-ul peste șasiu ca să-l desfaceți</span></span><span class="iso-plate-corner" data-corner="readout" data-readout>${SAY.rest}</span></div>`;
+const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig. 10</span><span class="iso-plate-corner" data-corner="title">Grup de propulsie · ${M.DCDC.bus} V · ${M.MOTOR.count} × YM720</span><span class="iso-plate-corner" data-corner="hint"><span class="gp-hint">Treceți cu mouse-ul peste șasiu ca să-l desfaceți</span></span><span class="iso-plate-corner" data-corner="readout" data-readout>${SAY.rest}</span></div>`;
 const stage = `<div class="gp-stage" tabindex="0" role="slider" aria-label="Grupul de propulsie. Treceți cu mouse-ul sau apăsați Spațiu ca să-l desfaceți; săgețile stânga și dreapta aleg subansamblurile; T pornește tracțiunea 0–100 km/h, R frânarea recuperativă, C încărcarea; Escape îl asamblează." aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="0" aria-valuetext="Asamblat, oprit">${svg}<span class="gp-live" aria-live="polite" data-live></span></div>`;
 const caption =
   `Trei motoare cu flux axial YASA YM720 (${M.MOTOR.peak} kW / ${M.MOTOR.peakTorque} N·m vârf 30 s, ${M.MOTOR.mass} kg fiecare): unul în față, cu reductor 1:${M.GEAR.ratio}, o unitate de decuplare și invertorul lui, și două în spate, câte unul pe roată, fiecare cu reductorul planetar 1:${M.GEAR.ratio} și invertorul lui (cele două invertoare sunt legate la circuitul de ${M.DCDC.bus} V printr-o punte de bare), deci cuplul se poate împărți diferit între roțile spate (vectorizare). ` +
   `Pachetul ${M.PACK.s}s${M.PACK.p}p (${M.PACK.modules} module 10s31p, ${ro(M.PACK.cells)} celule ${M.PACK.cell}, ${M.PACK.vNom} V nominal, ${M.PACK.vMin}–${M.PACK.vMax} V, ${M.PACK.ah} Ah, ${ro(M.PACK.kwh, 1)} kWh, ${ro(M.PACK.cellsKg, 1)} kg de celule, ${M.PACK.massRange[0]}–${M.PACK.massRange[1]} kg cu carcasa) stă sub podea între roți, cu ${M.PACK.modules} module în 10 rânduri; BDU-ul ocupă locul celui de-al 20-lea modul, în rândul din față (ca în fig. 6), și are ${M.BDU.contactors} contactoare principale, releu și rezistor de preîncărcare de ${M.BDU.prechargeOhm} Ω, pirosiguranța ${M.BDU.pyro} (${ro(M.BDU.pyroV)} V, se deschide în ≈ ${M.BDU.pyroMs} ms), siguranța ${M.BDU.fuse} (${ro(M.BDU.fuseV)} V c.c., ${M.BDU.fuseA} A, ${M.BDU.fuseKA} kA), șuntul ${M.BDU.shunt} de ${ro(M.BDU.shuntA)} A, priza de service (MSD) și BMS-ul master cu ${M.BDU.bms.split("+ ")[1]}, de la care lanțul daisy izolat trece, sub capacul canalului din mijloc, prin cele ${M.BDU.slaves} plăci slave. ` +
-  `Convertorul DC-DC bidirecțional cu ${M.DCDC.phases} faze intercalate (${M.DCDC.phases} × ${M.DCDC.module.replace("Wolfspeed ", "")}, ${M.DCDC.phases} × ${ro(M.DCDC.L, 1)} µH, DC-link ${ro(M.DCDC.C, 2)} mF, ${M.DCDC.fs} kHz) ridică ${M.PACK.vMin}–${M.PACK.vMax} V la ${M.DCDC.bus} V (D = 1 − U_bat/U_dc = ${ro(M.dutyOf(M.PACK.vNom), 3)} la ${M.PACK.vNom} V) și întoarce energia la frânare. ` +
-  `Necesarul maxim, ${ro(M.pAxleMax() / 1000, 1)} kW la axele motoarelor (P2, limitat de aderență la 100 km/h), împărțit la trei dă limita de ${ro(M.MOTOR.limit, 1)} kW pe motor; cu ea modelul de aici face 0–100 km/h în ${ro(SAY.t100, 2)} s (simularea B: 3,71 s; P2: 3,66 s). La frânarea din P3 (${ro(M.BRAKE.a, 3)} m/s²) motoarele preiau ${ro(M.BRAKE.fEl / 1000, 2)} kN din ${ro(M.BRAKE.fP3 / 1000, 2)} kN (${ro((M.BRAKE.fEl / M.BRAKE.fP3) * 100, 1)} %, ${ro(M.MOTOR.tRec, 1)} N·m pe motor), restul frânele mecanice. ` +
-  `Încărcătorul de ${M.CHARGER.power} kW (PFC ${M.CHARGER.pfc} V + coborâtor) dă CC ${ro(M.CHARGER.icc, 2)} A până la ${M.CHARGER.vcv} V, apoi CV până la ${ro(M.CHARGER.icut, 2)} A: ${M.CHARGER.socFrom} → 100 % în ${ro(M.CHARGER.hours, 2)} h; ieșirea lui intră în pachet prin cutia de joncțiune din spate, legată în pachet după contactoarele principale, deci BDU-ul îl deconectează și pe el. DC-DC-ul auxiliar (${ro(M.AUX.pMin, 1)}–${ro(M.AUX.pMax, 1)} kW, ${M.AUX.vIn[0]}–${M.AUX.vIn[1]} V) încarcă bateria de 12 V. ` +
-  `Ampatament ${ro(M.CAR.wheelbase)} mm (${M.CAR.ref}), masa de proiectare ${ro(M.CAR.mass, 1)} kg, anvelope 265/35 R21 față și 305/30 R21 spate, raza dinamică ${ro(M.CAR.rDyn, 2)} m. Toate cablurile HV sunt portocalii, inclusiv cel de c.a. de la priză (3 × 400 V, clasa B); doar cablul de 12 V e gri. Ecartamentele, garda la sol, cutiile convertoarelor, așezarea lor, șasiul și traseele cablurilor nu sunt publicate: sunt alese plauzibil. Semnele de pe roți se rotesc de ${DATA.slow} de ori mai încet decât roțile.`;
+  `Convertorul DC-DC bidirecțional cu ${M.DCDC.phases} faze intercalate (${M.DCDC.phases} × ${M.DCDC.module.replace("Wolfspeed ", "")}, ${M.DCDC.phases} × ${ro(M.DCDC.L, 1)} µH, DC-link ${ro(M.DCDC.C, 2)} mF, ${ro(M.DCDC.fs)} kHz, dimensionat la ${ro(M.DCDC.power, 1)} kW, cu vârful bateriei de ${ro(M.DCDC.ibatMax)} A) ridică ${M.PACK.vMin}–${M.PACK.vMax} V la ${M.DCDC.bus} V (D = 1 − U_bat/U_dc = ${ro(M.dutyOf(M.PACK.vNom), 3)} la ${M.PACK.vNom} V) și întoarce energia la frânare. ` +
+  `Necesarul maxim, ${ro(M.pAxleMax() / 1000, 1)} kW la axele motoarelor (P2, limitat de aderență la ${ro(M.CAR.va)} km/h), împărțit la ${M.MOTOR.count} dă limita de ${ro(M.MOTOR.limit, 1)} kW pe motor. Cu ea, 0–${ro(M.CAR.va)} km/h durează ${ro(M.T100.simB, 2)} s în simularea B (etapa 3: comanda vectorială, cu inerția rotoarelor) și ${ro(M.T100.p2, 2)} s în P2 (fără inerția rotoarelor); animația modului „Tracțiune” integrează aceeași forță (aderența, apoi puterea) cu masa plus inerția celor ${M.MOTOR.count} rotoare și ajunge la ${ro(M.CAR.va)} km/h după ${ro(SAY.t100, 2)} s, iar ceasul ei (t = …) arată timpul scurs, nu timpul 0–${ro(M.CAR.va)}. La frânarea din P3 (${ro(M.BRAKE.a, 3)} m/s²) motoarele preiau ${ro(M.BRAKE.fEl / 1000, 2)} kN din ${ro(M.BRAKE.fP3 / 1000, 2)} kN (${ro((M.BRAKE.fEl / M.BRAKE.fP3) * 100, 1)} %), restul frânele mecanice. Pe puntea față limita este cuplul motorului: ${ro(M.BRAKE.fFata / 1000, 1)} kN din ${ro(M.BRAKE.fFataAd / 1000, 1)} kN permiși de aderență, adică ${ro(M.BRAKE.fFata * M.CAR.rDyn * M.GEAR.eta / M.GEAR.ratio, 0)} N·m generator; pe puntea spate limita este aderența: ${ro(M.BRAKE.fSpate / 1000, 1)} kN, adică ${ro(M.BRAKE.fSpate / (M.MOTOR.count - 1) * M.CAR.rDyn * M.GEAR.eta / M.GEAR.ratio, 0)} N·m pe fiecare motor spate. ` +
+  `Încărcătorul de ${ro(M.CHARGER.power)} kW (PFC ${ro(M.CHARGER.pfc)} V + coborâtor) dă CC ${ro(M.CHARGER.icc, 2)} A până la ${ro(M.CHARGER.vcv)} V, apoi CV până la ${ro(M.CHARGER.icut, 2)} A: ${ro(M.CHARGER.socFrom)} → 100 % în ${ro(M.CHARGER.hours, 2)} h; ieșirea lui intră în pachet prin cutia de joncțiune din spate, legată în pachet după contactoarele principale, deci BDU-ul îl deconectează și pe el. DC-DC-ul auxiliar (${ro(M.AUX.pMin, 1)}–${ro(M.AUX.pMax, 1)} kW, ${M.AUX.vIn[0]}–${M.AUX.vIn[1]} V) încarcă bateria de 12 V. ` +
+  `Ampatament ${ro(M.CAR.wheelbase)} mm (${M.CAR.ref}), masa de proiectare ${ro(M.CAR.mass, 1)} kg, anvelope ${M.TYRE.front.w}/${M.TYRE.front.ar * 100} R${M.TYRE.front.rim} față și ${M.TYRE.rear.w}/${M.TYRE.rear.ar * 100} R${M.TYRE.rear.rim} spate, raza dinamică ${ro(M.CAR.rDyn, 2)} m. Toate cablurile HV sunt portocalii, inclusiv cel de c.a. de la priză (3 × 400 V, clasa B); doar cablul de 12 V e gri. Ecartamentele, garda la sol, cutiile convertoarelor, așezarea lor, șasiul și traseele cablurilor nu sunt publicate: sunt alese plauzibil. Semnele de pe roți se rotesc de ${DATA.slow} de ori mai încet decât roțile.`;
 const KEYS = [
   { mark: "lit", label: "Subansamblul ales" },
   { mark: "raised", label: "Cabluri HV (portocalii), cu sensul puterii" },
@@ -794,7 +799,7 @@ const keysHtml = `<span class="iso-keys">${KEYS.map((key) => `<span class="iso-k
 const body = `<figure class="iso-figure gp"><div class="iso-plate">${corners}${stage}${MODES}</div><figcaption class="iso-legend"><span class="gp-parts">${PARTS}</span>${keysHtml}<span class="iso-caption">${caption}</span></figcaption></figure>`;
 
 const CSS = readFileSync(join(HERE, "grup.css"), "utf8");
-const MODEL_SRC = readFileSync(join(HERE, "model.mjs"), "utf8").replace(/^export /gm, "");
+const MODEL_SRC = await modelScript(join(HERE, "model.mjs"));
 const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA));
 const page = k.pageHtml({ title: "Grupul de propulsie", theme: THEME, body: `<style>${CSS}</style>${body}`, script: kitScript() + "\n" + MODEL_SRC + "\n" + LIVE, width: 1140 }).replace('<html lang="en">', '<html lang="ro">');
 const name = THEME === "light" ? "grup-propulsie-light.html" : "grup-propulsie.html";

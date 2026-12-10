@@ -10,7 +10,10 @@ const readout = root.querySelector("[data-readout]");
 const hint = root.querySelector(".gp-hint");
 const partButtons = [...root.querySelectorAll(".gp-part")];
 const modeButtons = [...root.querySelectorAll(".gp-mode")];
-const still = matchMedia("(prefers-reduced-motion: reduce)");
+// „?static” (sau „#static”) în adresă: pagina stă ca la „reduce motion” (fără turul automat), deci o captură
+// arată mereu aceeași stare. Fără el, turul pornește singur, iar ceasul regimului (t = …) depinde de momentul capturii.
+const FROZEN = /[?&#]static\b/.test(location.search + location.hash);
+const still = FROZEN ? { matches: true } : matchMedia("(prefers-reduced-motion: reduce)");
 
 const nodes = [...layer.querySelectorAll(".it")].map((el) => ({
   el,
@@ -63,7 +66,7 @@ function say(text) {
 }
 
 function describe() {
-  const text = selected ? `${D.pieces[selected].name}: ${D.pieces[selected].say}` : apart ? "Desfăcut" : run.mode === "drive" ? "Tracțiune 0–100 km/h" : run.mode === "regen" ? "Frânare recuperativă" : run.mode === "charge" ? "Încărcare 22 kW" : "Asamblat, oprit";
+  const text = selected ? `${D.pieces[selected].name}: ${D.pieces[selected].say}` : apart ? "Desfăcut" : run.mode === "drive" ? "Tracțiune 0–100 km/h" : run.mode === "regen" ? "Frânare recuperativă" : run.mode === "charge" ? `Încărcare ${ro(CHARGER.power)} kW` : "Asamblat, oprit";
   if (stage.getAttribute("aria-valuetext") !== text) stage.setAttribute("aria-valuetext", text);
 }
 

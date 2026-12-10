@@ -7,7 +7,8 @@ import * as k from "../kit/iso-kit.mjs";
 import * as G from "../kit/lathe.mjs";
 import { tubePieces, tubeSvg } from "../kit/tube.mjs";
 import * as A from "../kit/audit.mjs";
-import { kitScript } from "../scripts/inline-kit.mjs";
+import { kitScript, modelScript } from "../scripts/inline-kit.mjs";
+import { REZ, potriveste } from "../kit/rezultate.mjs";
 import * as M from "./model.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -27,17 +28,17 @@ const BR = M.BEARING;
 const PIECES = {
   capacInv: { name: "Capacul invertorului", move: [240, -60, 50] },
   comanda: { name: "Placa de comandă", move: [0, 150, 45] },
-  drivere: { name: "3 plăci de driver de poartă", move: [0, 0, 55] },
-  putere: { name: "Etajul de putere: 3 module SiC, DC-link, senzori, bare", move: [0, 0, 40] },
+  drivere: { name: `${M.INVERTER.modules} plăci de driver de poartă`, move: [0, 0, 55] },
+  putere: { name: `Etajul de putere: ${M.INVERTER.modules} module SiC, DC-link, senzori, bare`, move: [0, 0, 40] },
   carcasaInv: { name: "Cuva invertorului + placa rece", move: [0, 0, 0] },
   capacS: { name: "Capacul spate + rulment + rezolver", move: [-250, 0, 0] },
-  rotorS: { name: "Rotorul spate (20 de magneți)", move: [-150, 0, 0] },
-  carcasa: { name: "Carcasa + statorul cu 18 segmente", move: [0, 0, 0] },
+  rotorS: { name: `Rotorul spate (${M.MOTOR_MODEL.magnets} de magneți)`, move: [-150, 0, 0] },
+  carcasa: { name: `Carcasa + statorul cu ${M.MOTOR_MODEL.slots} segmente`, move: [0, 0, 0] },
   segment: { name: "Un segment statoric cu bobina lui", move: [70, 5, 0] },
   rotorF: { name: "Rotorul față + arborele", move: [100, 0, 0] },
   capacF: { name: "Capacul față + rulmentul față", move: [175, 0, 0] },
-  coroana: { name: "Coroana fixă (72 de dinți)", move: [245, 0, 0] },
-  planetar: { name: "Soare + 3 sateliți + portsatelit", move: [330, 0, 0] },
+  coroana: { name: `Coroana fixă (${M.GEAR.Zr} de dinți)`, move: [245, 0, 0] },
+  planetar: { name: `Soare + ${M.GEAR.planets} sateliți + portsatelit`, move: [330, 0, 0] },
   iesire: { name: "Capacul reductorului + ieșirea + planetara", move: [400, 0, 0] },
   stand: { name: "", move: [0, 0, 0] },
 };
@@ -761,7 +762,7 @@ pipe("carcasaInv", "carcasaInv.hv-cable", [[HV.face + 12, 40, HV.z], [278, 40, H
     Dots(screws.map(([x, y]) => at([x, y, top])), { size: 0.45 }) +
     S(k.slabOf(plate, top, 1.2, P, 3, 0.3), { tone: "hi" }) +
     Ln(k.planOutline(k.insetPlan(plate, 2.5), top + 1.2, P, 3), { tone: "faint" }) +
-    k.faceTextSvg(k.topMatrix([-10, 4], top + 1.2, P, "x"), "SiC · 800 V", { size: 9, tone: "mid" });
+    k.faceTextSvg(k.topMatrix([-10, 4], top + 1.2, P, "x"), `SiC · ${M.INVERTER.bus} V`, { size: 9, tone: "mid" });
   block("capacInv", "capacInv.lid", lid, TUB.z1, top, { tone: "hi", steps: 6, bevel: 1.2, extra, inner: Ln(k.sideSeam(lid, TUB.z1 + 3, P, 6), { tone: "faint" }) });
 }
 // etajul de putere: 3 module SiC (lung pe y), condensatorii DC-link, bara DC laminată, barele de fază și senzorii
@@ -922,7 +923,7 @@ const LABEL_TEXT =
 const svg = k.figureSvg({ width: W, height: H, label: LABEL_TEXT, body: [`<g class="up-cam">`, ...back, `<g class="up-items">${groups.join("")}</g>`, `</g>`], className: "up-svg" });
 
 const PARTS = ORDER.map((id, index) => `<button type="button" class="up-part" data-part="${id}"><span class="up-num">${String(index + 1).padStart(2, "0")}</span>${PIECES[id].name}</button>`).join("");
-const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig. 8</span><span class="iso-plate-corner" data-corner="title">Unitate spate · YM720 + 1:4 + SiC</span><span class="iso-plate-corner" data-corner="hint"><span class="up-hint">Treceți cu mouse-ul peste unitate ca s-o desfaceți</span></span><span class="iso-plate-corner" data-corner="readout" data-readout>${SAY.rest}</span></div>`;
+const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig. 8</span><span class="iso-plate-corner" data-corner="title">Unitate spate · YM720 + 1:${M.ratio()} + SiC</span><span class="iso-plate-corner" data-corner="hint"><span class="up-hint">Treceți cu mouse-ul peste unitate ca s-o desfaceți</span></span><span class="iso-plate-corner" data-corner="readout" data-readout>${SAY.rest}</span></div>`;
 const stage = `<div class="up-stage" tabindex="0" role="slider" aria-label="Unitatea de propulsie spate. Treceți cu mouse-ul sau apăsați Spațiu ca s-o desfaceți; săgețile stânga și dreapta aleg subansamblurile, săgețile sus și jos schimbă turația, Escape o asamblează." aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="0" aria-valuetext="Asamblată">${svg}<span class="up-live" aria-live="polite" data-live></span></div>`;
 const caption =
   `Una din cele două unități spate identice (mașina are 3 motoare: unul față, două spate, fiecare cu reductorul lui spre roata lui; ca la unitatea spate Mercedes-AMG cu două motoare cu flux axial). ` +
@@ -940,7 +941,10 @@ const keysHtml = `<span class="iso-keys">${KEYS.map((key) => `<span class="iso-k
 const body = `<figure class="iso-figure up"><div class="iso-plate">${corners}${stage}</div><figcaption class="iso-legend"><span class="up-parts">${PARTS}</span>${keysHtml}<span class="iso-caption">${caption}</span></figcaption></figure>`;
 
 const CSS = readFileSync(join(HERE, "unitate.css"), "utf8");
-const MODEL_SRC = readFileSync(join(HERE, "model.mjs"), "utf8").replace(/^export /gm, "");
+// verificări: dantura aleasă dă raportul temei, iar turația la v_max e cea din etapa 3
+potriveste("raportul reductorului", M.ratio(), REZ.tema.k_rd);
+potriveste("turația motorului la v_max", M.rpmAtKmh(M.WHEEL.vMax), REZ.tema.n_m_vmax);
+const MODEL_SRC = await modelScript(join(HERE, "model.mjs"));
 const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA));
 const page = k.pageHtml({ title: "Unitatea de propulsie spate", theme: THEME, body: `<style>${CSS}</style>${body}`, script: kitScript() + "\n" + MODEL_SRC + "\n" + LIVE, width: 1140 }).replace('<html lang="en">', '<html lang="ro">');
 const name = THEME === "light" ? "unitate-propulsie-spate-light.html" : "unitate-propulsie-spate.html";

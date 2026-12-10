@@ -1,32 +1,36 @@
 // Unitatea de propulsie spate (una din cele două identice): YASA YM720 + reductor planetar 1:4 + invertor SiC.
-// Modul pur (fără DOM, fără Node): build.mjs îl importă, iar pagina îl include ca text, deci cititorul,
+// Modul pur (fără DOM): build.mjs îl importă, iar pagina îl include ca text, deci cititorul,
 // mișcarea, legenda și textul de sub figură citesc aceleași numere.
+// Rezultatele și datele proiectului (REZ) se citesc la construire din etapele 2–4 (design/kit/rezultate.mjs);
+// aici rămân doar cotele de catalog nepreluate în etape (Ø, lungime, piesele invertorului) și alegerile desenului.
+import { REZ } from "../kit/rezultate.mjs";
 
 const TAU = Math.PI * 2;
 
 // ---------------------------------------------------------------- motorul (yasa.com, motoare de serie: date publicate)
+// Catalogul, din etapa3-tema-motor/date/motor_ales.json; Ø și lungimea nu sunt în etape (yasa.com).
 export const YM720 = {
-  peakPower: 350e3, // W, vârf 30 s
-  contPower: 180e3, // W, continuu
-  peakTorque: 700, // N·m, vârf 30 s
-  contTorque: 350, // N·m, continuu
-  maxRpm: 10000, // rot/min
-  voltage: [400, 800], // V c.c., clasa
-  mass: 33, // kg
+  peakPower: REZ.motor.P_max, // W, vârf 30 s
+  contPower: REZ.motor.P_n, // W, continuu
+  peakTorque: REZ.motor.M_max, // N·m, vârf 30 s
+  contTorque: REZ.motor.M_n, // N·m, continuu
+  maxRpm: REZ.motor.n_max, // rot/min
+  voltage: [REZ.motor.U_min, REZ.motor.U_max], // V c.c., clasa
+  mass: REZ.motor.masa, // kg
   diameter: 345, // mm, anvelopa (aprox.)
   length: 123, // mm, lungimea axială (aprox.)
 };
 
-// Valorile modelului din proiect (ipoteze marcate). YASA nu publică polii și parametrii electrici.
+// Valorile modelului PMSM din etapa 3 (ipoteze verificate în Simscape). YASA nu publică polii și parametrii electrici.
 export const MOTOR_MODEL = {
-  p: 10, // perechi de poli: IPOTEZĂ → 20 de magneți pe fiecare disc rotoric
-  magnets: 20,
-  slots: 18, // segmente statorice: ALES (YASA nu publică; Q = 2p − 2, bobine concentrate), ca în figura motorului
-  Rs: 0.0225, // Ω, derivată
-  L: 65e-6, // H, Ld = Lq
-  psi: 0.07, // Wb
-  Kt: 1.05, // N·m/A
-  Imax: 667, // A vârf
+  p: REZ.pmsm.pp, // perechi de poli: IPOTEZĂ → 2p magneți pe fiecare disc rotoric
+  magnets: 2 * REZ.pmsm.pp,
+  slots: 2 * REZ.pmsm.pp - 2, // segmente statorice: ALES (YASA nu publică; Q = 2p − 2, bobine concentrate), ca în figura motorului
+  Rs: REZ.pmsm.Rs, // Ω, derivată
+  L: REZ.pmsm.Ld, // H, Ld = Lq
+  psi: REZ.pmsm.psi, // Wb
+  Kt: REZ.pmsm.Kt, // N·m/A
+  Imax: REZ.pmsm.I_FOC, // A vârf = M_max / Kt
 };
 
 // ---------------------------------------------------------------- reductorul planetar (alegeri ale proiectului)
@@ -38,7 +42,7 @@ export const GEAR = {
   planets: 3,
   module: 3, // mm: ALES (nepublicat), deci Ø divizare soare 72, coroană 216, distanța axelor 72 mm
   face: 40, // mm, lățimea danturii: ALEASĂ
-  eta: 0.99, // randament: IPOTEZĂ
+  eta: REZ.tema.eta_rd, // randament: IPOTEZĂ a temei (etapa 3)
 };
 export const ratio = (g = GEAR) => 1 + g.Zr / g.Zs; // 4
 export const meshOk = (g = GEAR) => g.Zr === g.Zs + 2 * g.Zp && (g.Zs + g.Zr) % g.planets === 0;
@@ -48,7 +52,7 @@ export const meshOk = (g = GEAR) => g.Zr === g.Zs + 2 * g.Zp && (g.Zs + g.Zr) % 
 export const BEARING = { name: "6912", d: 60, D: 85, B: 13, balls: 16 };
 
 // ---------------------------------------------------------------- roata și vehiculul
-export const WHEEL = { rDyn: 0.35, vMax: 315.9 }; // m, km/h
+export const WHEEL = { rDyn: REZ.vehicul.r, vMax: REZ.vehicul.vmax_kmh }; // m, km/h (etapa 2: raza dinamică, viteza maximă cerută)
 
 // ---------------------------------------------------------------- invertorul
 export const INVERTER = {
@@ -59,8 +63,8 @@ export const INVERTER = {
   dcLinkV: 1100,
   sensor: "LEM HAH3DR",
   sensorA: 800,
-  pwm: 10e3, // Hz
-  bus: 800, // V
+  pwm: REZ.invertor.f_pwm, // Hz (etapa 4)
+  bus: REZ.invertor.U_dc, // V (etapa 4)
 };
 
 // ---------------------------------------------------------------- anvelopa și transmisia

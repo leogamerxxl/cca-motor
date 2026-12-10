@@ -10,8 +10,12 @@
 //  - Vehicul de referință: Mercedes-AMG GT 63 4-Door Coupé electric (106 kWh net, clasă 800 V,
 //    celule cilindrice în module, răcire directă cu ulei dielectric).
 //
+// Datele celulei folosite în calcule și rezultatele etapei 2 (Np, Ns, masa pachetului) se citesc la construire
+// prin design/kit/rezultate.mjs (etapa2-calcule/date/celula_aleasa.json și rezultate/rezultate_python.json).
+//
 // Unde o cotă nu este publicată (dimensiunile modulului, ale cuvei, ale BDU, masele structurii),
 // s-a ales o valoare plauzibilă, marcată „ales” mai jos, și folosită consecvent în desen.
+import { REZ } from "../kit/rezultate.mjs";
 
 // ---------------------------------------------------------------- celula
 export const CELL = {
@@ -19,22 +23,22 @@ export const CELL = {
   sheet: "80122 v1.1",
   d: 21.55, // mm, max
   h: 70.15, // mm, max
-  mass: 71, // g, max
-  vNom: 3.6, // V
-  vMax: 4.2, // V (încărcare)
-  vMin: 2.5, // V (descărcare)
-  ah: 5.0, // Ah tipic (4.85 min)
-  ahMin: 4.85,
-  wh: 18.0, // Wh
-  iCont: 60, // A descărcare continuă (limită 80 °C)
-  iCharge: 25, // A încărcare max
-  dcir: 12.8, // mΩ tipic la 50 % SOC
+  mass: REZ.celula.g, // g, max
+  vNom: REZ.celula.U_nom, // V
+  vMax: REZ.celula.U_max, // V (încărcare)
+  vMin: REZ.celula.U_min, // V (descărcare)
+  ah: REZ.celula.Ah, // Ah tipic (4.85 min)
+  ahMin: 4.85, // fișa tehnică
+  wh: 18.0, // Wh, fișa tehnică
+  iCont: REZ.celula.I_cont, // A descărcare continuă (limită 80 °C)
+  iCharge: 25, // A încărcare max, fișa tehnică
+  dcir: REZ.celula.R_mOhm, // mΩ tipic la 50 % SOC
 };
 
 // ---------------------------------------------------------------- modulul 10s31p
-export const S_MOD = 10;
-export const P = 31;
-export const MODULES = 19;
+export const S_MOD = 10; // ales: 10 grupuri în serie → 42 V max, sub 60 V c.c.
+export const P = REZ.baterie.Np; // etapa 2
+export const MODULES = REZ.baterie.Ns / S_MOD; // etapa 2: Ns = 190
 export const S_PACK = S_MOD * MODULES; // 190
 
 export function moduleOf(cell = CELL) {
@@ -69,7 +73,8 @@ export const MASS_BUDGET = {
   harness: 9, // bare HV între module, lanț daisy (ales)
   fasteners: 7, // (ales)
 };
-export const MASS_RANGE = [627, 664]; // kg, interval dat pentru pachet cu carcasă
+// kg, pachet cu carcasă: 627 din research_notes (106 kWh / (0,65 · 260 Wh/kg)); limita de sus = etapa 2 (m_pachet)
+export const MASS_RANGE = [627, Math.round(REZ.baterie.m_pachet)];
 
 export function packOf(cell = CELL) {
   const m = moduleOf(cell);

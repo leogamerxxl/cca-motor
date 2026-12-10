@@ -385,7 +385,7 @@ export const Cuplu: React.FC = () => {
 			</Legenda>
 
 			<FlashEcran frame={f} la={[T_PUSH, T_700]} />
-			<Titlu frame={f} nr={6} text="Cuplul mașinii sincrone (PMSM)" />
+			<Titlu frame={f} tema="cuplu" text="Cuplul mașinii sincrone (PMSM)" />
 			<Concluzie frame={f} la={T_FINAL} size={36}>
 				Doar <Vi b="i" s="q" />, la 90° de ψ, face cuplu: <Mv>T</Mv> = <Vi b="K" s="t" />⋅<Vi b="i" s="q" />, cu{' '}
 				<b style={{color: C.verde}}>

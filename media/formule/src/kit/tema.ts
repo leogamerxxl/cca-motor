@@ -16,6 +16,7 @@ export const C = {
 	alb: '#f4f8ff',
 	gri: '#5d6880',
 	caroserie: '#131926',
+	cupru: '#e8925a', // conductoare de cupru (cabluri, bare)
 };
 
 export const FONT_TEXT = 'Inter, "DejaVu Sans", sans-serif';

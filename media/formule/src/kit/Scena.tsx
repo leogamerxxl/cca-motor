@@ -52,17 +52,18 @@ export const Lume: React.FC<{children: React.ReactNode; style?: React.CSSPropert
 );
 
 /** Eticheta scenei, sus-stânga. */
-export const Titlu: React.FC<{frame: number; nr: number; text: string}> = ({frame, nr, text}) => {
+/** Fără număr de ordine: ordinea clipurilor o stabilește prezentarea, nu clipul. `tema` = eticheta scurtă a subiectului. */
+export const Titlu: React.FC<{frame: number; tema: string; text: string}> = ({frame, tema, text}) => {
 	const o = interpolate(frame, [0, 12], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: E.out});
 	return (
 		<div
 			style={{
 				position: 'absolute',
 				left: 80,
-				top: 46,
+				top: 30,
 				display: 'flex',
-				alignItems: 'center',
-				gap: 16,
+				flexDirection: 'column',
+				gap: 2,
 				fontFamily: FONT_TEXT,
 				fontWeight: 600,
 				fontSize: 30,
@@ -72,22 +73,8 @@ export const Titlu: React.FC<{frame: number; nr: number; text: string}> = ({fram
 				letterSpacing: 0.5,
 			}}
 		>
-			<span
-				style={{
-					display: 'inline-flex',
-					alignItems: 'center',
-					justifyContent: 'center',
-					width: 46,
-					height: 46,
-					borderRadius: 12,
-					border: `2px solid ${C.cyan}`,
-					color: C.cyan,
-					fontWeight: 800,
-				}}
-			>
-				{nr}
-			</span>
-			{text}
+			<span style={{color: C.cyan, fontWeight: 800, fontSize: 19, letterSpacing: 3, textTransform: 'uppercase', borderLeft: `4px solid ${C.cyan}`, paddingLeft: 10, lineHeight: 1.2}}>{tema}</span>
+			<span style={{lineHeight: 1.25}}>{text}</span>
 		</div>
 	);
 };

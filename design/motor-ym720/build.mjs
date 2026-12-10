@@ -36,7 +36,8 @@ import * as k from "../kit/iso-kit.mjs";
 import * as G from "../kit/lathe.mjs";
 import { tubePieces, tubeSvg } from "../kit/tube.mjs";
 import * as A from "../kit/audit.mjs";
-import { kitScript } from "../scripts/inline-kit.mjs";
+import { kitScript, modelScript } from "../scripts/inline-kit.mjs";
+import { potriveste } from "../kit/rezultate.mjs";
 import { YM720, MODEL, GEOM, sayings, ro, phaseOf, baseRpm, envelope } from "./model.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -736,9 +737,11 @@ const caption =
   `${YM720.length} mm măsoară de la fața capacului din spate la fața bosajului din față, cu arborele la nivel cu ea; radial, cutia de borne (până la ${ro(BOX_Z[1] + LID_H - ZC)} mm de axă), racordurile de ulei (${ro(184)} mm) și urechea de ridicare (${ro(188)} mm) ies din anvelopa de Ø${YM720.diameter} mm.`;
 const body = `<figure class="iso-figure ym"><div class="iso-plate">${corners}${stage}${controls}</div><figcaption class="iso-legend"><span class="ym-parts">${PARTS}</span><span class="iso-caption">${caption}</span></figcaption></figure>`;
 
-const strip = (text) => text.replace(/^export /gm, "");
 const CSS = readFileSync(join(HERE, "motor-ym720.css"), "utf8");
-const MODEL_SRC = strip(readFileSync(join(HERE, "model.mjs"), "utf8"));
+// verificare: K_t = 1,5 · p · ψ și I_max = M_max / K_t, ca în etapa 3
+potriveste("K_t", 1.5 * MODEL.p * MODEL.psi, MODEL.Kt);
+potriveste("I_max", YM720.peakTorque / MODEL.Kt, MODEL.Imax);
+const MODEL_SRC = await modelScript(join(HERE, "model.mjs"));
 const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA));
 for (const theme of ["dark", "light"]) {
   const page = k

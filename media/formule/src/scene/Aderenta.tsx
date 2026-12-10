@@ -416,7 +416,7 @@ export const Aderenta: React.FC = () => {
 			) : null}
 
 			<FlashEcran frame={f} la={[T_APASA]} />
-			<Titlu frame={f} nr={2} text="Limita de aderență" />
+			<Titlu frame={f} tema="aderență" text="Limita de aderență" />
 			<Concluzie frame={f} la={T_FINAL} size={38}>
 				Pentru <b style={{color: C.magenta}}>{ro(A.ta_doc, 1)} s</b> ar trebui anvelope cu <b style={{color: C.verde}}>μ ≈ {ro(A.mu_necesar, 2)}</b> (de curse).
 				<br />

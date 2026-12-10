@@ -1,31 +1,36 @@
 // Modul baterie 10s31p: date adevărate și mărimi derivate.
-// Modul pur: fără DOM, fără Node. build.mjs îl importă, iar pagina îl include ca text,
+// Modul pur: fără DOM. build.mjs îl importă, iar pagina îl include ca text,
 // deci cititorul, mișcarea și legenda citesc aceleași numere.
+// Datele celulei și rezultatele proiectului (REZ) se citesc la construire din etapele 2 și 4
+// (design/kit/rezultate.mjs); în pagină importul devine o constantă cu aceleași valori.
+import { REZ } from "../kit/rezultate.mjs";
 //
 // Același modul apare în Fig. 6 (design/pachet-baterie): 760 × 212 × 82 mm, 10 rânduri de câte
 // 31 de celule (un rând = un grup paralel) cu pas de 22,4 mm, răcire directă cu ulei dielectric
 // (ca la Mercedes-AMG, platforma AMG.EA) prin două racorduri pe capătul modulului.
 
-// Molicel INR-21700-P50B, fișa tehnică nr. 80122 v1.1.
+// Molicel INR-21700-P50B, fișa tehnică nr. 80122 v1.1. Valorile folosite în calcule vin din
+// etapa2-calcule/date/celula_aleasa.json; cotele, energia, curentul de încărcare și capacitatea minimă,
+// care nu sunt în fișierul etapei, sunt din fișa tehnică.
 export const CELL = {
   name: "Molicel INR-21700-P50B",
-  diameter: 21.55, // mm, maxim
-  height: 70.15, // mm, maxim
-  mass: 71, // g, maxim
-  vNom: 3.6, // V
-  vMax: 4.2, // V, tensiune de încărcare
-  vMin: 2.5, // V, tensiune de oprire la descărcare
-  capacity: 5.0, // Ah, tipic (minim 4,85)
-  capacityMin: 4.85, // Ah
-  energy: 18.0, // Wh
-  iCont: 60, // A, descărcare continuă (oprire la 80 °C)
-  iCharge: 25, // A, încărcare maximă
-  dcir: 12.8, // mΩ, tipic la 50 % SOC
+  diameter: 21.55, // mm, maxim (fișa tehnică)
+  height: 70.15, // mm, maxim (fișa tehnică)
+  mass: REZ.celula.g, // g, maxim
+  vNom: REZ.celula.U_nom, // V
+  vMax: REZ.celula.U_max, // V, tensiune de încărcare
+  vMin: REZ.celula.U_min, // V, tensiune de oprire la descărcare
+  capacity: REZ.celula.Ah, // Ah, tipic
+  capacityMin: 4.85, // Ah (fișa tehnică)
+  energy: 18.0, // Wh (fișa tehnică)
+  iCont: REZ.celula.I_cont, // A, descărcare continuă (oprire la 80 °C)
+  iCharge: 25, // A, încărcare maximă (fișa tehnică)
+  dcir: REZ.celula.R_mOhm, // mΩ, tipic la 50 % SOC
 };
 
-// Modul: 10 grupuri în serie, 31 de celule în paralel în fiecare grup.
-// 19 module formează pachetul 190s31p.
-export const MODULE = { series: 10, parallel: 31, packModules: 19, classALimit: 60 };
+// Modul: 10 grupuri în serie (ales: sub 60 V c.c.), Np celule în paralel în fiecare grup (etapa 2).
+// Ns / 10 module formează pachetul NsNp (etapa 2: 190s31p).
+export const MODULE = { series: 10, parallel: REZ.baterie.Np, packModules: REZ.baterie.Ns / 10, classALimit: 60 };
 
 // Geometria, aleasă (nepublicată) și aceeași ca în Fig. 6, în mm.
 // x de-a lungul modulului (760), y pe lățime (212), z în sus de la fața paletului de test.
@@ -62,10 +67,11 @@ export const LAYOUT = {
 // Formula lui Preece pentru aluminiu, I = 59,2 · d^1,5 (A, d în mm), dă curentul la care un fir
 // lung, în aer, se topește: 20,9 A pe fir, 62,8 A pentru trei. Firele sunt scurte (circa 9 mm),
 // cu ambele capete pe metal masiv, deci duc continuu cei 60 A ai celulei; vârful proiectului este
-// de 1 202 A la baterie (design/grup-propulsie, DC-DC-ul de 559 kW), adică 38,8 A pe celulă.
+// curentul maxim al bateriei din etapa 4 (dcdc.I_bat_max, la puterea de dimensionare a DC-DC-ului),
+// împărțit la Np celule.
 // La un scurtcircuit intern, celelalte 30 de celule ale grupului împing prin cele trei fire
 // curentul de mai jos (shortA), iar firele se topesc ca o siguranță.
-export const BOND = { wires: 3, d: 0.5, length: 9, rho: 2.65e-5, preece: 59.2, packPeakA: 1202 }; // rho în Ω·mm
+export const BOND = { wires: 3, d: 0.5, length: 9, rho: 2.65e-5, preece: 59.2, packPeakA: REZ.dcdc.I_bat_max }; // rho în Ω·mm
 
 // Racordurile de ulei pe capătul +x (ales: ca în Fig. 6, tur jos, retur sus).
 export const OIL = { ports: 2, inlet: { y: -42, z: 16 }, outlet: { y: 42, z: 40 } };

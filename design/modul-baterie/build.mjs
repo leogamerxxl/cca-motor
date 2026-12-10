@@ -8,7 +8,8 @@ import * as k from "../kit/iso-kit.mjs";
 import * as G from "../kit/lathe.mjs";
 import { tubePieces, tubeSvg } from "../kit/tube.mjs";
 import * as A from "../kit/audit.mjs";
-import { kitScript } from "../scripts/inline-kit.mjs";
+import { kitScript, modelScript } from "../scripts/inline-kit.mjs";
+import { REZ, potriveste } from "../kit/rezultate.mjs";
 import { CELL, MODULE, LAYOUT, BOND, OIL, moduleOf, packOf, bondOf, cellsOf, busbarsOf, rowY, sayings, ro } from "./model.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -86,7 +87,7 @@ const RIDES = {
 const STAGGER = ["legatura", "bms", "senzori", "bare", "latP", "latM", "capP", "capM", "bloc", "racire", "stand"];
 const SPRING = { stagger: 0.035, stiffness: 64, damping: 14.2, substeps: 4 };
 const PIECES = {
-  bloc: "Bloc de celule (310 × P50B)",
+  bloc: `Bloc de celule (${MODULE.series * MODULE.parallel} × P50B)`,
   bare: "Bare colectoare și fire de legătură",
   senzori: "Folie de măsură și termistori",
   bms: "BMS slave BQ79616-Q1",
@@ -709,7 +710,7 @@ const groupsSvg = R.items.map((item, index) => {
   return `<g class="it" data-piece="${item.piece}"${item.ride !== item.piece ? ` data-ride="${item.ride}"` : ""} data-k="${item.key.toFixed(2)}" data-m="${mx},${my},${mz}" data-i="${index}"${attr(item.data)}>${item.svg}</g>`;
 });
 
-const LABEL = `Modul de baterie 10s31p, 760 × 212 × 82 mm, pe un dispozitiv de test: ${M.cells} de celule cilindrice Molicel P50B în zece rânduri, între un suport inferior și unul superior etanș, bare colectoare de cupru nichelat cu câte trei fire de aluminiu pe celulă, o folie de măsură cu 8 termistori, o placă BMS slave cu BQ79616-Q1 și cablul lanțului izolat, borne HV legate de două izolatoare ale dispozitivului, pereți laterali și plăci de capăt care închid o cutie de ulei dielectric, cu două racorduri pe capăt și o placă de distribuție pe fund.`;
+const LABEL = `Modul de baterie ${MODULE.series}s${MODULE.parallel}p, 760 × 212 × 82 mm, pe un dispozitiv de test: ${M.cells} de celule cilindrice Molicel P50B în zece rânduri, între un suport inferior și unul superior etanș, bare colectoare de cupru nichelat cu câte trei fire de aluminiu pe celulă, o folie de măsură cu 8 termistori, o placă BMS slave cu BQ79616-Q1 și cablul lanțului izolat, borne HV legate de două izolatoare ale dispozitivului, pereți laterali și plăci de capăt care închid o cutie de ulei dielectric, cu două racorduri pe capăt și o placă de distribuție pe fund.`;
 const backSvg = k.figureSvg({ width: W, height: H, label: LABEL, body: back, className: "mb-back" });
 const frontSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="iso-svg mb-front" viewBox="0 0 ${W} ${H}" aria-hidden="true"><g class="mb-module">${groupsSvg.join("")}</g></svg>`;
 
@@ -736,9 +737,9 @@ const DATA = {
 };
 
 const PARTS = ORDER.map((id, index) => `<button type="button" class="mb-part" data-part="${id}"><span class="mb-num">${String(index + 1).padStart(2, "0")}</span>${PIECES[id]}</button>`).join("");
-const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig. 7</span><span class="iso-plate-corner" data-corner="title">Modul baterie 10s31p</span><span class="iso-plate-corner" data-corner="readout" data-readout>${SAY.rest}</span></div>`;
+const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig. 7</span><span class="iso-plate-corner" data-corner="title">Modul baterie ${MODULE.series}s${MODULE.parallel}p</span><span class="iso-plate-corner" data-corner="readout" data-readout>${SAY.rest}</span></div>`;
 const controls = `<div class="mb-controls"><span class="mb-hint">Treceți cu mouse-ul peste modul ca să-l desfaceți</span><span class="mb-live" aria-live="polite" data-live></span></div>`;
-const stage = `<div class="mb-stage" tabindex="0" role="slider" aria-label="Modul de baterie 10s31p. Treceți cu mouse-ul sau folosiți săgețile stânga și dreapta ca să-l desfaceți pe subansambluri; săgețile sus și jos aleg un grup de celule sau o bară; Spațiu desface sau asamblează; Escape îl asamblează la loc." aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="0" aria-valuetext="Asamblat">${backSvg}${frontSvg}</div>`;
+const stage = `<div class="mb-stage" tabindex="0" role="slider" aria-label="Modul de baterie ${MODULE.series}s${MODULE.parallel}p. Treceți cu mouse-ul sau folosiți săgețile stânga și dreapta ca să-l desfaceți pe subansambluri; săgețile sus și jos aleg un grup de celule sau o bară; Spațiu desface sau asamblează; Escape îl asamblează la loc." aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="0" aria-valuetext="Asamblat">${backSvg}${frontSvg}</div>`;
 const caption =
   `${M.cells} de celule ${CELL.name} (Ø${ro(CELL.diameter, 2)} × ${ro(CELL.height, 2)} mm max, ${CELL.mass} g max, ${ro(CELL.vNom)} V, ${ro(CELL.capacity)} Ah, ${ro(CELL.energy)} Wh, ${CELL.iCont} A continuu) stau în ${LAYOUT.rows} rânduri de câte ${MODULE.parallel}, la pas de ${ro(LAYOUT.pitch)} mm: un rând este un grup paralel, iar ${MODULE.series} grupuri în serie dau ${ro(M.vNom)} V nominal (${ro(M.vMax)} V încărcat, sub pragul de ${MODULE.classALimit} V c.c. al clasei A din ISO 6469-3), ${M.capacity} Ah și ${ro(M.energyKWh, 2)} kWh, cu ${ro(M.massCells)} kg de celule, într-un modul de ${LAYOUT.length} × ${LAYOUT.width} × ${LAYOUT.height} mm (același din Fig. 6). ` +
   `Rândurile alternează orientarea, așa că 6 bare sus și 5 jos le leagă în serie; fiecare celulă atinge bara prin ${BOND.wires} fire de aluminiu Ø${ro(BOND.d)} mm: după formula lui Preece se topesc abia la ${BOND.wires} × ${ro(BONDS.perWire)} ≈ ${ro(BONDS.fuse, 0)} A, peste cei ${CELL.iCont} A continuu ai celulei și mult peste vârful proiectului, ${ro(BONDS.peakPerCell)} A pe celulă, dar la un scurtcircuit intern celelalte ${MODULE.parallel - 1} celule împing prin ele circa ${ro(BONDS.shortA, 0)} A și firele se topesc ca o siguranță. ` +
@@ -747,14 +748,18 @@ const caption =
   `Cotele modulului și ale pieselor lui nu sunt publicate: sunt alese plauzibil, aceleași ca în Fig. 6.`;
 const body = `<figure class="iso-figure mb"><div class="iso-plate">${corners}${stage}${controls}</div><figcaption class="iso-legend"><span class="mb-parts">${PARTS}</span><span class="iso-caption">${caption}</span></figcaption></figure>`;
 
-const strip = (text) => text.replace(/^export /gm, "");
 const CSS = readFileSync(join(HERE, "modul-baterie.css"), "utf8");
-const MODEL = strip(readFileSync(join(HERE, "model.mjs"), "utf8"));
+// verificări: modulul înmulțit cu numărul de module dă pachetul din etapa 2
+potriveste("celule pe rând (desen) = N_p", LAYOUT.perRow, MODULE.parallel);
+potriveste("U_nom pachet", PACK.vNom, REZ.baterie.U_nom);
+potriveste("celule în pachet", PACK.cells, REZ.baterie.N);
+potriveste("kWh pachet", PACK.energyKWh, REZ.baterie.kWh, 1e-3);
+const MODEL = await modelScript(join(HERE, "model.mjs"));
 const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA));
 // one settle, both themes: the drawing is the same, only the tokens differ
 for (const theme of ["dark", "light"]) {
   const page = k
-    .pageHtml({ title: "Modul baterie 10s31p", theme, body: `<style>${CSS}</style>${body}`, script: kitScript() + MODEL + LIVE, width: 1040 })
+    .pageHtml({ title: `Modul baterie ${MODULE.series}s${MODULE.parallel}p`, theme, body: `<style>${CSS}</style>${body}`, script: kitScript() + MODEL + LIVE, width: 1040 })
     .replace('<html lang="en">', '<html lang="ro">');
   const name = theme === "light" ? "modul-baterie-light.html" : "modul-baterie.html";
   writeFileSync(join(HERE, name), page);

@@ -99,6 +99,43 @@ const Ibat = e2(`${V}.baterie.I_bat_nom`);
 const Rbat = e4('dcdc.R_bat') ?? TR.Rpack ?? null;
 const Ns = e2(`${V}.baterie.Ns`);
 const Np = e2(`${V}.baterie.Np`);
+const Rcel = e2('celula.R_dc_mOhm') != null ? e2('celula.R_dc_mOhm') / 1000 : null; // DCIR celulă, Ω
+const Ucel_nom = e2('celula.U_nom');
+const Pel = e2(`${V}.baterie.P_el_max`);
+// rezistența pachetului din DCIR-ul celulei: R = N_s·R_cel/N_p (verificată față de etapa 4)
+const R800 = Rcel != null && Ns && Np ? (Ns * Rcel) / Np : Rbat;
+if (R800 != null && Rbat != null && Math.abs(R800 / Rbat - 1) > 0.005) avertismente.push(`R_pachet din celule (${R800}) ≠ etapa4 dcdc.R_bat (${Rbat})`);
+const Ns400 = Ns != null ? Ns / 2 : null;
+const Np400 = Np != null ? Np * 2 : null;
+const R400 = Rcel != null && Ns400 && Np400 ? (Ns400 * Rcel) / Np400 : null;
+const I400 = Pel != null && Ns400 && Ucel_nom ? Pel / (Ns400 * Ucel_nom) : null;
+if (Ibat != null && Pel != null && Ns && Ucel_nom && Math.abs(Ibat / (Pel / (Ns * Ucel_nom)) - 1) > 0.005) avertismente.push('I_bat_nom ≠ P_el_max/U_nom');
+
+// 0–100 km/h cu o aderență µ dată și cu limitele motoarelor: forța la roți N·k_rd·M_max·η_rd/r și puterea N·P_max·η_rd.
+// F = min(µ·M·g, F_motoare, P_motoare/v) − F_f − ½·ρ·S·C_x·v², integrată cu pas de 1 ms (fără inerția rotoarelor, ca P2).
+const Nmot = e3('tema.N');
+const F_motoare = mul(Nmot, e3('tema.k_rd'), e3('motor.M_max'), e3('tema.eta_rd')) != null ? mul(Nmot, e3('tema.k_rd'), e3('motor.M_max'), e3('tema.eta_rd')) / e2('constante.r') : null;
+const P_motoare = mul(Nmot, e3('motor.P_max'), e3('tema.eta_rd'));
+const t100cu = (mu) => {
+	if ([mu, M, g, F_motoare, P_motoare, Ff, rho, S, Cx, v100].some((x) => x == null)) return null;
+	const k = 0.5 * rho * S * Cx, dt = 1e-3;
+	let v = 0, t = 0;
+	while (v < v100) {
+		const F = Math.min(mu * M * g, F_motoare, v > 0 ? P_motoare / v : Infinity) - Ff - k * v * v;
+		if (F <= 0 || t > 60) return null;
+		v += (F / M) * dt;
+		t += dt;
+	}
+	return t;
+};
+// Frânarea recuperativă (etapa 3): forța pe fiecare punte și cuplul de generator pe motor.
+// Numărul de motoare pe punți vine din fișa motorului ales („1 față + 2 spate”).
+const MOT = citeste('etapa3-tema-motor/date/motor_ales.json');
+const disp = /(\d+)\s*față\s*\+\s*(\d+)\s*spate/.exec(String(MOT.dispunere ?? ''));
+if (!disp) avertismente.push('motor_ales.json: dispunere necunoscută (N față / N spate)');
+const Nfata = disp ? +disp[1] : null, Nspate = disp ? +disp[2] : null;
+const F_fata_fr = primul(E3, 'etapa3', 'tema.F_fata_fr'), F_spate_fr = primul(E3, 'etapa3', 'tema.F_spate_fr'), f_fata_fr = primul(E3, 'etapa3', 'tema.f_fata_fr');
+const T_gen = (F, n) => (F == null || !n ? null : (F / n) * e2('constante.r') * e3('tema.eta_rd') / e3('tema.k_rd'));
 
 const date = {
 	_info: {
@@ -163,6 +200,12 @@ const date = {
 		P_disp_mec: mul(e3('tema.N'), e3('motor.P_max')),
 		P_fara_aderenta: e2(`${V}.p2.Pax_fara_aderenta`),
 		P_max: e2(`${V}.p2.P_max`),
+		// limita motoarelor: peste µ_limita, nu aderența, ci cuplul motoarelor limitează accelerarea
+		F_motoare_roti: F_motoare,
+		P_motoare_roti: P_motoare,
+		mu_limita_motoare: F_motoare != null && M && g ? F_motoare / (M * g) : null,
+		t_100_gt63_motoare: t100cu(e2('gt63.p2.mu_necesar')),
+		t_100_doc_motoare: t100cu(e2(`${V}.p2.mu_necesar`)),
 	},
 	tractiune: {
 		Fra_100: Fra100,
@@ -200,13 +243,29 @@ const date = {
 		W_nec_kWh: e2(`${V}.p3.Wbat_kWh`),
 		Cap_Ah: e2(`${V}.baterie.Cap_Ah`),
 		m_celule: e2(`${V}.baterie.m_celule`),
-		R_pachet: Rbat,
+		R_pachet: R800,
+		R_pachet_etapa4: Rbat,
 		I_bat: Ibat,
-		P_J: mul(Ibat, Ibat, Rbat),
-		P_J_400V: mul(Ibat, Ibat, Rbat, 4),
-		P_el_max: e2(`${V}.baterie.P_el_max`),
+		P_J: mul(Ibat, Ibat, R800),
+		P_el_max: Pel,
 		I_cel: e2(`${V}.baterie.I_celula_nom`),
 		autonomie_km: AUT.distanta_km ?? null,
+		// Comparația cu un pachet de ~400 V din ACELEAȘI celule (N_s/2 în serie, 2·N_p în paralel):
+		// rezistența internă scade de 4 ori, curentul se dublează ⇒ pierderile în celule rămân aceleași;
+		// de 4 ori mai mari sunt doar pierderile în conductoarele de secțiune dată (cabluri, bare, conectoare).
+		v400: {
+			Ns: Ns400,
+			Np: Np400,
+			U_nom: mul(Ns400, Ucel_nom),
+			U_max: mul(Ns400, e2('celula.U_max')),
+			R_pachet: R400,
+			I_bat: I400,
+			P_J: mul(I400, I400, R400),
+			I_cel: I400 != null && Np400 ? I400 / Np400 : null,
+			raport_I: I400 != null && Ibat ? I400 / Ibat : null,
+			raport_cupru: I400 != null && Ibat ? (I400 / Ibat) ** 2 : null,
+			raport_R: R400 != null && R800 ? R800 / R400 : null,
+		},
 	},
 	reductor: {
 		Zs: GEAR.Zs,
@@ -322,9 +381,31 @@ const fractieEnergie = (sq) => {
 	const u = uo[k] + ((uo[k + 1] - uo[k]) * (x - sb[k])) / (sb[k + 1] - sb[k]);
 	return (E[k] + ((uo[k] + u) / 2) * (x - sb[k])) / E[E.length - 1];
 };
-const en3 = AUT.rezerva_energie_pct != null ? AUT.rezerva_energie_pct / 100 : fractieEnergie(soc3);
-const en1 = un.rezerva_energie_pct != null ? un.rezerva_energie_pct / 100 : fractieEnergie(soc1);
+// energia (kWh) dintre SOC = 0 și sq: Q·∫_0^sq OCV dq
+const energieKWh = (sq) => {
+	const fr = fractieEnergie(sq);
+	const sb = TR?.soc, uo = TR?.ocv;
+	if (fr == null || Q_Ah == null) return null;
+	let tot = 0;
+	for (let k = 0; k < sb.length - 1; k++) tot += ((sb[k + 1] - sb[k]) * (uo[k] + uo[k + 1])) / 2;
+	return (fr * tot * Q_Ah) / 1000;
+};
+const E_tot_ocv = energieKWh(1);
+const Er3 = energieKWh(soc3);
+const Er1 = energieKWh(soc1);
+// fracția afișată se calculează din aceleași integrale (nu din W_nominal = N·U_nom·Q, nici din 1 − ∫P_bat dt / W)
+const en3 = fractieEnergie(soc3) ?? (AUT.rezerva_energie_pct != null ? AUT.rezerva_energie_pct / 100 : null);
+const en1 = fractieEnergie(soc1) ?? (un.rezerva_energie_pct != null ? un.rezerva_energie_pct / 100 : null);
 if (en3 == null || en1 == null) avertismente.push('nu se poate calcula rezerva de energie (lipsesc soc/ocv din parametri_tractiune.json)');
+for (const [nume, fr, sim] of [['3 motoare', en3, AUT.rezerva_energie_pct], ['1 motor', en1, un.rezerva_energie_pct]]) {
+	if (fr != null && sim != null && Math.abs(fr * 100 - sim) > 0.05) avertismente.push(`rezerva de energie (${nume}): ${fr * 100} % calculat ≠ ${sim} % din vehicul_autonomie.json`);
+}
+// verificare de afișare: kWh rotunjiți la 2 zecimale ⇒ același procent la o zecimală
+for (const [nume, er, fr] of [['3 motoare', Er3, en3], ['1 motor', Er1, en1]]) {
+	if (er == null || E_tot_ocv == null || fr == null) continue;
+	const r2 = (x) => Math.round(x * 100) / 100;
+	if ((Math.round((r2(er) / r2(E_tot_ocv)) * 1000) / 10).toFixed(1) !== (fr * 100).toFixed(1)) avertismente.push(`rezerva (${nume}): ${r2(er)}/${r2(E_tot_ocv)} kWh nu dă ${(fr * 100).toFixed(1)} % la rotunjire`);
+}
 if (soc3 == null) avertismente.push('lipsește simulink:vehicul_autonomie.soc_final');
 if (soc1 == null) avertismente.push('lipsește simulink:vehicul_autonomie.un_motor.soc_final');
 
@@ -352,6 +433,11 @@ Object.assign(date, {
 		// turația la care ω_e·ψ atinge V_m: fără cuplu și la cuplul maxim (harta din etapa 3)
 		n_baza_T0: primul(E3, 'etapa3', 'harta.n_baza_T0'),
 		n_baza_Tmax: primul(E3, 'etapa3', 'harta.n_baza_Tmax', 'caracteristici.n_baza_anv'),
+		// |v_dq| = V_m la cuplul maxim (caracteristica la U_dc = 800 V, i_d = 0) și colțul anvelopei P_max
+		n_baza_Mmax: primul(E3, 'etapa3', 'caracteristici.n_b.0'),
+		U_dc_n_baza_Mmax: primul(E3, 'etapa3', 'caracteristici.U_dc.0'),
+		n_baza_colt: primul(E3, 'etapa3', 'caracteristici.n_baza_anv'),
+		T_colt: primul(E3, 'etapa3', 'caracteristici.T_baza_anv'),
 		E_vmax: mul(pp, Om(n_vmax), psi),
 		E_nmax: primul(E3, 'etapa3', 'caracteristici.E_nmax'),
 		n_vmax,
@@ -370,6 +456,9 @@ Object.assign(date, {
 		Rs,
 		V_m: Vm,
 		psi_ef: psi != null && Ld != null && pVmax.id != null ? psi + Ld * pVmax.id : null,
+		// tensiunile complete în punctul v_max: v_d = R_s·i_d − ω_e·L_q·i_q, v_q = R_s·i_q + ω_e·(ψ + L_d·i_d)
+		v_d: Rs != null && Lq != null && pVmax.id != null && pVmax.iq != null && pVmax.n != null ? Rs * pVmax.id - pp * Om(pVmax.n) * Lq * pVmax.iq : null,
+		v_q: Rs != null && Ld != null && psi != null && pVmax.id != null && pVmax.iq != null && pVmax.n != null ? Rs * pVmax.iq + pp * Om(pVmax.n) * (psi + Ld * pVmax.id) : null,
 		E_fara: mul(pp, Om(n_vmax), psi),
 		P_Cu_fara: Rs != null && pVmax.iq != null ? 1.5 * Rs * pVmax.iq ** 2 : null,
 		P_Fe_fara: pFe(pVmax.n, psis_fara),
@@ -395,6 +484,8 @@ Object.assign(date, {
 		rezerva_ceruta: e2('constante.rezerva'),
 		W_kWh: e2(`${V}.baterie.W_real_kWh`),
 		Q_Ah,
+		// energia totală după curba OCV a modelului: Q·∫_0^1 OCV dq (diferă puțin de N·U_nom·Q)
+		E_tot_ocv_kWh: E_tot_ocv,
 		// simulare Simulink, ciclul P3 complet
 		trei: {
 			E_kWh: AUT.energie_kWh ?? null,
@@ -402,6 +493,7 @@ Object.assign(date, {
 			soc_final: soc3,
 			Q_scos_Ah: soc3 != null && Q_Ah != null ? (1 - soc3) * Q_Ah : null,
 			E_rest: en3,
+			E_rest_kWh: Er3,
 		},
 		unul: {
 			E_kWh: un.energie_kWh ?? null,
@@ -409,6 +501,7 @@ Object.assign(date, {
 			soc_final: soc1,
 			Q_scos_Ah: soc1 != null && Q_Ah != null ? (1 - soc1) * Q_Ah : null,
 			E_rest: en1,
+			E_rest_kWh: Er1,
 		},
 		// regimul staționar la 50 km/h (etapa 3): cuplul și pierderile pe motor
 		T_motor_3: pal(3).T_motor ?? null,
@@ -424,6 +517,17 @@ Object.assign(date, {
 		F_fr_nec: primul(E3, 'etapa3', 'tema.F_fr_nec'),
 		cota_rec: primul(E3, 'etapa3', 'tema.cota_rec'),
 		T_rec_max: primul(E3, 'etapa3', 'tema.T_rec_max'),
+		// pe punți: fața este limitată de cuplul motorului, spatele de aderență
+		N_fata: Nfata,
+		N_spate: Nspate,
+		f_fata_fr,
+		F_fata_fr,
+		F_spate_fr,
+		F_fata_aderenta: f_fata_fr != null && M && g ? e2('constante.mu_a') * f_fata_fr * M * g : null,
+		F_spate_aderenta: f_fata_fr != null && M && g ? e2('constante.mu_a') * (1 - f_fata_fr) * M * g : null,
+		F_motor_frana: mul(e3('motor.M_max'), e3('tema.k_rd')) != null ? (e3('motor.M_max') * e3('tema.k_rd')) / e2('constante.r') : null,
+		T_gen_fata: T_gen(F_fata_fr, Nfata),
+		T_gen_spate: T_gen(F_spate_fr, Nspate),
 	},
 });
 

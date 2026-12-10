@@ -34,9 +34,10 @@ import {
 	type Tok,
 } from '../kit';
 
-export const BATERIE_DURATA = 420;
+export const BATERIE_DURATA = 480;
 
 const B = date.baterie;
+const B4 = B.v400; // aceleași celule legate pentru ~400 V (N_s/2 serie, 2·N_p paralel)
 const SOL = 900;
 const BAZA_X = 420;
 const LINIE_Y = 300; // nivelul de 800 V
@@ -57,8 +58,8 @@ const T_PACHET0 = 236;
 const T_W = T_PACHET0 + 10; // W apare când turnurile pleacă spre podea (nu peste linia de 800 V)
 const T_PACHET1 = 268;
 const T_USA = 290;
-const T_400 = 352;
-const T_FINAL = 378;
+const T_400 = 350; // comparația 800 V ↔ ~400 V
+const T_FINAL = 420;
 
 const sosire = (i: number) => T_PRIMA + 8 * i; // primele celule, una câte una
 const nCelule = (f: number) => {
@@ -140,17 +141,21 @@ export const Baterie: React.FC = () => {
 		);
 	})();
 
-	// figurile-curent prin ușa rezistenței
-	const usaX = 1450;
+	// figurile-curent: prin „ușa” rezistenței interne (celulele), apoi prin cupru (cabluri, bare, conectoare)
+	const usaX = 1430;
+	const cupruX = 1700;
 	const n400 = f >= T_400;
+	const m400 = track(f, [[T_400, 0], [T_400 + 14, 1, E.inOut]]);
+	const usaW = 44 - 22 * m400; // pachetul de ~400 V: R de 4 ori mai mică (desen: ușă mai scurtă)
 	const alergatori = usa > 0
 		? new Array(n400 ? 14 : 7).fill(0).map((_, k) => {
 				const viteza = n400 ? 7 : 9;
 				const span = 820;
 				const x = 1060 + ((f * viteza + (k * span) / (n400 ? 14 : 7) + random(`al${k}`) * 30) % span);
-				const prin = interpolate(x, [usaX - 40, usaX + 40], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
-				const inUsa = Math.max(0, 1 - Math.abs(x - usaX) / 50);
-				const col = prin > 0.5 ? (n400 ? C.rosu : C.magenta) : C.cyan;
+				const prinUsa = x > usaX;
+				const prinCupru = x > cupruX;
+				const inUsa = Math.max(0, 1 - Math.abs(x - usaX) / 50, 1 - Math.abs(x - cupruX) / 40);
+				const col = prinCupru && n400 ? C.rosu : prinUsa ? C.magenta : C.cyan;
 				const p = mers((f + k * 3) / 6, 1, POZE.drept, true);
 				const s = 0.62;
 				return (
@@ -160,7 +165,7 @@ export const Baterie: React.FC = () => {
 							scale={s}
 							color={col}
 							squash={inUsa * 0.4}
-							glow={prin > 0.5 ? 1.6 : 0.6}
+							glow={prinUsa ? 1.6 : 0.6}
 							frame={f}
 							strokeW={10}
 						/>
@@ -168,6 +173,53 @@ export const Baterie: React.FC = () => {
 				);
 			})
 		: null;
+	const iesePanou = track(f, [[T_400 - 10, 1], [T_400, 0]]);
+	const randuri = n400
+		? [
+				{l: <>legare</>, a: `${ro(B.Ns, 0)}s${ro(B.Np, 0)}p`, b: `${ro(B4.Ns, 0)}s${ro(B4.Np, 0)}p`},
+				{l: <>tensiune nominală</>, a: `${ro(B.U_nom, 0)} V`, b: `${ro(B4.U_nom, 0)} V`},
+				{
+					l: (
+						<>
+							<Vi b="R" s="pachet" /> = <Vi b="N" s="s" />⋅<Vi b="R" s="cel" />/<Vi b="N" s="p" />
+						</>
+					),
+					a: `${ro(B.R_pachet * 1000, 1)} mΩ`,
+					b: `${ro(B4.R_pachet * 1000, 1)} mΩ`,
+				},
+				{
+					l: (
+						<>
+							<Mv>I</Mv> = <Mv>P</Mv>/<Mv>U</Mv> ({ro(B.P_el_max / 1000, 0)} kW)
+						</>
+					),
+					a: `${ro(B.I_bat, 0)} A`,
+					b: `${ro(B4.I_bat, 0)} A`,
+				},
+				{
+					l: (
+						<>
+							în celule: <Mv>I</Mv>²⋅<Vi b="R" s="pachet" />
+						</>
+					),
+					a: `${ro(B.P_J / 1000, 1)} kW`,
+					b: `${ro(B4.P_J / 1000, 1)} kW`,
+					ca: C.magenta,
+					cb: C.magenta,
+				},
+				{
+					l: (
+						<>
+							în cupru: <Mv>I</Mv>²⋅<Vi b="R" s="cupru" />
+						</>
+					),
+					a: '1×',
+					b: `${ro(B4.raport_cupru, 0)}×`,
+					ca: C.verde,
+					cb: C.rosu,
+				},
+			]
+		: [];
 
 	return (
 		<AbsoluteFill>
@@ -249,12 +301,19 @@ export const Baterie: React.FC = () => {
 						<rect x={pk.x0} y={pk.y0} width={pk.x1 - pk.x0} height={pk.y1 - pk.y0} rx={4} fill={C.verde} opacity={0.25 + 0.2 * Math.sin(f * 0.2)} style={{filter: `drop-shadow(0 0 12px ${C.verde})`}} />
 					) : null}
 
-					{/* ușa rezistenței interne */}
+					{/* ușa rezistenței interne (celulele) și cuprul (cabluri, bare, conectoare, contactoare) */}
 					<g opacity={usa}>
-						<rect x={usaX - 22} y={600} width={44} height={SOL - 600 - 96} fill="#1a2232" stroke={C.gri} strokeWidth={4} />
-						<text x={usaX} y={585} textAnchor="middle" fill={C.textSlab} fontSize={28} fontFamily="Inter" fontWeight={700}>R</text>
-						<rect x={usaX - 22} y={SOL - 96} width={44} height={6} fill={C.magenta} opacity={0.8} />
-						<Caldura frame={f} x={usaX + 40} y={SOL - 100} w={120} n={n400 ? 6 : 3} color={n400 ? C.rosu : C.magenta} />
+						<rect x={usaX - usaW / 2} y={600} width={usaW} height={SOL - 600 - 96} fill="#1a2232" stroke={C.gri} strokeWidth={4} />
+						<text x={usaX - usaW / 2 - 12} y={640} textAnchor="end" fill={C.textSlab} fontSize={26} fontFamily="Inter" fontWeight={700}>
+							celule
+						</text>
+						<rect x={usaX - usaW / 2} y={SOL - 96} width={usaW} height={6} fill={C.magenta} opacity={0.8} />
+						<Caldura frame={f} x={usaX + 30} y={SOL - 100} w={90} n={3} color={C.magenta} />
+						<rect x={cupruX - 12} y={600} width={24} height={SOL - 600 - 96} rx={6} fill="#3a2414" stroke={C.cupru} strokeWidth={4} style={{filter: n400 ? `drop-shadow(0 0 ${10 + 6 * Math.sin(f * 0.4)}px ${C.rosu})` : undefined}} />
+						<text x={cupruX + 24} y={640} textAnchor="start" fill={C.cupru} fontSize={26} fontFamily="Inter" fontWeight={700}>
+							cupru
+						</text>
+						<Caldura frame={f} x={cupruX + 20} y={SOL - 100} w={n400 ? 150 : 50} n={n400 ? 6 : 1} color={n400 ? C.rosu : C.amber} />
 						{alergatori}
 					</g>
 				</Lume>
@@ -309,7 +368,7 @@ export const Baterie: React.FC = () => {
 			{(() => {
 				const a = aparitie(f, T_PARALEL + 4);
 				return (
-					<div style={{position: 'absolute', left: 0, right: 0, top: 190, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, fontSize: 46, color: C.text, opacity: a.o, scale: `${a.s}`}}>
+					<div style={{position: 'absolute', left: 0, right: 0, top: 190, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, fontSize: 46, color: C.text, opacity: (a.o ?? 1) * track(f, [[T_400 - 10, 1], [T_400, 0]]), scale: `${a.s}`}}>
 						<Vi b="N" s="p" color={C.cyan} /> <Mn>=</Mn>
 						<span style={{fontFamily: 'KaTeX_Size1'}}>⌈</span>
 						<Fr n={<Vi b="N" s="min" />} d={<Vi b="N" s="s" />} size={0.72} />
@@ -327,7 +386,7 @@ export const Baterie: React.FC = () => {
 			{(() => {
 				const a = aparitie(f, T_W);
 				return (
-					<div style={{position: 'absolute', left: 0, right: 0, top: 262, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, fontSize: 46, color: C.text, opacity: a.o ?? 1, scale: `${(a.s ?? 1) * puls(f, T_PACHET1, 0.15)}`}}>
+					<div style={{position: 'absolute', left: 0, right: 0, top: 262, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, fontSize: 46, color: C.text, opacity: (a.o ?? 1) * track(f, [[T_400 - 10, 1], [T_400, 0]]), scale: `${(a.s ?? 1) * puls(f, T_PACHET1, 0.15)}`}}>
 						<Mv>W</Mv> <Mn>=</Mn> <Vi b="N" s="s" /> <Mn>⋅</Mn> <Vi b="N" s="p" /> <Mn>⋅</Mn> <Vi b="W" s="cel" /> <Mn>=</Mn>
 						<Mn>
 							{ro(B.Ns, 0)} ⋅ {ro(B.Np, 0)} ⋅ {ro(B.W_cel_Wh, 0)} Wh
@@ -339,37 +398,65 @@ export const Baterie: React.FC = () => {
 					</div>
 				);
 			})()}
-			{usa > 0 ? (
-				<div style={{position: 'absolute', left: 1000, top: 380, fontSize: 46, color: C.text, opacity: usa, display: 'flex', flexDirection: 'column', gap: 8}}>
+			{usa > 0 && iesePanou > 0 ? (
+				<div style={{position: 'absolute', left: 1000, top: 340, fontSize: 44, color: C.text, opacity: usa * iesePanou, display: 'flex', flexDirection: 'column', gap: 6}}>
+					<div style={{display: 'flex', gap: 12, alignItems: 'center'}}>
+						<Vi b="R" s="pachet" /> <Mn>=</Mn>
+						<Fr n={<span><Vi b="N" s="s" /><Mn>⋅</Mn><Vi b="R" s="cel" /></span>} d={<Vi b="N" s="p" />} size={0.72} /> <Mn>=</Mn>
+						<Fr n={<Mn>{ro(B.Ns, 0)}⋅{ro(B.R_cel_mOhm, 1)} mΩ</Mn>} d={<Mn>{ro(B.Np, 0)}</Mn>} size={0.72} /> <Mn>=</Mn>
+						<Mn>{ro(B.R_pachet * 1000, 1)} mΩ</Mn>
+					</div>
 					<div style={{display: 'flex', gap: 12, alignItems: 'center'}}>
 						<Vi b="P" s="J" color={C.magenta} /> <Mn>=</Mn>
 						<span>
 							<Mv>I</Mv>
 							<Sup>2</Sup>
 						</span>
-						<Mn>⋅</Mn> <Mv>R</Mv> <Mn>=</Mn>
+						<Mn>⋅</Mn> <Vi b="R" s="pachet" /> <Mn>=</Mn>
 						<Mn>
-							({ro(n400 ? B.I_bat * 2 : B.I_bat, 0)} A)²⋅{ro(B.R_pachet, 3)} Ω
+							({ro(B.I_bat, 0)} A)²⋅{ro(B.R_pachet * 1000, 1)} mΩ
 						</Mn>
 					</div>
-					<div style={{fontFamily: 'Inter', fontWeight: 800, fontSize: 50, color: n400 ? C.rosu : C.magenta, scale: `${puls(f, T_400 + 4, 0.3)}`, transformOrigin: 'left center'}}>
-						= {ro((n400 ? B.P_J_400V : B.P_J) / 1000, 1)} kW căldură{n400 ? '  (×4!)' : ''}
-					</div>
+					<div style={{fontFamily: 'Inter', fontWeight: 800, fontSize: 48, color: C.magenta}}>= {ro(B.P_J / 1000, 1)} kW căldură în celule</div>
 					<div style={{fontFamily: 'Inter', fontWeight: 600, fontSize: 30, color: C.textSlab}}>
-						{n400 ? `dacă bateria ar avea doar ~${ro(B.U_admis / 2, 0)} V: același P, curent dublu` : `${ro(B.P_el_max / 1000, 0)} kW cerut la ${ro(B.U_nom, 0)} V ⇒ I = ${ro(B.I_bat, 0)} A`}
+						{ro(B.P_el_max / 1000, 0)} kW cerut la {ro(B.U_nom, 0)} V (nominal) ⇒ <Mv>I</Mv> = {ro(B.I_bat, 0)} A
+					</div>
+				</div>
+			) : null}
+			{n400 ? (
+				<div style={{position: 'absolute', left: 980, top: 178, width: 900, fontFamily: 'Inter', fontWeight: 700, fontSize: 30, color: C.text}}>
+					<div style={{display: 'grid', gridTemplateColumns: '400px 250px 250px', rowGap: 6, alignItems: 'center', scale: `${pop(f, T_400, 30, 9)}`, transformOrigin: 'left top'}}>
+						<div style={{fontSize: 24, color: C.textSlab, fontWeight: 600}}>aceleași {ro(B.N, 0)} celule</div>
+						<div style={{textAlign: 'right', color: C.verde, fontWeight: 800}}>800 V (ales)</div>
+						<div style={{textAlign: 'right', color: C.amber, fontWeight: 800}}>~400 V</div>
+						{randuri.map((r, k) => {
+							const o = track(f, [[T_400 + 6 + 7 * k, 0], [T_400 + 12 + 7 * k, 1]]);
+							const st: React.CSSProperties = {textAlign: 'right', fontWeight: 800, fontVariantNumeric: 'tabular-nums', opacity: o};
+							return (
+								<React.Fragment key={k}>
+									<div style={{opacity: o, fontWeight: 600, color: C.textSlab, whiteSpace: 'nowrap'}}>{r.l}</div>
+									<div style={{...st, color: r.ca ?? C.text}}>{r.a}</div>
+									<div style={{...st, color: r.cb ?? C.text, scale: k === randuri.length - 1 ? `${puls(f, T_400 + 6 + 7 * k + 6, 0.35)}` : undefined}}>{r.b}</div>
+								</React.Fragment>
+							);
+						})}
+					</div>
+					<div style={{marginTop: 10, fontSize: 24, fontWeight: 600, color: C.textSlab, opacity: track(f, [[T_400 + 50, 0], [T_400 + 58, 1]])}}>
+						<Vi b="R" s="cel" /> = {ro(B.R_cel_mOhm, 1)} mΩ (DCIR P50B) · același curent pe celulă: {ro(B.I_cel, 1)} A
 					</div>
 				</div>
 			) : null}
 
 			<FlashEcran frame={f} la={[T_BONK]} />
-			<Titlu frame={f} nr={4} text="Dimensionarea bateriei" />
-			<Concluzie frame={f} la={T_FINAL} size={38}>
+			<Titlu frame={f} tema="baterie" text="Dimensionarea bateriei" />
+			<Concluzie frame={f} la={T_FINAL} size={32}>
 				<b style={{color: C.verde}}>
 					{ro(B.Ns, 0)}s{ro(B.Np, 0)}p
 				</b>{' '}
 				= {ro(B.U_max, 0)} V max · <b style={{color: C.verde}}>{ro(B.W_kWh, 0)} kWh</b> (necesar {ro(B.W_nec_kWh, 1)} kWh).
 				<br />
-				De aceea 800 V: la aceeași putere, curent pe jumătate ⇒ pierderi <Mv>I</Mv>²<Mv>R</Mv> de 4 ori mai mici.
+				Pierderile în celule ({ro(B.P_J / 1000, 1)} kW) nu depind de tensiune; la 800 V curentul e pe jumătate
+				<br />⇒ în cabluri, bare și conectoare pierderi de <b style={{color: C.verde}}>{ro(B4.raport_cupru, 0)} ori</b> mai mici (sau secțiune de cupru de {ro(B4.raport_cupru, 0)} ori mai mică).
 			</Concluzie>
 		</AbsoluteFill>
 	);

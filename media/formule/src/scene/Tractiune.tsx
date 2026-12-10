@@ -327,7 +327,7 @@ export const Tractiune: React.FC = () => {
 			) : null}
 
 			<FlashEcran frame={f} la={[T_TRAGE, T_JOS]} />
-			<Titlu frame={f} nr={3} text="Bilanțul de tracțiune" />
+			<Titlu frame={f} tema="tracțiune" text="Bilanțul de tracțiune" />
 			<Concluzie frame={f} la={T_FINAL} size={40}>
 				Accelerarea (<Mv>M</Mv>⋅<Mv>a</Mv>) cere <b style={{color: C.cyan}}>P<sub>max</sub> = {ro(T.P_max / 1000, 0)} kW</b>; la <Vi b="v" s="max" /> domină aerul:{' '}
 				<b style={{color: C.amber}}>P<sub>n</sub> = {ro(T.P_n / 1000, 0)} kW</b>.

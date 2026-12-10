@@ -8,6 +8,7 @@ import * as G from "../kit/lathe.mjs";
 import { tubePieces, tubeSvg } from "../kit/tube.mjs";
 import * as A from "../kit/audit.mjs";
 import { kitScript } from "../scripts/inline-kit.mjs";
+import { REZ, potriveste } from "../kit/rezultate.mjs";
 import * as M from "./model.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -19,6 +20,14 @@ const MOD = M.moduleOf();
 const PACK = M.packOf();
 const SIZE = M.sizeOf();
 const ro = M.ro;
+// verificări: pachetul calculat din celulă și din numărul de module dă rezultatele etapei 2
+potriveste("U_nom pachet", PACK.vNom, REZ.baterie.U_nom);
+potriveste("U_min pachet", PACK.vMin, REZ.baterie.U_min);
+potriveste("U_max pachet", PACK.vMax, REZ.baterie.U_max);
+potriveste("celule", PACK.cells, REZ.baterie.N);
+potriveste("Ah", PACK.ah, REZ.baterie.Ah);
+potriveste("kWh", PACK.kwh, REZ.baterie.kWh, 1e-3);
+potriveste("kg celule", PACK.cellsKg, REZ.baterie.m_celule, 1e-3);
 
 // ------------------------------------------------------------------ layout (1 unitate = 4 mm)
 const GM = M.GEOM;
@@ -114,7 +123,7 @@ const PIECES = {
   lid: { name: "Capac (secționat)", move: [0, 0, LIFT.lid] },
   bdu: { name: "BDU: contactoare, siguranță, pirosiguranță", move: [0, 0, LIFT.bdu] },
   bms: { name: "BMS master + punte BQ79600", move: [0, 0, LIFT.bms] },
-  modules: { name: "19 module 10s31p", move: [0, 0, 0] },
+  modules: { name: `${M.MODULES} module ${MOD.s}s${MOD.p}p`, move: [0, 0, 0] },
   slave: { name: "Suport superior, bare + BMS slave (modulul 2)", move: [0, 0, LIFT.slave] },
   cell: { name: "Celula Molicel P50B", move: [0, 0, LIFT.cell] },
   links: { name: "Bare HV între module + lanț daisy", move: [0, 0, 0] },
@@ -1069,15 +1078,15 @@ const DATA = {
   idle: IDLE,
 };
 
-const LABEL_TEXT = `Pachet de baterie de tracțiune 190s31p, văzut de sus, în izometrie, cu capacul secționat peste rândurile din față: o cuvă din aluminiu cu longeroane extrudate și traverse, 19 module 10s31p în două coloane, alături de unitatea de deconectare (BDU) cu contactoare, siguranță, pirosiguranță, șunt, preîncărcare și BMS master; între coloane trec colectoarele de ulei dielectric, tur jos și retur sus, cu câte două racorduri pe modul; peste module, bare HV și cablul lanțului daisy al BMS.`;
+const LABEL_TEXT = `Pachet de baterie de tracțiune ${PACK.s}s${PACK.p}p, văzut de sus, în izometrie, cu capacul secționat peste rândurile din față: o cuvă din aluminiu cu longeroane extrudate și traverse, ${M.MODULES} module ${MOD.s}s${MOD.p}p în două coloane, alături de unitatea de deconectare (BDU) cu contactoare, siguranță, pirosiguranță, șunt, preîncărcare și BMS master; între coloane trec colectoarele de ulei dielectric, tur jos și retur sus, cu câte două racorduri pe modul; peste module, bare HV și cablul lanțului daisy al BMS.`;
 const svg = k.figureSvg({ width: W, height: H, label: LABEL_TEXT, body: [...back, `<g class="pb-items">${groups.join("")}</g>`], className: "pb-svg" });
 
 const PARTS = ORDER.map((id, index) => `<button type="button" class="pb-part" data-part="${id}"><span class="pb-num">${String(index + 1).padStart(2, "0")}</span>${PIECES[id].name}</button>`).join("");
-const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig. 6</span><span class="iso-plate-corner" data-corner="title">Pachet 190s31p · BDU</span><span class="iso-plate-corner" data-corner="hint"><span class="pb-hint">Treceți cu mouse-ul peste pachet ca să-l desfaceți</span></span><span class="iso-plate-corner" data-corner="readout" data-readout>${IDLE.rest}</span></div>`;
-const stage = `<div class="pb-stage" tabindex="0" role="slider" aria-label="Pachetul de baterie 190s31p. Treceți cu mouse-ul sau apăsați Spațiu ca să-l desfaceți; săgețile aleg subansamblurile, Escape îl închide." aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="0" aria-valuetext="Închis">${svg}<span class="pb-live" aria-live="polite" data-live></span></div>`;
+const corners = `<div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig. 6</span><span class="iso-plate-corner" data-corner="title">Pachet ${PACK.s}s${PACK.p}p · BDU</span><span class="iso-plate-corner" data-corner="hint"><span class="pb-hint">Treceți cu mouse-ul peste pachet ca să-l desfaceți</span></span><span class="iso-plate-corner" data-corner="readout" data-readout>${IDLE.rest}</span></div>`;
+const stage = `<div class="pb-stage" tabindex="0" role="slider" aria-label="Pachetul de baterie ${PACK.s}s${PACK.p}p. Treceți cu mouse-ul sau apăsați Spațiu ca să-l desfaceți; săgețile aleg subansamblurile, Escape îl închide." aria-valuemin="0" aria-valuemax="${ORDER.length}" aria-valuenow="0" aria-valuetext="Închis">${svg}<span class="pb-live" aria-live="polite" data-live></span></div>`;
 const tau = M.tauMs();
 const caption =
-  `Pachetul de tracțiune 190s31p: ${M.MODULES} module ${MOD.s}s${MOD.p}p legate în serie, ${ro(PACK.cells)} de celule Molicel INR-21700-P50B, ${ro(PACK.vNom)} V nominal (${ro(PACK.vMin)}–${ro(PACK.vMax)} V), ${ro(PACK.ah)} Ah, ${ro(PACK.kwh, 1)} kWh; celulele cântăresc ${ro(PACK.cellsKg)} kg, pachetul cu carcasă ${PACK.massRange[0]}–${PACK.massRange[1]} kg. ` +
+  `Pachetul de tracțiune ${PACK.s}s${PACK.p}p: ${M.MODULES} module ${MOD.s}s${MOD.p}p legate în serie, ${ro(PACK.cells)} de celule Molicel INR-21700-P50B, ${ro(PACK.vNom)} V nominal (${ro(PACK.vMin)}–${ro(PACK.vMax)} V), ${ro(PACK.ah)} Ah, ${ro(PACK.kwh, 1)} kWh; celulele cântăresc ${ro(PACK.cellsKg)} kg, pachetul cu carcasă ${PACK.massRange[0]}–${PACK.massRange[1]} kg. ` +
   `Un modul are ${ro(MOD.vNom)} V (maxim ${ro(MOD.vMax)} V, sub pragul de 60 V c.c. al clasei A din ISO 6469-3, deci se manipulează fără risc), ${ro(MOD.ah)} Ah, ${ro(MOD.kwh, 2)} kWh, ${ro(MOD.cellsKg)} kg de celule și ≈ ${ro(MOD_KG, 1)} kg cu structura; grupele de câte ${MOD.p} celule alternează sensul, așa că ${MOD.busbars} bare (${MOD.busbarsTop} sus, ${MOD.busbars - MOD.busbarsTop} jos) le leagă în serie, iar fiecare celulă are propria legătură prin fir, care o izolează dacă se scurtcircuitează. ` +
   `O placă BQ79616-Q1 pe fiecare modul măsoară cele ${MOD.s} grupe (barele de jos prin pini care urcă printre barele de sus) și ${MOD.thermistors} termistori și trimite datele, izolat, din placă în placă până la BMS master (punte BQ79600). ` +
   `În BDU, linia + trece prin MSD, pirosiguranța Autoliv PSS-5 (deschide în ≈ ${M.BDU.pyroMs} ms), siguranța Mersen MEV100J500-4 (${ro(M.BDU.fuseV)} V c.c., ${M.BDU.fuseA} A, ${M.BDU.fuseKA} kA) și contactorul +; linia − trece prin șuntul IVT-S (${ro(M.BDU.shuntA)} A) și contactorul −. ` +
@@ -1093,7 +1102,7 @@ const body = `<figure class="iso-figure pb"><div class="iso-plate">${corners}${s
 
 const CSS = readFileSync(join(HERE, "pachet.css"), "utf8");
 const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSON.stringify(DATA));
-const page = k.pageHtml({ title: "Pachet de baterie 190s31p", theme: THEME, body: `<style>${CSS}</style>${body}`, script: kitScript() + LIVE, width: 1040 }).replace('<html lang="en">', '<html lang="ro">');
+const page = k.pageHtml({ title: `Pachet de baterie ${PACK.s}s${PACK.p}p`, theme: THEME, body: `<style>${CSS}</style>${body}`, script: kitScript() + LIVE, width: 1040 }).replace('<html lang="en">', '<html lang="ro">');
 const name = THEME === "light" ? "pachet-baterie-light.html" : "pachet-baterie.html";
 writeFileSync(join(HERE, name), page);
 console.log("wrote", name, `${(page.length / 1024).toFixed(0)} KB`, `${items.length} items`, `${((Date.now() - T0) / 1000).toFixed(1)} s`);

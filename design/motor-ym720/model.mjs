@@ -1,34 +1,38 @@
-// YASA YM720: date adevărate și mărimi derivate, într-un modul pur (fără DOM, fără Node).
+// YASA YM720: date adevărate și mărimi derivate, într-un modul pur (fără DOM).
 // build.mjs îl importă, iar pagina îl include ca text, deci cititorul, mișcarea, legenda
 // și legenda de sub figură citesc aceleași numere.
+// Catalogul și modelul PMSM (REZ) se citesc la construire din etapa 3 (design/kit/rezultate.mjs):
+// etapa3-tema-motor/date/motor_ales.json și rezultate/rezultate_python.json → pmsm.
+import { REZ } from "../kit/rezultate.mjs";
 
 // ---------------------------------------------------------------- date publicate (yasa.com, motoare de serie)
 export const YM720 = {
   name: "YASA YM720",
-  peakPower: 350e3, // W, vârf 30 s
-  contPower: 180e3, // W, continuu
-  peakTorque: 700, // N·m, vârf 30 s
-  contTorque: 350, // N·m, continuu
-  maxRpm: 10000, // rot/min
-  peakSeconds: 30, // s
-  voltage: [400, 800], // V, clasa tensiunii de c.c.
-  mass: 33, // kg
+  peakPower: REZ.motor.P_max, // W, vârf 30 s
+  contPower: REZ.motor.P_n, // W, continuu
+  peakTorque: REZ.motor.M_max, // N·m, vârf 30 s
+  contTorque: REZ.motor.M_n, // N·m, continuu
+  maxRpm: REZ.motor.n_max, // rot/min
+  peakSeconds: REZ.motor.t_varf, // s
+  voltage: [REZ.motor.U_min, REZ.motor.U_max], // V, clasa tensiunii de c.c.
+  mass: REZ.motor.masa, // kg
+  // Ø și lungimea nu sunt în etape: yasa.com (aprox.)
   diameter: 345, // mm, anvelopa (aprox.)
   length: 123, // mm, lungimea axială a corpului (aprox.); arborele de ieșire se termină în fața bosajului
   coolant: "ulei dielectric",
 };
 
-// ---------------------------------------------------------------- valorile modelului din proiect
+// ---------------------------------------------------------------- valorile modelului din proiect (etapa 3, pmsm)
 // Ipoteze ale proiectului: YASA nu publică numărul de poli și nici parametrii electrici.
 export const MODEL = {
-  p: 10, // perechi de poli (ipoteză) → 20 de magneți pe fiecare disc rotoric
-  magnetsPerRotor: 20,
-  Rs: 0.0225, // Ω, rezistența pe fază (derivată în proiect)
-  Ld: 65e-6, // H (ipoteză, Ld = Lq: magneți de suprafață)
-  Lq: 65e-6, // H
-  psi: 0.07, // Wb, fluxul magneților (ipoteză)
-  Kt: 1.05, // N·m/A = 1,5 · p · ψ
-  Imax: 667, // A, amplitudine (vârf) = 700 N·m / Kt
+  p: REZ.pmsm.pp, // perechi de poli (ipoteză) → 2p magneți pe fiecare disc rotoric
+  magnetsPerRotor: 2 * REZ.pmsm.pp,
+  Rs: REZ.pmsm.Rs, // Ω, rezistența pe fază (derivată în proiect)
+  Ld: REZ.pmsm.Ld, // H (ipoteză, Ld = Lq: magneți de suprafață)
+  Lq: REZ.pmsm.Lq, // H
+  psi: REZ.pmsm.psi, // Wb, fluxul magneților (ipoteză)
+  Kt: REZ.pmsm.Kt, // N·m/A = 1,5 · p · ψ
+  Imax: REZ.pmsm.I_FOC, // A, amplitudine (vârf) = M_max / Kt
 };
 
 // ---------------------------------------------------------------- geometrie aleasă pentru figură (nepublicată)

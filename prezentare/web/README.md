@@ -1,13 +1,13 @@
 # Prezentarea web (cinematică)
 
-Prezentarea de susținere a proiectului, ca pagină web: 43 de diapozitive în cele 8 secțiuni cerute de P12. Durata fiecărei secțiuni nu este fixată de mână: generatorul o estimează din notele prezentatorului (130 de cuvinte pe minut, iar pe diapozitivele cu clip cel puțin durata clipului), o scrie pe diapozitivul 3 și o afișează la construire (la ultima construire: între 4 și 6,2 minute pe secțiune, ≈ 38 de minute în total). O secțiune sub 4 minute apare ca avertisment. Imaginile Blender, clipurile cu formule și figurile interactive formează un singur drum al camerei: mașina vopsită, scanarea X-ray, scheletul, vederea explodată, componentele, apoi din nou mașina.
+Prezentarea de susținere a proiectului, ca pagină web: 43 de diapozitive în cele 8 secțiuni cerute de P12. Durata fiecărei secțiuni nu este fixată de mână: generatorul o estimează din notele prezentatorului (130 de cuvinte pe minut, iar pe diapozitivele cu clip cel puțin durata clipului), o scrie pe diapozitivul 3 și o afișează la construire (la ultima construire: între 4,2 și 6,8 minute pe secțiune, ≈ 39 de minute în total). O secțiune sub 4 minute apare ca avertisment. Imaginile Blender, clipurile cu formule și figurile interactive formează un singur drum al camerei: mașina vopsită, scanarea X-ray, scheletul, vederea explodată, componentele, apoi din nou mașina.
 
 | Fișier | Rol |
 |---|---|
 | `build.mjs` | generatorul: citește datele proiectului și scrie `index.html` și `vendor/fonturi.css` |
 | `index.html` | **generat**, nu se editează de mână |
 | `deck.css`, `deck.js` | stilul și motorul prezentării (tranziții, navigare, note, prezentare generală) |
-| `posters/*.jpg` | cadrele-afiș ale clipurilor cu formule (regenerate cu ffmpeg când clipul este mai nou) |
+| `posters/*.jpg` | cadrele-afiș ale clipurilor cu formule și, pentru clipurile Blender la 1920 × 1080, `blender_<nume>.jpg` (regenerate cu ffmpeg când clipul este mai nou) |
 | `vendor/fonts/` | Inter și KaTeX, locale (licențe în `vendor/fonts/LICENTE.txt`); `vendor/fonturi.css` le încorporează |
 
 ## Construire
@@ -17,7 +17,7 @@ cd prezentare/web
 node build.mjs
 ```
 
-Este nevoie doar de Node ≥ 18. `ffmpeg` este opțional: dacă lipsește, rămân afișele existente. Generatorul afișează numărul de diapozitive pe secțiune, paritatea MATLAB = Python și avertismentele (de exemplu un video Blender care nu este încă randat).
+Este nevoie doar de Node ≥ 18. `ffmpeg`/`ffprobe` sunt opționale: dacă lipsesc, rămân afișele existente, iar clipurile Blender stau în cadru. Generatorul afișează numărul de diapozitive pe secțiune, paritatea MATLAB = Python și avertismentele (de exemplu un video Blender care nu este încă randat).
 
 ## Deschidere
 
@@ -74,8 +74,8 @@ După modificare: `node build.mjs`.
 
 ## Onestitate
 
-- **Cerința de 30 % energie rămasă la sfârșitul ciclului P3 nu este îndeplinită**: 13,9 % cu 3 motoare cuplate și 28,5 % cu motoarele nefolosite decuplate (din `simulink/rezultate/vehicul_autonomie.json`; SOC-ul corespunzător este 17,1 % și 32,8 %). Diapozitivele 38, 39 și 42 o spun explicit. Diapozitivul 38 dă formula exactă, f = ∫₀^SOC OCV dq / ∫₀¹ OCV dq (`simulink/rezerva_energie.m`); clipul „Autonomie” arată energia rămasă cu formula simplificată 1 − ∫P_bat dt / W_bat, iar diapozitivul o numește aproximare.
-- **0–100 km/h**: 3,74 s față de 3,66 s din P2 este marcat „≈ DA” cu toleranța de 5 % scrisă pe diapozitiv (criteriu de judecată, nu rezultat). Valoarea declarată de producători, 2,24 s, apare pe un rând separat cu „NU”: ar cere aderența µ = 1,29.
+- **Cerința de 30 % energie rămasă la sfârșitul ciclului P3 nu este îndeplinită**: 13,9 % cu 3 motoare cuplate și 28,5 % cu motoarele nefolosite decuplate (din `simulink/rezultate/vehicul_autonomie.json`; SOC-ul corespunzător este 17,1 % și 32,8 %). Diapozitivele 38, 39 și 42 o spun explicit. Diapozitivul 38 și clipul „Autonomie” folosesc aceeași formulă exactă, f_E = ∫₀^SOC OCV dq / ∫₀¹ OCV dq (`simulink/rezerva_energie.m`), cu energiile în kWh (de exemplu 14,65 / 105,76 kWh = 13,9 %).
+- **0–100 km/h**: 3,74 s față de 3,66 s din P2 este marcat „≈ DA” cu toleranța testului automat (±0,4 s față de P2, din `simulink/README.md`), aceeași în prezentarea web și în PPTX și scrisă pe diapozitiv. Valoarea declarată de producători, 2,24 s, apare pe un rând separat cu „NU”: ar cere aderența µ = 1,29.
 - **Tensiunea bus-ului în testul Simscape de slăbire a câmpului urcă la 843 V**, peste maximul de 800 V al motorului, și oscilează spre sfârșitul rampei. Diapozitivele 32, 39, 41 și 42 o arată, cu remediile (bucla de tensiune DC-DC, limitarea puterii recuperate).
 - **Scara 0,79 a pachetului în scenele cu mașina**: singura caroserie 3D disponibilă este X290 cu motor termic (ampatament 2 951 mm), nu GT 4-door electric (3 040 mm). Nota apare, împreună cu creditul modelului, pe fiecare diapozitiv pe care se vede caroseria cu pachetul (inclusiv cele cu scanarea X-ray). În scenele cu componente izolate, scara este 1:1.
 - Testul Simscape de slăbire a câmpului acoperă doar începutul zonei; diapozitivul 32 spune ce verifică restul.
@@ -83,10 +83,11 @@ După modificare: `node build.mjs`.
 
 ## Media și rezerve
 
-- Video-urile Blender (`media/blender/video/*.mp4`, 960 × 540, 3–5 s) apar doar după ce încep să ruleze; până atunci, sau dacă lipsesc, se vede imaginea-afiș din `media/blender/previews/`. Nu rulează în buclă: un clip se redă o dată, se topește în imaginea statică și se reia după 7 s. Pe diapozitivele motorului și pachetului clipurile stau într-un cadru la rezoluția lor, nu mărite pe tot ecranul.
-- Clipurile cu formule: `media/formule/out/*.mp4`, cu afișele din `posters/`. Numărul „Formula N din 10” este citit din clip (`media/formule/src/scene/*.tsx`, `Titlu nr=`), ca diapozitivul și clipul să nu se contrazică.
+- Video-urile Blender (`media/blender/video/*.mp4`, 3–5 s) apar doar după ce încep să ruleze; până atunci, sau dacă lipsesc, se vede imaginea-afiș din `media/blender/previews/`. Clipurile scurte de pe diapozitivele de separare nu rulează în buclă: se redau o dată, se topesc în imaginea statică și se reiau după 7 s.
+- Clipurile Blender sunt la 960 × 540 sau, după noua randare, la 1920 × 1080 (se înlocuiesc pe loc). `build.mjs` le citește rezoluția cu `ffprobe` la fiecare construire: pe diapozitivele motorului și pachetului, un clip cu înălțimea de cel puțin 1000 px se redă pe tot ecranul (afișul este primul lui cadru, `posters/blender_<nume>.jpg`), unul mai mic stă într-un cadru la rezoluția lui. Deci după terminarea randărilor ajunge `node build.mjs`. `node build.mjs --blender-hd` arată așezarea pe tot ecranul înainte de randare (doar pentru previzualizare). Diapozitivele de separare sunt pe tot ecranul oricum; inserția cu celula rămâne în cadru (alegere de așezare).
+- Clipurile cu formule: `media/formule/out/*.mp4`, cu afișele din `posters/` (cadrul cu concluzia, regenerat când clipul este mai nou). Fiecare clip are în colț eticheta temei (AER, BATERIE, …); diapozitivul scrie „Clip animat · <tema>”, fără numerotare.
 - Figurile interactive: `design/*/*.html`, încărcate doar pentru diapozitivul curent și vecinii lui.
 
 ## Atribuiri
 
-Mercedes-AMG GT 4-Door Coupé (X290) — model 3D de ZapupaNekra, Sketchfab, CC BY 4.0 (creditul apare pe fiecare diapozitiv cu mașina și pe ultimul diapozitiv). Grupul de propulsie electric (motoare, reductoare, invertoare, DC-DC, pachet) este modelat în acest proiect. Numele Mercedes-AMG și AMG GT sunt folosite doar descriptiv; prezentarea nu conține sigle și proiectul nu este afiliat producătorului. Fonturi: Inter și KaTeX, SIL Open Font License 1.1.
+Mercedes-AMG GT 4-Door Coupé (X290) — model 3D de ZapupaNekra, Sketchfab, CC BY 4.0 (creditul apare pe fiecare diapozitiv cu mașina și pe ultimul diapozitiv). Grupul de propulsie electric (motoare, reductoare, invertoare, DC-DC, pachet) este modelat în acest proiect. Numele Mercedes-AMG și AMG GT sunt folosite doar descriptiv; sigla vizibilă pe caroserie face parte din modelul 3D (nu am adăugat alte sigle), iar proiectul nu este afiliat producătorului. Fonturi: Inter și KaTeX, SIL Open Font License 1.1.

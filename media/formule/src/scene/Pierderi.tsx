@@ -497,7 +497,7 @@ export const Pierderi: React.FC = () => {
 			</Legenda>
 
 			<FlashEcran frame={f} la={[T_SW]} />
-			<Titlu frame={f} nr={9} text="Pierderi și randament" />
+			<Titlu frame={f} tema="pierderi" text="Pierderi și randament" />
 			<Concluzie frame={f} la={T_FINAL} size={34}>
 				La sarcină mare, motorul YASA e excelent: <b style={{color: C.verde}}>η = {ro(A.eta * 100, 1)} %</b> nominal,{' '}
 				<b style={{color: C.verde}}>{ro(D.eta_max * 100, 1)} %</b> maxim.
