@@ -452,7 +452,7 @@ export const ActAderenta: React.FC<{f: number}> = ({f}) => {
 		const urma = (xRoata: number) => {
 			const xStart = x0 + (xRoata + la(PS.x, 12) - xC) * PPM; // urma începe unde a început alunecarea
 			const xNow = x0 + xRoata * PPM;
-			return g > 12 ? <line x1={Math.max(-10, xStart)} x2={xNow} y1={SOL_Y + 0.003 * H} y2={SOL_Y + 0.003 * H} stroke="#1d1d1f" strokeWidth={0.008 * H} opacity={0.85} /> : null;
+			return g > 12 ? <line x1={Math.max(-10, xStart)} x2={xNow} y1={SOL_Y + 0.006 * H} y2={SOL_Y + 0.006 * H} stroke="#000" strokeWidth={0.011 * H} opacity={0.6} /> : null;
 		};
 		return (
 			<Scena
