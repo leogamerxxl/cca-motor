@@ -807,6 +807,9 @@ MAT_RULES = [
     ("abs", "ecran_negru"), ("esc", "ecran_negru"), ("tcs", "ecran_negru"), ("checkengine", "ecran_negru"),
     ("highbeam", "ecran_negru"), ("lowbeam", "ecran_negru"), ("lowpressure", "ecran_negru"),
     ("parkingbrake", "ecran_negru"), ("decals_gauges_gtishka", "ecran_negru"),
+    # sloturi rămase fără fețe pe piesele păstrate (resturi BeamNG)
+    ("glass_invisible", "invizibil"), ("rollcage", "negru_satin"),
+    ("bastion_engine", "suspensie"), ("etk_engine_i6", "suspensie"),
     ("gtishka_*", "plastic_interior"),   # restul (butoane, detalii, difuzoare, pedale ...)
 ]
 
@@ -1578,7 +1581,7 @@ def render_verificare(root, m):
     sc.camera = cam
     res0 = (sc.render.resolution_x, sc.render.resolution_y)
     spp0 = sc.cycles.samples
-    sc.render.resolution_x, sc.render.resolution_y = 960, 540
+    sc.render.resolution_x, sc.render.resolution_y = 720, 405     # montaj 1440x810 (< 1.5 MB)
     sc.cycles.samples = 16
     sc.use_nodes = False
     views = [("fata", Vector((1, 0, 0)), 3.0), ("profil", Vector((0, -1, 0)), 5.5),

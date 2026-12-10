@@ -1843,7 +1843,7 @@ def build_cell_hero(parent, tag, M, loc=(0, 0, 0), rot=None, expl=(0, 0, 0)):
 
     def mk_tab():
         bm = bmesh.new()
-        box(bm, (10.0, 0, h + 0.15), (34.0, 7.0, 0.2), 0, 1.0)
+        box(bm, (7.0, 0, h + 0.15), (26.0, 7.0, 0.2), 0, 1.0)
         for x, y in ((-1.4, -1.6), (-1.4, 1.6), (1.4, -1.6), (1.4, 1.6)):  # punctele de sudură
             vs, _ = rlathe(bm, [(0, h + 0.25), (0.5, h + 0.25), (0.35, h + 0.32), (0, h + 0.33)], 0.0, 12, 1)
             xf(bm, vs, T(x, y, 0))
@@ -2926,7 +2926,7 @@ def shot_motor_explodat(M, SM):
     area(st, "L_umplere", (0.1, -2.2, 0.0), T0, 2.0, 1.0, E=0.25, spread=120)
     # camera puțin sub axă: capătul apropiat (stânga) apare mai sus -> linia coboară spre dreapta, ca în 5.webp
     cam = camera(st, "C_motor_explodat", (-1.02, -1.22, -0.16), (0.03, 0.0, 0.0), 44.0, 9.0, (0.0, 0.0, 0.0),
-                 shift=(0.0, 0.0), roll=4.0)
+                 shift=(0.0, 0.045), roll=4.0)
     SHOT["motor_explodat"] = dict(colls=["A_motor_explodat", "S_motor_explodat"], cam=cam, world=w,
                                   roots=[(root, 1.0)], samples=40,
                                   comp=dict(bloom=0.10, threshold=1.6, size=6, vignette=0.35))
@@ -2970,9 +2970,9 @@ def shot_motor_sectiune(M, SM):
     add_cutaway(root, M, angle_deg=95.0)
     st = new_collection("S_motor_sectiune")
     cyclorama(st, "Fundal_gri", SM["gri"], 16.0, 8.0, 8.0, 2.5, 3.0)
-    w = world_studio("W_gri", (0.5, 0.5, 0.5), (0.10, 0.10, 0.105), (0.55, 0.56, 0.58), GREY_BOXES, 1.0)
+    w = world_studio("W_gri", (0.5, 0.5, 0.5), (0.06, 0.06, 0.065), (0.30, 0.31, 0.33), GREY_BOXES, 0.7)
     T0 = (0.0, 0.0, 0.18)
-    area(st, "L_cheie", (-1.3, -1.3, 1.7), T0, 2.0, 1.4, E=3.2, color=(1.0, 0.98, 0.96), spread=90)
+    area(st, "L_cheie", (-1.3, -1.3, 1.7), T0, 2.0, 1.4, E=2.6, color=(1.0, 0.98, 0.96), spread=90)
     area(st, "L_umplere", (1.5, -1.6, 0.5), T0, 1.6, 1.6, E=0.9, color=(0.95, 0.97, 1.0), spread=120)
     area(st, "L_contur", (0.8, 1.0, 1.2), T0, 2.2, 0.25, E=4.0, color=(1.0, 1.0, 1.0), spread=45)
     area(st, "L_fundal", (0.6, 1.6, 2.4), (0.6, 3.0, 0.8), 3.0, 1.5, E=2.0, spread=120)
@@ -2989,7 +2989,7 @@ def shot_unitate_spate(M, SM):
     w = world_studio("W_negru_us", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.012, 0.012, 0.014), DARK_BOXES, 1.0)
     cyclorama(st, "Podea_neagra", SM["negru_lucios"], 20.0, 10.0, 8.0, 3.0, 6.0, z0=-0.20)
     T0 = (0.30, 0.0, 0.25)
-    area(st, "L_cheie", (-0.5, -1.4, 1.9), T0, 1.8, 0.9, E=1.6, color=(1.0, 0.98, 0.95), spread=80)
+    area(st, "L_cheie", (-0.5, -1.4, 1.9), T0, 1.8, 0.9, E=1.0, color=(1.0, 0.98, 0.95), spread=80)
     area(st, "L_reductor", (1.2, -1.2, 0.9), (0.75, 0.0, 0.2), 1.0, 0.6, E=1.6, color=(1.0, 0.98, 0.95), spread=70)
     area(st, "L_contur_sus", (0.7, 1.6, 1.5), T0, 3.0, 0.2, E=5.0, color=(0.92, 0.96, 1.0), spread=40)
     area(st, "L_contur_st", (-1.5, 1.0, 0.6), T0, 0.2, 2.0, E=3.0, color=(1.0, 0.96, 0.92), spread=40)
@@ -3017,7 +3017,7 @@ def shot_pachet_explodat(M, SM):
     area(st, "L_umplere", (4.2, -3.0, 2.0), T0, 3.0, 3.0, E=1.1, color=(0.95, 0.97, 1.0), spread=120)
     area(st, "L_contur", (1.5, 4.5, 3.8), T0, 5.0, 0.6, E=2.6, spread=60)
     area(st, "L_fundal", (0.0, 5.0, 6.0), (0.0, 9.0, 1.0), 6.0, 3.0, E=1.2, spread=120)
-    cam = camera(st, "C_pachet_explodat", (4.1, -3.5, 2.45), (0.05, 0.0, 0.10), 40.0, 11.0, None)
+    cam = camera(st, "C_pachet_explodat", (4.5, -3.85, 2.55), (0.05, 0.0, 0.02), 36.0, 11.0, None)
     SHOT["pachet_explodat"] = dict(colls=["A_pachet_explodat", "S_pachet_explodat"], cam=cam, world=w,
                                    roots=[(root, 1.0)], samples=32,
                                    comp=dict(bloom=0.08, threshold=2.0, vignette=0.12))
@@ -3039,7 +3039,7 @@ def shot_platforma(M, SM):
     area(st, "L_umplere", (4.0, -4.5, 1.5), T0, 4.0, 2.0, E=0.35, spread=120)
     cam = camera(st, "C_platforma", (4.6, -4.7, 4.05), (-0.05, 0.05, 0.40), 43.0, 14.0, None)
     SHOT["platforma"] = dict(colls=["A_platforma", "S_platforma"], cam=cam, world=w, roots=[(root, 1.0)],
-                             samples=32, comp=dict(bloom=0.18, threshold=1.2, size=7, fog=0.06, vignette=0.3))
+                             samples=32, comp=dict(bloom=0.18, threshold=1.2, size=7, fog=0.0, vignette=0.3))
 
 
 def shot_celula_macro(M, SM):
@@ -3054,7 +3054,10 @@ def shot_celula_macro(M, SM):
                             rot=Euler((math.radians(90), 0, math.radians(-100))))
     st = new_collection("S_celula_macro")
     cyclorama(st, "Masa", SM["negru_lucios"], 6.0, 3.0, 3.0, 0.5, 1.2)
-    w = world_studio("W_macro", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.015, 0.016, 0.02), DARK_BOXES, 1.0)
+    # doar benzi verticale în reflexii: o bandă orizontală se reflectă pe cilindrul celulei ca o elipsă
+    w = world_studio("W_macro", (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.015, 0.016, 0.02),
+                     [(-120.0, 40.0, 40.0, 70.0, 2.5), (-50.0, 20.0, 14.0, 70.0, 2.0), (70.0, 25.0, 12.0, 70.0, 3.0),
+                      (160.0, 20.0, 12.0, 70.0, 2.0)], 1.0)
     R = Matrix.Rotation(rz, 3, "Z")
     Wp = lambda p: tuple(R @ (Vector(p) * S))  # punct din cadrul modulului (mm) -> lume (m)
     T0 = Vector(Wp((300.0, -66.0, zt + 45.0)))
