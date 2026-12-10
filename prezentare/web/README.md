@@ -1,6 +1,6 @@
 # Prezentarea web (cinematică)
 
-Prezentarea de susținere a proiectului, ca pagină web: 43 de diapozitive în cele 8 secțiuni cerute de P12, aproximativ 5 minute de student. Imaginile Blender, clipurile cu formule și figurile interactive formează un singur drum al camerei: mașina vopsită, scanarea X-ray, scheletul, vederea explodată, componentele, apoi din nou mașina.
+Prezentarea de susținere a proiectului, ca pagină web: 43 de diapozitive în cele 8 secțiuni cerute de P12. Durata fiecărei secțiuni nu este fixată de mână: generatorul o estimează din notele prezentatorului (130 de cuvinte pe minut, iar pe diapozitivele cu clip cel puțin durata clipului), o scrie pe diapozitivul 3 și o afișează la construire (la ultima construire: între 4 și 6,2 minute pe secțiune, ≈ 38 de minute în total). O secțiune sub 4 minute apare ca avertisment. Imaginile Blender, clipurile cu formule și figurile interactive formează un singur drum al camerei: mașina vopsită, scanarea X-ray, scheletul, vederea explodată, componentele, apoi din nou mașina.
 
 | Fișier | Rol |
 |---|---|
@@ -29,7 +29,7 @@ Este nevoie doar de Node ≥ 18. `ffmpeg` este opțional: dacă lipsește, răm�
   # apoi http://localhost:8000/prezentare/web/
   ```
 
-  Așa figurile interactive se micșorează automat ca planșa și legenda să încapă în cadru.
+  Așa figurile interactive se micșorează automat ca planșa să încapă în cadru, iar textul lor descriptiv (pe care diapozitivul îl spune deja) este ascuns. Se folosește varianta luminoasă a fiecărei figuri (`*-light.html`), lizibilă pe proiector.
 
 Media se referă relativ la rădăcina depozitului (`../../media/…`, `../../design/…`, `../../simulink/rezultate/…`), deci dosarul `prezentare/web` trebuie să rămână în depozit. Nu se folosește niciun CDN și nicio conexiune la internet.
 
@@ -74,16 +74,19 @@ După modificare: `node build.mjs`.
 
 ## Onestitate
 
-- **Cerința de 30 % energie rămasă la sfârșitul ciclului P3 nu este îndeplinită**: 13,9 % cu 3 motoare cuplate și 28,5 % cu motoarele nefolosite decuplate (din `simulink/rezultate/vehicul_autonomie.json`). Diapozitivele 38, 39 și 42 o spun explicit; clipul „Autonomie” arată SOC-ul, iar diapozitivul precizează că cerința este pe energie.
-- **Scara 0,79 a pachetului în scenele cu mașina**: singura caroserie 3D disponibilă este X290 cu motor termic (ampatament 2 951 mm), nu GT 4-door electric (3 040 mm). Nota apare pe diapozitivele de separare 04 și 05. În scenele cu componente izolate, scara este 1:1.
+- **Cerința de 30 % energie rămasă la sfârșitul ciclului P3 nu este îndeplinită**: 13,9 % cu 3 motoare cuplate și 28,5 % cu motoarele nefolosite decuplate (din `simulink/rezultate/vehicul_autonomie.json`; SOC-ul corespunzător este 17,1 % și 32,8 %). Diapozitivele 38, 39 și 42 o spun explicit. Diapozitivul 38 dă formula exactă, f = ∫₀^SOC OCV dq / ∫₀¹ OCV dq (`simulink/rezerva_energie.m`); clipul „Autonomie” arată energia rămasă cu formula simplificată 1 − ∫P_bat dt / W_bat, iar diapozitivul o numește aproximare.
+- **0–100 km/h**: 3,74 s față de 3,66 s din P2 este marcat „≈ DA” cu toleranța de 5 % scrisă pe diapozitiv (criteriu de judecată, nu rezultat). Valoarea declarată de producători, 2,24 s, apare pe un rând separat cu „NU”: ar cere aderența µ = 1,29.
+- **Tensiunea bus-ului în testul Simscape de slăbire a câmpului urcă la 843 V**, peste maximul de 800 V al motorului, și oscilează spre sfârșitul rampei. Diapozitivele 32, 39, 41 și 42 o arată, cu remediile (bucla de tensiune DC-DC, limitarea puterii recuperate).
+- **Scara 0,79 a pachetului în scenele cu mașina**: singura caroserie 3D disponibilă este X290 cu motor termic (ampatament 2 951 mm), nu GT 4-door electric (3 040 mm). Nota apare, împreună cu creditul modelului, pe fiecare diapozitiv pe care se vede caroseria cu pachetul (inclusiv cele cu scanarea X-ray). În scenele cu componente izolate, scara este 1:1.
 - Testul Simscape de slăbire a câmpului acoperă doar începutul zonei; diapozitivul 32 spune ce verifică restul.
+- Schemele modelelor Simulink nu sunt exportate ca imagini (ar cere MATLAB); diapozitivul 29 spune unde sunt modelele și scripturile care le construiesc.
 
 ## Media și rezerve
 
-- Video-urile Blender (`media/blender/video/*.mp4`) apar doar după ce încep să ruleze; până atunci, sau dacă lipsesc, se vede imaginea-afiș PNG din `media/blender/previews/`. La data construirii, `pachet_explodat.mp4` nu era încă randat (diapozitivul 20 folosește afișul).
-- Clipurile cu formule: `media/formule/out/*.mp4`, cu afișele din `posters/`.
+- Video-urile Blender (`media/blender/video/*.mp4`, 960 × 540, 3–5 s) apar doar după ce încep să ruleze; până atunci, sau dacă lipsesc, se vede imaginea-afiș din `media/blender/previews/`. Nu rulează în buclă: un clip se redă o dată, se topește în imaginea statică și se reia după 7 s. Pe diapozitivele motorului și pachetului clipurile stau într-un cadru la rezoluția lor, nu mărite pe tot ecranul.
+- Clipurile cu formule: `media/formule/out/*.mp4`, cu afișele din `posters/`. Numărul „Formula N din 10” este citit din clip (`media/formule/src/scene/*.tsx`, `Titlu nr=`), ca diapozitivul și clipul să nu se contrazică.
 - Figurile interactive: `design/*/*.html`, încărcate doar pentru diapozitivul curent și vecinii lui.
 
 ## Atribuiri
 
-Mercedes-AMG GT 4-Door Coupé (X290) — model 3D de ZapupaNekra, Sketchfab, CC BY. Grupul de propulsie electric (motoare, reductoare, invertoare, DC-DC, pachet) este modelat în acest proiect. Numele Mercedes-AMG și AMG GT sunt folosite doar descriptiv; prezentarea nu conține sigle și proiectul nu este afiliat producătorului. Fonturi: Inter și KaTeX, SIL Open Font License 1.1.
+Mercedes-AMG GT 4-Door Coupé (X290) — model 3D de ZapupaNekra, Sketchfab, CC BY 4.0 (creditul apare pe fiecare diapozitiv cu mașina și pe ultimul diapozitiv). Grupul de propulsie electric (motoare, reductoare, invertoare, DC-DC, pachet) este modelat în acest proiect. Numele Mercedes-AMG și AMG GT sunt folosite doar descriptiv; prezentarea nu conține sigle și proiectul nu este afiliat producătorului. Fonturi: Inter și KaTeX, SIL Open Font License 1.1.

@@ -33,7 +33,18 @@
       v.muted = true; v.playsInline = true;
       v.addEventListener('playing', () => v.classList.add('ok'));
       v.addEventListener('error', () => { v.classList.remove('ok'); v.dataset.err = '1'; });
-      v.addEventListener('ended', () => { const fr = v.closest('.frame'); if (fr) fr.classList.add('ended'); });
+      v.addEventListener('ended', () => {
+        const fr = v.closest('.frame'); if (fr) fr.classList.add('ended');
+        // clipurile Blender scurte: nu se reiau brusc; se topesc în imaginea fixă și reîncep după o pauză
+        if (v.dataset.cycle) {
+          v.classList.remove('ok');
+          clearTimeout(v._cyc);
+          v._cyc = setTimeout(() => {
+            const sl = v.closest('.slide');
+            if (sl && sl.classList.contains('on') && !v.dataset.err) { try { v.currentTime = 0; } catch (e) {} const p = v.play(); if (p && p.catch) p.catch(() => {}); }
+          }, 7000);
+        }
+      });
       v.src = v.dataset.src;
     }
     v.preload = preload ? 'auto' : 'metadata';
@@ -47,20 +58,26 @@
       const p = v.play(); if (p && p.catch) p.catch(() => {});
     });
   }
-  function pauseIn(sl) { sl.querySelectorAll('video').forEach(v => { try { v.pause(); } catch (e) {} }); }
+  function pauseIn(sl) { sl.querySelectorAll('video').forEach(v => { clearTimeout(v._cyc); try { v.pause(); } catch (e) {} }); }
   // figura din iframe trebuie să încapă întreagă în cadru: o micșorăm (fără derulare) dacă e mai înaltă
   function fitFrame(f) {
     const box = f.closest('.live'); const W = parseFloat(box.style.width), H = parseFloat(box.style.height);
     let s = 1;
     const apply = () => { f.style.width = (W / s) + 'px'; f.style.height = (H / s) + 'px'; f.style.transform = s < 1 ? `scale(${s})` : ''; };
     try {
-      const d = f.contentDocument && f.contentDocument.documentElement; if (!d) return;
+      const doc = f.contentDocument, d = doc && doc.documentElement; if (!d) return;
+      // pe diapozitiv rămân planșa și legenda pieselor; descrierea lungă de dedesubt (cu valori scrise în figură,
+      // care pot fi mai vechi decât rezultatele) se ascunde: valorile actuale sunt pe diapozitiv
+      if (!doc.getElementById('deck-fit')) {
+        const st = doc.createElement('style'); st.id = 'deck-fit';
+        st.textContent = '.iso-caption,.iso-keys{display:none!important}html,body{overflow:hidden!important}';
+        (doc.head || d).appendChild(st);
+      }
       for (let k = 0; k < 4; k++) {
         apply();
-        // ținta: planșa figurii (+ legenda de sub ea); textul lung de dedesubt rămâne accesibil prin derulare
-        const pl = f.contentDocument.querySelector('.iso-plate');
-        const w = f.contentWindow, r = pl ? pl.getBoundingClientRect() : null;
-        const hh = r ? r.bottom + w.scrollY + 96 : d.scrollHeight, ww = r ? Math.max(r.right + w.scrollX + 24, d.clientWidth) : d.scrollWidth;
+        const fg = doc.querySelector('.iso-figure') || doc.querySelector('.iso-plate');
+        const w = f.contentWindow, r = fg ? fg.getBoundingClientRect() : null;
+        const hh = r ? r.bottom + w.scrollY + 20 : d.scrollHeight, ww = r ? Math.max(r.right + w.scrollX + 24, d.clientWidth) : d.scrollWidth;
         const need = Math.max(hh / (H / s), ww / (W / s));
         if (need <= 1.004) break;
         s = Math.max(.6, s / need);

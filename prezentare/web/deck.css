@@ -63,6 +63,7 @@ body { font-family: var(--text); -webkit-font-smoothing: antialiased; text-rende
 .kick { font: 600 21px/1 var(--text); letter-spacing: .32em; text-transform: uppercase; color: var(--cy); }
 .kick.am { color: var(--am); }
 .kick .sep { color: var(--mut); padding: 0 .5em; }
+.kick .nu, .chip .nu { text-transform: none; letter-spacing: .04em; }   /* µs nu devine „ΜS” */
 h1, h2, h3 { margin: 0; font-family: var(--disp); font-weight: 800; letter-spacing: -.025em; }
 h1 { font-size: 112px; line-height: .98; }
 h2 { font-size: 62px; line-height: 1.04; margin-top: 18px; }
@@ -70,14 +71,14 @@ h3 { font-size: 34px; line-height: 1.15; letter-spacing: -.01em; }
 p { margin: 0; }
 .lead { font-size: 32px; color: var(--ink2); max-width: 1180px; }
 .sm { font-size: 24px; color: var(--ink2); }
-.xs { font-size: 20px; color: var(--mut); }
+.xs { font-size: 21px; color: var(--mut); }
 .cy { color: var(--cy); } .am { color: var(--am); } .gr { color: var(--gr); } .rd { color: var(--rd); } .mu { color: var(--mut); }
 b, strong { font-weight: 600; color: var(--ink); }
-.src { font: 400 16px/1.35 var(--mono); color: #5f6b78; letter-spacing: 0; }
+.src { font: 400 18px/1.35 var(--mono); color: #6f7b88; letter-spacing: 0; }
 .src::before { content: "sursa: "; color: #46515c; }
 .ph { color: var(--am); font-style: normal; border-bottom: 1px dashed rgba(255, 138, 61, .55); }
 .lipsa { color: var(--am); font-weight: 600; }
-.lipsa small { display: inline-block; margin-left: .4em; font: 400 15px var(--mono); color: var(--am); opacity: .8; vertical-align: middle; }
+.lipsa small { display: inline-block; margin-left: .4em; font: 400 18px var(--mono); color: var(--am); opacity: .8; vertical-align: middle; }
 .v, .cnt { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- elemente ---------- */
@@ -87,7 +88,8 @@ b, strong { font-weight: 600; color: var(--ink); }
 .stat { display: flex; flex-direction: column; gap: 6px; }
 .stat .n { font: 800 76px/1 var(--disp); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .stat .n small { font-size: .42em; font-weight: 600; letter-spacing: 0; color: var(--ink2); margin-left: .18em; }
-.stat .l { font-size: 22px; color: var(--mut); line-height: 1.3; }
+.stat .l { font-size: 23px; color: var(--mut); line-height: 1.3; }
+.stat.rd .n { color: var(--rd); }
 .stat.big .n { font-size: 104px; }
 .stat.md .n { font-size: 58px; }
 .row { display: flex; gap: 28px; }
@@ -104,7 +106,7 @@ b, strong { font-weight: 600; color: var(--ink); }
 .chip.ghost { color: var(--cy); border-color: rgba(56, 214, 255, .4); }
 
 table.tb { border-collapse: collapse; width: 100%; font-size: 24px; }
-table.tb th { font: 600 17px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--mut); text-align: left; padding: 0 14px 12px; border-bottom: 1px solid var(--line); }
+table.tb th { font: 600 18px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--mut); text-align: left; padding: 0 14px 12px; border-bottom: 1px solid var(--line); }
 table.tb td { padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,.06); color: var(--ink2); vertical-align: baseline; }
 table.tb td.k { font-family: KaTeX_Math, serif; font-style: italic; color: var(--ink); white-space: nowrap; font-size: 26px; }
 table.tb td.k sub { font-family: KaTeX_Main, serif; font-style: normal; }
@@ -115,12 +117,14 @@ table.tb tr.hl td { color: var(--ink); background: rgba(56, 214, 255, .07); }
 .fig { position: relative; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
 .fig img { display: block; width: 100%; height: 100%; object-fit: contain; background: #fff; }
 .fig.dark, .fig.dark img { background: #0b0e13; }
-.fig figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px; font-size: 17px; color: #39424c; background: rgba(255,255,255,.92); }
+.fig figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px; font-size: 20px; color: #39424c; background: rgba(255,255,255,.92); }
 
 /* ---------- formula (matematică tipărită cu fonturile KaTeX) ---------- */
 .math { font-family: KaTeX_Main, "Times New Roman", serif; font-size: 46px; line-height: 1.25; color: var(--ink); white-space: nowrap; letter-spacing: 0; }
 .math i { font-family: KaTeX_Math, "Times New Roman", serif; font-style: italic; }
 .math sub, .math sup { font-size: .62em; font-style: normal; font-family: KaTeX_Main, serif; }
+.math .lims { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1.05; margin: 0 .12em 0 -.02em; font-size: .52em; }
+.math .lims sup, .math .lims sub { font-size: 1em; }
 .math .cy { color: var(--cy); } .math .am { color: var(--am); } .math .gr { color: var(--gr); }
 .math.sm { font-size: 32px; } .math.xs { font-size: 26px; }
 
@@ -132,7 +136,7 @@ table.tb tr.hl td { color: var(--ink); background: rgba(56, 214, 255, .07); }
 .fx .frame video, .fx .frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .fx .frame video { opacity: 0; transition: opacity .5s; }
 .fx .frame video.ok { opacity: 1; }
-.fx .frame .replay { position: absolute; right: 18px; bottom: 16px; padding: 8px 16px; border-radius: 999px; font: 600 17px/1 var(--text);
+.fx .frame .replay { position: absolute; right: 18px; bottom: 16px; padding: 8px 16px; border-radius: 999px; font: 600 19px/1 var(--text);
   background: rgba(6, 8, 11, .72); color: var(--ink2); border: 1px solid var(--line); opacity: 0; transition: opacity .4s; }
 .fx .frame.ended .replay { opacity: 1; }
 .fx .tick { position: absolute; width: 26px; height: 26px; border: 2px solid var(--cy); opacity: .7; }
@@ -146,18 +150,19 @@ table.tb tr.hl td { color: var(--ink); background: rgba(56, 214, 255, .07); }
 .fx .side h2 { font-size: 46px; margin-top: 10px; line-height: 1.08; }
 .fx .side > .math { font-size: 36px; line-height: 1.45; white-space: nowrap; }
 .fx .res .stat.md .n { font-size: 48px; }
-.fx .res .stat .l { font-size: 19px; }
+.fx .res .stat .l { font-size: 21px; }
 .fx .prem { font-size: 24px; line-height: 1.42; color: var(--ink2); border-left: 3px solid var(--am); padding-left: 20px; }
 .fx .subst { display: flex; flex-direction: column; gap: 10px; font-size: 25px; color: var(--ink2); }
 .fx .subst .math { font-size: 26px; white-space: normal; }
 .fx .res { display: flex; flex-wrap: wrap; gap: 18px 34px; align-items: flex-end; }
-.fx .cons { font-size: 21px; color: var(--ink2); }
+.fx .cons { font-size: 23px; color: var(--ink2); }
 .fx .cons b { color: var(--ink); }
 
 /* ---------- figură interactivă (iframe) ---------- */
-.live { position: absolute; border-radius: 18px; overflow: hidden; background: #111214; box-shadow: 0 0 0 1px var(--line), 0 40px 100px rgba(0,0,0,.6); }
-.live iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: #111214; transform-origin: 0 0; }
-.live .wait { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 40px; font-size: 22px; color: var(--mut); }
+.live { position: absolute; border-radius: 18px; overflow: hidden; background: #f1f1ec; box-shadow: 0 0 0 1px var(--line), 0 40px 100px rgba(0,0,0,.6); }
+.live iframe { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: #f1f1ec; transform-origin: 0 0; }
+.live::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; pointer-events: none; background: linear-gradient(180deg, rgba(241,241,236,0), #f1f1ec 80%); }
+.live .wait { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 40px; font-size: 22px; color: #6b7178; }
 .live.loaded .wait { display: none; }
 .live .tag { position: absolute; left: 18px; top: 16px; z-index: 2; pointer-events: none; }
 .tabs { display: flex; gap: 10px; }
@@ -204,9 +209,9 @@ table.tb tr.hl td { color: var(--ink); background: rgba(56, 214, 255, .07); }
 .flow .blk.m rect { stroke: rgba(255,138,61,.6); }
 .flow text { font-family: var(--text); fill: var(--ink); }
 .flow text.t { font-size: 26px; font-weight: 800; }
-.flow text.s { font-size: 19px; fill: var(--ink2); }
-.flow text.v { font-size: 20px; fill: var(--cy); font-weight: 600; }
-.flow text.vm { font-size: 20px; fill: var(--am); font-weight: 600; }
+.flow text.s { font-size: 23px; fill: var(--ink2); }
+.flow text.v { font-size: 23px; fill: var(--cy); font-weight: 600; }
+.flow text.vm { font-size: 23px; fill: var(--am); font-weight: 600; }
 
 /* ---------- interfața prezentatorului ---------- */
 #fx-bars { position: absolute; inset: 0; pointer-events: none; z-index: 50; }
@@ -266,3 +271,27 @@ table.tb tr.hl td { color: var(--ink); background: rgba(56, 214, 255, .07); }
 .rm .slide.on .bg img.kb, .rm .slide.on .sweep, .rm #grain, .rm .slide.on .flow path { animation: none !important; }
 .rm .slide.on .r, .rm .slide.on.div .num, .rm .slide.on .bars .tr i { animation: none !important; opacity: 1; }
 .static .r { opacity: 1; }
+
+/* ---------- creditul modelului 3D și nota despre scară (pe fiecare diapozitiv cu caroseria X290) ---------- */
+.cred { position: absolute; right: 120px; bottom: 22px; z-index: 7; max-width: 1680px; text-align: right; font: 400 20px/1.35 var(--text);
+  color: #b4bec9; text-shadow: 0 1px 10px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.9); pointer-events: none; }
+.cred .sc { color: #ffb07a; }
+.slide.lb .cred { bottom: 30px; }
+.slide.div .cred { bottom: 26px; }
+
+/* ---------- studio: clipurile Blender (960 × 540) în cadru, la rezoluția nativă ---------- */
+.slide.studio { background: radial-gradient(ellipse at 72% 42%, #111a26 0%, #080b10 58%, #05070a 100%); }
+.vpanel { position: absolute; border-radius: 16px; overflow: hidden; background: #05070a;
+  box-shadow: 0 0 0 1px rgba(56,214,255,.16), 0 40px 100px rgba(0,0,0,.6), 0 0 120px rgba(56,214,255,.06); }
+.vpanel img, .vpanel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vpanel video { opacity: 0; transition: opacity .9s ease; }
+.vpanel video.ok { opacity: 1; }
+.vpanel .vcap { position: absolute; left: 16px; bottom: 14px; z-index: 2; padding: 7px 14px; border-radius: 999px; font: 500 18px/1 var(--text);
+  color: var(--ink2); background: rgba(5,7,10,.72); border: 1px solid var(--line); }
+
+/* tabelul cerință cu cerință: rânduri mai strânse */
+table.tb.sc td { padding: 9px 14px; font-size: 23px; }
+table.tb.sc .chip { font-size: 18px; padding: 6px 13px; }
+
+/* linkuri pe fundal închis (creditele) */
+.slide a { color: var(--cy); text-decoration: underline; text-underline-offset: 3px; }
