@@ -1,446 +1,443 @@
-// PILOT A — Actul I · „Drumul și aerul” (F01, rezistențele). lant/STORYBOARD.md, Partea 2.
-// Intră: jetoanele M, S, C_x (prolog). Ies: F_f = 300,4 N și jetonul-funcție F_ra(v) = k·v².
+// PILOT A — Actul I · „Drumul și aerul” (F01, rezistențele). lant/STORYBOARD.md, Partea 2, revizia 3.
+// Pe fir la început: P01, P02. Ies: F_f = 300,4 N și jetonul-funcție F_ra(v) = k·v² → F01.
+// Fără personaj: mașina rulează liber și se oprește (a = −(F_f + k·v²)/M), apoi merge constant și accelerează;
+// săgețile au lungimea forței la scara afișată; formula vine după măsurătoare și se verifică pe rândul de substituție.
 import React from 'react';
 import {LiniiAer} from '../kit/Aer';
-import {Fir} from '../kit/Fir';
-import {Formula, texNr} from '../kit/Formula';
+import {PunctRezultanta, SCARA, ScaraForte} from '../kit/Aparate';
+import {la, profil} from '../kit/Cinematica';
+import {Fir, stareFir} from '../kit/Fir';
+import {Formula, scrie, texNr} from '../kit/Formula';
 import {Grafic, TitluAct} from '../kit/Grafic';
-import {acoperis, Masina, MASINA} from '../kit/Masina';
-import {Cota, Eticheta, Numar, Sageata} from '../kit/Masura';
-import {alearga, impingeMers, mersCuJeton, mers} from '../kit/rig/miscare';
-import {POZE} from '../kit/rig/poze';
-import {amesteca, P2, Poza} from '../kit/rig/schelet';
-import {Camera, InLume, Scena} from '../kit/Scena';
-import {H, L, SOL_Y, T} from '../kit/tema';
-import {E, clamp, integreaza, mix, pista, prog, vizibil} from '../kit/timp';
-import {actor, apropie, asezare, cuMaini, D, efort, JetonLume, maini, OM_H, OmuletDin, peAcoperis, PPM, ro, Stare, zbor} from './comun';
-
-export const AER_DURATA = 2575;
+import {Masina, MASINA, xRezultanta} from '../kit/Masina';
+import {Cota, Linie, Sageata, Text} from '../kit/Masura';
+import {CAM0, Camera, InLume, laEcran, Scena} from '../kit/Scena';
+import {H, L, SOL_Y, SUB_SOL, T, W} from '../kit/tema';
+import {E, clamp, mix, prog, vizibil} from '../kit/timp';
+import {D, FIR_INITIAL, JET, latimeTex as latime, PlanCadru, registruText, ro, SageataPlan, tintaTermen} from './comun';
 
 // ——— date (numai din date.json) ———
 const M = D.vehicul.M;
 const Ff = D.tractiune.Ff;
 const k = D.aer.k_aer;
-const vmax = D.vehicul.vmax; // m/s
+const vmax = D.vehicul.vmax;
+const vmaxKmh = D.vehicul.vmax_kmh;
 const v50 = D.aer.v50_kmh / 3.6;
 const v100 = D.aer.v100_kmh / 3.6;
 const R = D.constante.r;
+const FFATA = D.pilot.f_fata;
 const C = D.constante;
 const V = D.vehicul;
 
-// ——— așezarea lumii ———
-const X0 = 980; // capătul din spate al mașinii
-const xRF = X0 + MASINA.xFata * PPM; // pata de contact a roții din față
-const BOT: P2 = [X0 + MASINA.lungime * PPM + 6, SOL_Y - 0.8 * PPM];
-const ACOP: P2 = [X0 + 2.3 * PPM, SOL_Y - acoperis(2.3) * PPM]; // unde stă omulețul pe acoperiș
-const S1 = (0.4 * H) / 1000; // px/N (rularea și aerul la viteze mici)
-const S2 = (0.06 * H) / 1000; // px/N (spre v_max)
+// ——— constante de punere în scenă (niciodată text) ———
+const V0 = 4 / 3.6; // viteza de plecare a rulării libere: oprire în ≈ 8,7 s
+const A_TRECERE = 4.5; // m/s², accelerația de vârf 50 → 100 km/h (sub aderenta.a)
+const PPM1 = 84; // cadrul larg: mașina ≈ 22 % W
+const PPM2 = 150; // urmărire: mașina ≈ 40 % W
+const Y_ROAD = SOL_Y - 0.006 * H; // forțele drumului: chiar deasupra liniei solului
 
-// ——— viteza mașinii (m/s) pe cadre și drumul parcurs ———
-const vMas = (f: number) =>
-	pista(f, [
-		[640, 0],
-		[720, 1.0, E.in],
-		[1110, 1.0],
-		[1200, 3.0, E.in],
-		[1480, v50, E.inOut],
-		[1650, v50],
-		[1740, v100, E.inOut],
-		[1990, v100],
-		[2110, vmax, E.inOut],
-		[2170, vmax],
-		[2290, 0, E.inOut],
-	]);
-const sMas = integreaza(vMas, AER_DURATA);
-const scala = (f: number) => mix(S1, S2, prog(f, 2000, 2032, E.inOut));
+// ——— cronologia (cadre) ———
+const P1 = profil(1400, V0, [{tip: 'const', pana: 60}, {tip: 'rulare', M, Ff, k}]);
+export const OPRIRE = P1.oprire; // cadrul în care mașina stă
+const S = OPRIRE;
+const A3 = S + 40;
+const A = S + 120; // formula rulării
+const C5 = A + 360; // condensarea în jeton
+const K1 = C5 + 85; // tăietura spre urmărire
+const T_ACC = K1 + 150;
+const K2 = K1 + 500; // tăietura spre grafic
+export const AER_DURATA = K2 + 785;
+const P2 = profil(AER_DURATA, v50, [{tip: 'const', pana: T_ACC}, {tip: 'trecere', vFinal: v100, aVarf: A_TRECERE}]);
+const F100 = Math.ceil(P2.cadruLa(v100 - 1e-6)) + 1; // cadrul în care s-a ajuns la 100 km/h
 
-// ——— omulețul ———
-const xIntra = (f: number) =>
-	pista(f, [
-		[20, -80],
-		[155, 460, E.lin],
-		[185, 515, E.out],
-	]);
-const xSpreMas = (f: number) =>
-	pista(f, [
-		[300, 515],
-		[410, 1140, E.inOut],
-	]);
-const xSpate = (f: number) =>
-	pista(f, [
-		[500, 1140],
-		[585, 880, E.inOut],
-	]);
-const MANA_SPATE: P2 = [X0 + MASINA.contactSpate[0] * PPM - 5, SOL_Y - MASINA.contactSpate[1] * PPM];
-const MANA_SPATE_B: P2 = [MANA_SPATE[0] - 2, MANA_SPATE[1] + 6];
-// punctul de sprijin la împingere: umărul la 0,86 din brațul întins față de palme (palmele ating tabla)
-const xImp = apropie(POZE.impinge, MANA_SPATE, SOL_Y, 1);
-const JETON_ACOP: P2 = [X0 + 2.45 * PPM, SOL_Y - 1.445 * PPM - 13];
+// ——— cadrul 1: rularea liberă (fix, larg) ———
+const X_OPRIRE = 0.4 * W; // spatele mașinii când stă
+const spate1 = (f: number) => X_OPRIRE - (la(P1.x, S) - la(P1.x, f)) * PPM1;
+const xR1 = (f: number) => spate1(f) + xRezultanta(FFATA) * PPM1;
+const cam1 = (f: number): Camera => {
+	const p = prog(f, A3, A3 + 75, E.camera);
+	return {x: mix(960, 1000, p), y: mix(540, 600, p), z: mix(1, 1.15, p)};
+};
+const FORM1: [number, number] = [0.66 * W, SOL_Y - 0.25 * H];
+const ROW1: [number, number] = [FORM1[0] + 2.43 * T.formula, FORM1[1] + 0.062 * H];
+const SCARA1: [number, number] = [0.15 * W, SOL_Y - 0.05 * H];
+const R1 = [texNr(C.mu_f, 3), '\\cdot', texNr(V.M, 1), '\\cdot', texNr(C.g, 2), '=', `${texNr(Ff, 1)}\\,\\mathrm{N}`];
 
-const cuPriveste = (p: Poza, cap: number): Poza => ({...p, cap});
-const segSpreMas = (f: number): Stare => ({poza: mersCuJeton((xSpreMas(f) - 515) / OM_H + 0.3), gx: xSpreMas(f), gy: SOL_Y, dir: 1});
+// ——— cadrul 2: urmărire la 50, apoi 100 km/h ———
+const spate2 = (f: number) => 0.42 * W - (MASINA.lungime / 2) * PPM2 + 7 * la(P2.a, f); // camera rămâne puțin în urmă la accelerare
+const xR2 = (f: number) => spate2(f) + xRezultanta(FFATA) * PPM2;
+const botAer = (f: number): [number, number] => [spate2(f) + MASINA.presiune[0] * PPM2, SOL_Y - MASINA.presiune[1] * PPM2];
+const SCARA2: [number, number] = [0.03 * W, SOL_Y - 0.05 * H];
 
-export const om = actor(
-	[
-		[0, (f) => ({poza: mersCuJeton((xIntra(f) + 80) / OM_H), gx: xIntra(f), gy: SOL_Y, dir: 1})],
-		[183, (f) => ({poza: cuPriveste(POZE.caraJeton, pista(f, [[205, 0], [222, 11]])), gx: 515, gy: SOL_Y, dir: 1})],
-		[300, (f) => segSpreMas(f)],
-		[
-			412,
-			(f) => {
-				const s: Stare = {poza: POZE.sta, gx: 1140, gy: SOL_Y, dir: 1};
-				const j = jetonM(f);
-				const pus = prog(f, 450, 476, E.inOut);
-				const p = cuMaini({...POZE.sta, cap: -10, tr: -2}, asezare(s), [j[0] - 6, j[1] + 10], [j[0] + 6, j[1] + 12]);
-				return {...s, poza: amesteca(p, {...POZE.priveste, cap: -4}, pus)};
-			},
-		],
-		[500, (f) => ({poza: mers((1140 - xSpate(f)) / OM_H), gx: xSpate(f), gy: SOL_Y, dir: -1})],
-		// se întoarce spre mașină, își mută greutatea înapoi (anticipare), apoi pune palmele și împinge
-		[586, (f) => ({poza: {...POZE.sta, cap: pista(f, [[586, 0], [600, 8]])}, gx: 880, gy: SOL_Y, dir: 1})],
-		[
-			602,
-			(f) => {
-				const gx = mix(880, xImp, prog(f, 602, 622, E.inOut));
-				const s: Stare = {poza: POZE.sta, gx, gy: SOL_Y, dir: 1};
-				// 602–612: greutatea înapoi, brațele se ridică; 612–626: se lasă în față, palmele pe tablă
-				const inapoi = {...POZE.pasInapoi, mAx: 0.2, mAy: -0.12, mBx: 0.18, mBy: -0.13};
-				const ant = cuMaini(POZE.impingeAnticipare, asezare(s), MANA_SPATE, MANA_SPATE_B);
-				const imp = cuMaini(efort(impingeMers((sMas(f) * PPM) / OM_H), f, 660, 0.6), asezare(s), MANA_SPATE, MANA_SPATE_B);
-				const p = f < 612 ? amesteca(POZE.sta, inapoi, prog(f, 602, 612, E.inOut)) : f < 640 ? amesteca(inapoi, ant, prog(f, 612, 628, E.efort)) : amesteca(ant, imp, prog(f, 640, 656, E.efort));
-				return {...s, poza: p};
-			},
-		],
-		[
-			1110,
-			(f) => {
-				const extra = pista(f, [
-					[1110, 0],
-					[1170, 30, E.inOut],
-				]);
-				const gx = xImp + extra;
-				return {poza: alearga((sMas(f) * PPM + extra) / OM_H), gx, gy: SOL_Y, dir: 1};
-			},
-		],
-		[1166, () => ({poza: POZE.ghemuireSalt, gx: xImp + 30, gy: SOL_Y, dir: 1})],
-		[
-			1178,
-			(f) => {
-				const t = prog(f, 1178, 1198, E.lin);
-				const gx = mix(xImp + 30, ACOP[0], E.inOut(t));
-				const gy = mix(SOL_Y, ACOP[1], t) - Math.sin(Math.PI * t) * 70;
-				return {poza: POZE.inAer, gx, gy, dir: 1};
-			},
-		],
-		[1198, () => ({poza: POZE.aterizare, gx: ACOP[0], gy: ACOP[1], dir: 1})],
-		// pe acoperiș: poza este o funcție de forța aerului F_ra = k·v² (nu de timp): v² se simte
-		[
-			1212,
-			(f) =>
-				peAcoperis(
-					k * vMas(f) * vMas(f),
-					f,
-					X0,
-					2.3,
-					1,
-					pista(f, [
-						[1850, 0],
-						[1872, 16],
-						[1905, 16],
-						[1925, 0],
-					]),
-				),
-		],
-		[2200, (f) => ({poza: {...POZE.gandeste, cap: pista(f, [[2200, 4], [2230, 14]])}, gx: ACOP[0], gy: ACOP[1], dir: -1})],
-		// scoate S și C_x din buzunar (2228–2240), apoi arată spre rândul cu numere (2300–2350)
-		[2226, () => ({poza: {...POZE.sta, mAx: 0.06, mAy: -0.26, cap: 6}, gx: ACOP[0], gy: ACOP[1], dir: -1})],
-		[2246, () => ({poza: {...POZE.arata, mAy: 0.06, cap: 8}, gx: ACOP[0], gy: ACOP[1], dir: -1})],
-		[2268, (f) => ({poza: {...POZE.gandeste, cap: pista(f, [[2268, 6], [2300, 14]])}, gx: ACOP[0], gy: ACOP[1], dir: -1})],
-		[2300, () => ({poza: {...POZE.arata, mAy: -0.02, cap: 10}, gx: ACOP[0], gy: ACOP[1], dir: -1})],
-		[2352, () => ({poza: {...POZE.priveste, cap: 12}, gx: ACOP[0], gy: ACOP[1], dir: -1})],
-		[2402, () => ({poza: POZE.ghemuireSalt, gx: ACOP[0], gy: ACOP[1], dir: 1})],
-		[
-			2416,
-			(f) => {
-				const t = prog(f, 2416, 2442, E.lin);
-				const gx = mix(ACOP[0], 1520, E.inOut(t));
-				const gy = mix(ACOP[1], SOL_Y, t * t) - Math.sin(Math.PI * t) * 40;
-				return {poza: POZE.inAer, gx, gy, dir: 1};
-			},
-		],
-		[2442, () => ({poza: POZE.aterizare, gx: 1520, gy: SOL_Y, dir: 1})],
-		[2458, () => ({poza: POZE.caraJeton, gx: 1520, gy: SOL_Y, dir: 1})],
-		[2484, (f) => ({poza: mersCuJeton(((f - 2484) * 4.2) / OM_H), gx: 1520 + (f - 2484) * 4.2, gy: SOL_Y, dir: 1})],
-	],
-	9,
-);
+// ——— cadrul 3: graficul v–F (pe negru) ———
+const GR = {x: 0.16 * W, y: 0.8 * H, l: 0.56 * W, h: 0.4 * H};
+const scaraGr = (f: number) => mix(SCARA.mica, SCARA.medie, prog(f, K2 + 150, K2 + 180, E.inOut));
+const panaGr = (f: number) => {
+	const u100 = D.aer.v100_kmh / vmaxKmh;
+	if (f < K2 + 135) return u100 * prog(f, K2 + 95, K2 + 135, E.inOut);
+	return u100 + (1 - u100) * prog(f, K2 + 185, K2 + 305, E.lin);
+};
+const FORM3: [number, number] = [0.2 * W, 0.22 * H];
+const ROW3: [number, number] = [FORM3[0], FORM3[1] + 0.065 * H];
+const R3 = ['k', '=', '\\tfrac{1}{2}', '\\cdot', texNr(C.rho, 3), '\\cdot', texNr(V.S, 2), '\\cdot', texNr(V.Cx, 4), '=', `${texNr(k, 3)}\\,\\mathrm{N{\\cdot}s^2/m^2}`];
+const capatGr = (f: number): [number, number] => [GR.x + GR.l, GR.y - D.aer.Fra_vmax * scaraGr(f)];
 
-// ——— jetonul M: cărat, pus pe acoperiș, apoi alunecă în formulă ———
-const FORM_F: P2 = [xRF - 65, SOL_Y + 104]; // formula rulării, pe sol (cerneală)
-const SLOT_M: P2 = [FORM_F[0] + 52, FORM_F[1]];
-function jetonM(f: number): P2 {
-	if (f < 420) return maini(segSpreMas(Math.min(f, 411)));
-	if (f < 800) return zbor(f, 420, 452, maini(segSpreMas(411)), JETON_ACOP, 26);
-	return zbor(f, 800, 832, JETON_ACOP, SLOT_M, 40);
-}
+export const camera = (f: number): Camera => (f < K1 ? cam1(f) : CAM0);
 
-// ——— camera ———
-export const camera = (f: number): Camera => {
-	const z = pista(f, [
-		[300, 1],
-		[420, 1.15, E.camera],
-		[1995, 1.15],
-		[2110, 0.85, E.camera],
-		[2160, 0.85],
-		[2230, 1.0, E.camera],
-	]);
-	const x = pista(f, [
-		[300, 960],
-		[420, 1080, E.camera],
-		[1995, 1080],
-		[2110, 1000, E.camera],
-		[2160, 1000],
-		[2230, 860, E.camera],
-	]);
-	const y = pista(f, [
-		[300, 540],
-		[420, 600, E.camera],
-		[1995, 600],
-		[2110, 560, E.camera],
-		[2160, 560],
-		[2230, 520, E.camera],
-	]);
-	return {x, y, z};
+// ——— textele (≤ 4 deodată; registrul servește și verificării) ———
+const TX = registruText({
+	titlu: [12, 57, 12, 12],
+	rulare: [105, A - 10],
+	nr300: [S + 50, A + 300, 10, 1],
+	scara1: [S + 85, C5 + 60],
+	formF: [A, C5, 10, 12],
+	randF: [A + 140, C5, 10, 12],
+	scara2: [K1 + 9, K2 - 12, 8, 8],
+	aer: [K1 + 50, K2 - 12, 10, 8],
+	v50: [K1 + 85, K1 + 300],
+	x4: [K1 + 340, K1 + 400],
+	v100: [K1 + 430, K2 - 12, 10, 8],
+	rulare2: [K1 + 445, K2 - 12, 10, 8],
+	axe: [K2 + 20, K2 + 750, 10, 15],
+	scara3: [K2 + 15, K2 + 365],
+	capat: [K2 + 310, K2 + 365],
+	formRa: [K2 + 375, K2 + 680],
+	randRa: [K2 + 495, K2 + 680],
+});
+
+// ——— jetoanele ———
+const tinta = (cam: Camera, row: [number, number], termeni: string[], i: number) => tintaTermen(cam, row[0], row[1], termeni, i, T.substitutie);
+const EV = [
+	{tip: 'ridicare' as const, j: 'muf', f: A + 145, spre: tinta(cam1(A), ROW1, R1, 0), final: 'deschide' as const},
+	{tip: 'ridicare' as const, j: 'M', f: A + 188, spre: tinta(cam1(A), ROW1, R1, 2), final: 'deschide' as const},
+	{tip: 'ridicare' as const, j: 'g', f: A + 231, spre: tinta(cam1(A), ROW1, R1, 4), final: 'deschide' as const},
+	{tip: 'nastere' as const, j: 'Ff', f: C5 + 8, la: laEcran(cam1(C5), xR1(S) - (Ff * SCARA.mica) / 2, SUB_SOL + 0.03 * H), coboara: C5 + 56},
+	{tip: 'ridicare' as const, j: 'rho', f: K2 + 500, spre: tinta(CAM0, ROW3, R3, 4), final: 'deschide' as const},
+	{tip: 'ridicare' as const, j: 'S', f: K2 + 543, spre: tinta(CAM0, ROW3, R3, 6), final: 'deschide' as const},
+	{tip: 'ridicare' as const, j: 'Cx', f: K2 + 586, spre: tinta(CAM0, ROW3, R3, 8), final: 'deschide' as const},
+	{tip: 'nastere' as const, j: 'Fra', f: K2 + 688, la: [GR.x + GR.l + 0.02 * H, GR.y - D.aer.Fra_vmax * SCARA.medie - 0.06 * H] as [number, number], coboara: K2 + 736},
+];
+const fir = (f: number) => stareFir(f, JET, FIR_INITIAL.I, EV);
+
+const negru = (f: number) => {
+	if (f < 84) return 1 - prog(f, 66, 84);
+	const cut = (kk: number) => (f < kk ? prog(f, kk - 6, kk) : 1 - prog(f, kk + 8, kk + 14));
+	if (f > K1 - 10 && f < K1 + 20) return cut(K1);
+	if (f > K2 - 10 && f < K2 + 20) return cut(K2);
+	return prog(f, AER_DURATA - 16, AER_DURATA - 4);
 };
 
-// ——— graficul F(v) ———
-const GR = {x: 430, y: 600, l: 340, h: 250};
-const uEgal = D.pilot.v_egal_kmh / D.vehicul.vmax_kmh;
-const FORM_RA: P2 = [GR.x + GR.l * 0.62, GR.y - GR.h - 124];
+// ——— starea forțelor ———
+const sageti = (f: number): (SageataPlan & {x1: number; y1: number; x2: number; y2: number; p: number; o: number; fel?: 'punctat'})[] => {
+	const out: (SageataPlan & {x1: number; y1: number; x2: number; y2: number; p: number; o: number; fel?: 'punctat'})[] = [];
+	if (f < K1) {
+		const rul = la(P1.v, f) > 0;
+		const oR = f < S ? vizibil(f, 84, Infinity, 1, 1) : 1 - prog(f, S, S + 6);
+		const p = prog(f, 84, 102, E.out);
+		const x = xR1(f);
+		const Lr = Ff * SCARA.mica;
+		if (oR > 0.001) out.push({id: 'rulare', F: Ff, scara: SCARA.mica, L: Lr * p, creste: p < 1, x1: x, y1: Y_ROAD, x2: x - Lr, y2: Y_ROAD, p, o: rul ? oR : 1 - prog(f, S, S + 6)});
+		const oG = vizibil(f, A3, C5 + 60, 12, 12);
+		if (oG > 0.001) out.push({id: 'rulareFixata', F: Ff, scara: SCARA.mica, L: Lr, x1: x, y1: Y_ROAD, x2: x - Lr, y2: Y_ROAD, p: 1, o: oG, fel: 'punctat'});
+	} else if (f < K2) {
+		const v = la(P2.v, f);
+		const Fa = k * v * v;
+		const [bx, by] = botAer(f);
+		const pA = prog(f, K1 + 30, K1 + 48, E.out);
+		out.push({id: 'aer', F: Fa, scara: SCARA.mica, L: Fa * SCARA.mica * pA, creste: pA < 1, x1: bx + Fa * SCARA.mica, y1: by, x2: bx, y2: by, p: pA, o: 1 - prog(f, K2 - 12, K2 - 4)});
+		const x = xR2(f);
+		out.push({id: 'rulare', F: Ff, scara: SCARA.mica, L: Ff * SCARA.mica, x1: x, y1: Y_ROAD, x2: x - Ff * SCARA.mica, y2: Y_ROAD, p: 1, o: 1 - prog(f, K2 - 12, K2 - 4)});
+	}
+	return out;
+};
 
-export const negruAer = (f: number) => (f < 70 ? 1 - prog(f, 40, 70, E.inOut) : prog(f, 2545, 2570, E.inOut));
+/** Ce spune scena despre un cadru (pentru scripts/verifica_miscare.mjs). */
+export const planAer = (f: number): PlanCadru => {
+	const st = fir(f);
+	const cam = camera(f);
+	const obiecte: Record<string, number> = {};
+	const masini: NonNullable<PlanCadru['masini']> = [];
+	if (f >= 60 && f < K1 - 8) {
+		obiecte.masina = laEcran(cam, spate1(f), SOL_Y)[0];
+		masini.push({id: 'rulare', x: la(P1.x, f), v: la(P1.v, f), a: la(P1.a, f), unghi: la(P1.x, f) / R, r: R, aMax: D.aderenta.a});
+	} else if (f >= K1 + 9 && f < K2 - 8) {
+		obiecte.masina = spate2(f);
+		masini.push({id: 'urmarire', x: la(P2.x, f), v: la(P2.v, f), a: la(P2.a, f), unghi: la(P2.x, f) / R, r: R, aMax: D.aderenta.a});
+	}
+	for (const z of st.zboruri) {
+		obiecte[`${z.cheie}x`] = z.x;
+		obiecte[`${z.cheie}y`] = z.y;
+	}
+	return {
+		texte: TX.vizibile(f),
+		jetoaneDepline: st.deplineVizibile,
+		jetoaneInMiscare: st.inMiscare,
+		sageti: sageti(f).filter((s) => s.o > 0.5).map(({id, F, scara, L, creste}) => ({id, F, scara, L, creste})),
+		obiecte,
+		masini,
+		taietura: negru(f) > 0.5,
+	};
+};
+
+const Sag: React.FC<{s: ReturnType<typeof sageti>[number]}> = ({s}) => <Sageata x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} p={s.p} o={s.o} culoare={s.fel ? L.linie2 : L.linie} punctat={s.fel === 'punctat'} />;
 
 export const ActAer: React.FC<{f: number}> = ({f}) => {
 	const cam = camera(f);
-	const v = vMas(f);
-	const s = sMas(f);
-	const sc = scala(f);
-	const st = om(f);
+	const st = fir(f);
+	const o = (id: Parameters<typeof TX.o>[0]) => TX.o(id, f);
+	const sg = sageti(f);
+	const firEl = (
+		<Fir
+			stare={st}
+			defs={JET}
+			curent={f < K2 + 760 ? 'F01' : undefined}
+			stari={f >= K2 + 760 ? {F01: 'jumatate'} : {}}
+		/>
+	);
+	const titlu = <TitluAct titlu="Actul I · Drumul și aerul" oTitlu={o('titlu')} />;
 
-	// săgeata AER (din bot, spre spate) — crește cu v²
-	const Fra = k * v * v;
-	const oAer = vizibil(f, 1300, 2290, 15, 20);
-	const lAer = Fra * sc;
-	// săgeata RULARE (pe sol, în cerneală, la roata din față): identică la orice viteză
-	const oRul = vizibil(f, 636, 2300, 18, 20);
-	const pRul = prog(f, 636, 654, E.out);
-	const lRul = Ff * sc;
-	const yRul = SOL_Y + 16;
+	// ——— cadrul 1 ———
+	if (f < K1) {
+		const sp = spate1(f);
+		const xr = xR1(f);
+		const Lr = Ff * SCARA.mica;
+		const v = la(P1.v, f);
+		const xS = la(P1.x, f);
+		const oCota = vizibil(f, S + 50, C5 + 60, 12, 12);
+		// numărul măsurat alunecă în locul rezultatului din rândul de substituție (măsurat = calculat)
+		const yNr = SUB_SOL + 0.03 * H;
+		const tAl = prog(f, A + 275, A + 303, E.obiect);
+		const pre = R1.slice(0, 6).reduce((a, t) => a + latime(t), 0) * T.substitutie;
+		const xNr = mix(xr - Lr / 2, ROW1[0] + pre, tAl);
+		const yN = mix(yNr, ROW1[1], tAl) - Math.sin(Math.PI * tAl) * 0.05 * H;
+		const randTermeni = scrie(f, [
+			[R1[0], A + 177, 'ord', A + 140],
+			[R1[1], A + 140, 'bin'],
+			[R1[2], A + 220, 'ord', A + 140],
+			[R1[3], A + 140, 'bin'],
+			[R1[4], A + 263, 'ord', A + 140],
+			[R1[5], A + 275, 'rel'],
+			[R1[6], A + 301, 'ord', A + 275],
+		]);
+		return (
+			<Scena
+				cam={cam}
+				drum={{ppm: PPM1, origine: 0, deriva: 0, v: 0}}
+				negru={negru(f)}
+				lume={
+					<>
+						<ScaraForte x={SCARA1[0]} y={SCARA1[1]} pxN={SCARA.mica} kN={1} o={o('scara1')} />
+						<PunctRezultanta x={xr} y={SOL_Y} xSpate={sp + MASINA.xSpate * PPM1} xFata={sp + MASINA.xFata * PPM1} o={Math.max(...sg.map((s) => s.o), 0) * 0.9} />
+						<Masina x0={sp} y0={SOL_Y} ppm={PPM1} unghi={xS / R} v={v} r={R} sarcinaFata={FFATA} />
+						{sg.map((s) => (
+							<Sag key={s.id} s={s} />
+						))}
+						{/* cota săgeții, sub sol, pe negru: linii de proiecție + cotă + număr */}
+						<Linie x1={xr} y1={Y_ROAD + 6} x2={xr} y2={SUB_SOL + 8} culoare={L.linie3} dash="3 4" o={oCota} p={prog(f, S + 45, S + 60)} />
+						<Linie x1={xr - Lr} y1={Y_ROAD + 6} x2={xr - Lr} y2={SUB_SOL + 8} culoare={L.linie3} dash="3 4" o={oCota} p={prog(f, S + 45, S + 60)} />
+						<Cota x1={xr - Lr} y1={SUB_SOL} x2={xr} y2={SUB_SOL} o={oCota} p={prog(f, S + 52, S + 66)} />
+						<Text x={xNr} y={yN} ancora={tAl > 0 ? 'start' : 'middle'} o={o('nr300')} unitate="N">
+							{ro(Ff, 1)}
+						</Text>
+						<Text x={f < S ? xr - Lr / 2 : xr - Lr - 14} y={f < S ? SUB_SOL : SUB_SOL} ancora={f < S ? 'middle' : 'end'} vers o={o('rulare')}>
+							rulare
+						</Text>
+					</>
+				}
+				html={
+					<>
+						<InLume x={FORM1[0]} y={FORM1[1]} ax={0} o={o('formF')}>
+							<Formula
+								termeni={scrie(f, [
+									['F_f', A, 'ord'],
+									['=', A, 'rel'],
+									['\\mu_f', A + 35, 'ord'],
+									['\\cdot', A + 70, 'bin'],
+									['M', A + 70, 'ord'],
+									['\\cdot', A + 105, 'bin'],
+									['g', A + 105, 'ord'],
+								])}
+							/>
+						</InLume>
+						<InLume x={ROW1[0]} y={ROW1[1]} ax={0} o={o('randF')}>
+							<Formula termeni={randTermeni} marime={T.substitutie} />
+						</InLume>
+					</>
+				}
+				ecran={firEl}
+				deasupra={titlu}
+			/>
+		);
+	}
 
-	// formula rulării, termen cu termen; condensată la 1160
-	const cond = prog(f, 1160, 1180, E.inOut);
-	const oFormF = vizibil(f, 730, 1160, 10, 18) * (f > 990 ? mix(1, 0.4, prog(f, 990, 1005)) : 1);
-	const termF = [
-		{tex: 'F_f', o: prog(f, 730, 740, E.iese)},
-		{tex: '=', tip: 'rel' as const, o: prog(f, 730, 740, E.iese)},
-		{tex: '\\mu_f', o: prog(f, 770, 780, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 770, 780, E.iese)},
-		{tex: 'M', o: prog(f, 826, 836, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 826, 836, E.iese)},
-		{tex: 'g', o: prog(f, 875, 885, E.iese)},
-	];
-	const oNrF = vizibil(f, 990, 1160, 10, 18);
-	// rândul substituit (aceeași convenție ca în actul III): valorile intră sub simboluri, apoi rezultatul
-	const termF2 = [
-		{tex: texNr(C.mu_f, 3), o: prog(f, 990, 1000, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 1000, 1010, E.iese)},
-		{tex: texNr(V.M, 1), o: prog(f, 1000, 1010, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 1010, 1020, E.iese)},
-		{tex: texNr(C.g, 2), o: prog(f, 1010, 1020, E.iese)},
-		{tex: '=', tip: 'rel' as const, o: prog(f, 1034, 1044, E.iese)},
-		{tex: `${texNr(Ff, 1)}\\,\\mathrm{N}`, o: prog(f, 1034, 1044, E.iese)},
-	];
-	const jetF: P2 = f < 1185 ? [FORM_F[0], FORM_F[1] - 24] : zbor(f, 1185, 1215, [FORM_F[0], FORM_F[1] - 24], articulatiiPelvis(om(1215)), 50);
+	// ——— cadrul 2 ———
+	if (f < K2) {
+		const sp = spate2(f);
+		const v = la(P2.v, f);
+		const xS = la(P2.x, f);
+		const xr = xR2(f);
+		const [bx, by] = botAer(f);
+		const Fa = k * v * v;
+		const L50 = k * v50 * v50 * SCARA.mica;
+		const L100 = k * v100 * v100 * SCARA.mica;
+		const oGh = vizibil(f, T_ACC, K1 + 400, 12, 12);
+		const nCop = f < F100 + 16 ? 0 : 1 + Math.floor(clamp((f - (F100 + 16)) / 8, 0, 3));
+		const yGh = by + 0.014 * H;
+		const tCmp = prog(f, K1 + 400, K1 + 424, E.obiect);
+		const oCmp = vizibil(f, K1 + 400, K2 - 12, 6, 8);
+		const xTxt = bx + Fa * SCARA.mica + 0.014 * H;
+		const fOut = 1 - prog(f, K2 - 12, K2 - 4);
+		return (
+			<Scena
+				cam={cam}
+				drum={{ppm: PPM2, origine: 0, deriva: xS, v}}
+				negru={negru(f)}
+				lume={
+					<>
+						<ScaraForte x={SCARA2[0]} y={SCARA2[1]} pxN={SCARA.mica} kN={1} o={o('scara2')} />
+						<LiniiAer x0={sp} y0={SOL_Y} ppm={PPM2} derulare={xS} v={v} q={(v * v) / (vmax * vmax)} o={fOut} />
+						<PunctRezultanta x={xr} y={SOL_Y} xSpate={sp + MASINA.xSpate * PPM2} xFata={sp + MASINA.xFata * PPM2} o={0.9 * fOut} />
+						<Masina x0={sp} y0={SOL_Y} ppm={PPM2} unghi={xS / R} v={v} r={R} sarcinaFata={FFATA} tangaj={(0.8 * la(P2.a, f)) / D.aderenta.a} />
+						{sg.map((s) => (
+							<Sag key={s.id} s={s} />
+						))}
+						{/* fantoma săgeții de la 50 km/h; la 100 km/h se copiază de 4 ori cap la coadă */}
+						<Sageata x1={bx + L50} y1={yGh} x2={bx} y2={yGh} fantoma o={oGh * (nCop > 0 ? 0 : 1)} />
+						{Array.from({length: nCop}).map((_, i) => (
+							<Sageata key={i} x1={bx + (i + 1) * L50} y1={yGh} x2={bx + i * L50} y2={yGh} fantoma o={oGh} />
+						))}
+						{/* comparația: o copie a săgeții AER coboară lângă RULARE, cu coada în același punct */}
+						<Sageata
+							x1={mix(bx + L100, xr, tCmp)}
+							y1={mix(by, Y_ROAD - 0.014 * H, tCmp)}
+							x2={mix(bx, xr - L100, tCmp)}
+							y2={mix(by, Y_ROAD - 0.014 * H, tCmp)}
+							fantoma
+							o={oCmp}
+						/>
+						<Linie x1={xr - L100} y1={Y_ROAD - 0.03 * H} x2={xr - L100} y2={Y_ROAD + 4} culoare={L.linie3} dash="2 3" o={oCmp * prog(f, K1 + 426, K1 + 440)} />
+						<Linie x1={xr - Ff * SCARA.mica} y1={Y_ROAD - 0.03 * H} x2={xr - Ff * SCARA.mica} y2={Y_ROAD + 4} culoare={L.linie3} dash="2 3" o={oCmp * prog(f, K1 + 426, K1 + 440)} />
+						<Text x={xTxt} y={by} vers o={o('aer')}>
+							aer
+						</Text>
+						<Text x={xTxt} y={by + 0.034 * H} o={o('v50')} unitate="N">
+							{`${ro(D.aer.v50_kmh, 0)} km/h · ${ro(D.aer.Fra_50, 1)}`}
+						</Text>
+						<Text x={xTxt} y={by + 0.034 * H} o={o('x4')}>
+							{`× ${ro(D.aer.raport_100_50, 0)}`}
+						</Text>
+						<Text x={xTxt} y={by + 0.034 * H} o={o('v100')} unitate="N">
+							{`${ro(D.aer.v100_kmh, 0)} km/h · ${ro(D.aer.Fra_100, 1)}`}
+						</Text>
+						<Text x={xr - (Ff * SCARA.mica) / 2} y={SUB_SOL} ancora="middle" vers o={o('rulare2')}>
+							{`rulare · ${ro(Ff, 1)} N`}
+						</Text>
+					</>
+				}
+				ecran={firEl}
+			/>
+		);
+	}
 
-	// fantome și comparații
-	const oGh50 = vizibil(f, 1650, 1845, 12, 15);
-	const nGh = 1 + Math.floor(clamp((f - 1760) / 12, 0, 3));
-	const cop = prog(f, 1862, 1900, E.obiect);
-	const oCop = vizibil(f, 1860, 1965, 8, 18);
-	const yAer = BOT[1];
-
-	// graficul
-	const oGr = vizibil(f, 1995, 2440, 20, 25);
-	const pana = f < 2170 ? clamp(v / vmax) : 1;
-	const oRef = vizibil(f, 1992, 2048, 10, 14);
-
-	// formula aerului lângă grafic, construită pornind de la ce s-a văzut: v², ½·ρ, S·C_x, F_ra =
-	// întâi se strâng formula și rândul cu numere, apoi apare jetonul (fără suprapunere)
-	const condRa = prog(f, 2386, 2402, E.inOut);
-	const aparRa = prog(f, 2400, 2416, E.iese);
-	const termRa = [
-		{tex: 'F_{ra}', o: prog(f, 2275, 2285, E.iese)},
-		{tex: '=', tip: 'rel' as const, o: prog(f, 2275, 2285, E.iese)},
-		{tex: '\\tfrac{1}{2}', o: prog(f, 2205, 2215, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 2205, 2215, E.iese)},
-		{tex: '\\rho', o: prog(f, 2205, 2215, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 2250, 2260, E.iese)},
-		{tex: 'S', o: prog(f, 2252, 2262, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 2250, 2260, E.iese)},
-		{tex: 'C_x', o: prog(f, 2256, 2266, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 2175, 2185, E.iese)},
-		{tex: 'v^2', o: prog(f, 2175, 2185, E.iese)},
-	];
-	const termRa2 = [
-		{tex: 'k', o: prog(f, 2300, 2310, E.iese)},
-		{tex: '=', tip: 'rel' as const, o: prog(f, 2300, 2310, E.iese)},
-		{tex: '\\tfrac{1}{2}', o: prog(f, 2310, 2320, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 2310, 2320, E.iese)},
-		{tex: texNr(C.rho, 3), o: prog(f, 2310, 2320, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 2318, 2328, E.iese)},
-		{tex: texNr(V.S, 2), o: prog(f, 2318, 2328, E.iese)},
-		{tex: '\\cdot', tip: 'bin' as const, o: prog(f, 2326, 2336, E.iese)},
-		{tex: texNr(V.Cx, 4), o: prog(f, 2326, 2336, E.iese)},
-		{tex: '=', tip: 'rel' as const, o: prog(f, 2346, 2356, E.iese)},
-		{tex: `${texNr(k, 3)}\\,\\mathrm{N{\\cdot}s^2/m^2}`, o: prog(f, 2346, 2356, E.iese)},
-	];
-	const jetRa: P2 = f < 2462 ? [FORM_RA[0], FORM_RA[1] + 20] : zbor(f, 2462, 2482, [FORM_RA[0], FORM_RA[1] + 20], maini(om(2482)), 40);
-
-	// negru la început (după titlu) și la sfârșit
-	const negru = negruAer(f);
-	const stariFir = {P01: 'trecut', P02: 'trecut', F01: f < 2500 ? 'curent' : 'jumatate'} as const;
-
+	// ——— cadrul 3: graficul v–F ———
+	const sc = scaraGr(f);
+	const pana = panaGr(f);
+	const oAxe = o('axe');
+	const oCurba = 1 - prog(f, K2 + 690, K2 + 708);
+	const [cx, cy] = capatGr(f);
 	return (
 		<Scena
-			cam={cam}
-			derulare={s * PPM}
-			stalpi={vizibil(f, 1290, 2400, 40, 40) * 0.9}
-			negru={negru}
+			cam={CAM0}
+			sol={false}
+			negru={negru(f)}
 			lume={
 				<>
+					<ScaraVerticala x={GR.x - 0.06 * W} y={GR.y} pxN={sc} o={o('scara3')} />
 					<Grafic
 						x={GR.x}
 						y={GR.y}
 						l={GR.l}
 						h={GR.h}
-						f={(u) => u * u}
+						f={(u) => k * (u * vmax) ** 2 * sc}
 						pana={pana}
-						o={oGr}
-						axe={prog(f, 1995, 2020)}
-						orizontala={{v: Ff / D.aer.Fra_vmax, o: prog(f, 2015, 2035)}}
-						tic={{u: uEgal, o: prog(f, 2035, 2050)}}
+						axe={prog(f, K2 + 10, K2 + 30, E.inOut)}
+						o={oAxe}
+						oCurba={oCurba * (f >= K2 + 95 ? 1 : 0)}
+						orizontala={{y: Ff * sc, o: prog(f, K2 + 35, K2 + 45), p: prog(f, K2 + 35, K2 + 55, E.inOut)}}
+						tic={{u: D.pilot.v_egal_kmh / vmaxKmh, o: prog(f, K2 + 128, K2 + 138)}}
+						puncte={[
+							{u: D.aer.v50_kmh / vmaxKmh, y: D.aer.Fra_50 * sc, o: vizibil(f, K2 + 60, K2 + 700, 8, 10)},
+							{u: D.aer.v100_kmh / vmaxKmh, y: D.aer.Fra_100 * sc, o: vizibil(f, K2 + 75, K2 + 700, 8, 10)},
+						]}
 					/>
-					<LiniiAer x0={X0} y0={SOL_Y} ppm={PPM} derulare={s} v={v} densitate={clamp(v / 30)} o={vizibil(f, 1290, 2300, 30, 30)} />
-					<Masina x0={X0} y0={SOL_Y} ppm={PPM} unghiRoti={s / R} viteza={v} r={R} trasare={prog(f, 185, 215, E.inOut)} />
-					{/* rularea, pe sol */}
-					<Sageata x1={xRF} y1={yRul} x2={xRF - lRul} y2={yRul} p={pRul} o={oRul} culoare={L.cerneala} />
-					<Cota x1={xRF} y1={yRul + 20} x2={xRF - Ff * S1} y2={yRul + 20} p={prog(f, 720, 740)} o={vizibil(f, 720, 1160, 10, 18)} culoare={L.cerneala2} />
-					{/* aerul, din bot */}
-					<Sageata x1={BOT[0]} y1={yAer} x2={BOT[0] - lAer} y2={yAer} o={oAer} />
-					{Array.from({length: nGh}).map((_, i) => (
-						<Sageata key={i} x1={BOT[0] - i * k * v50 * v50 * S1} y1={yAer + 13} x2={BOT[0] - (i + 1) * k * v50 * v50 * S1} y2={yAer + 13} fantoma o={oGh50 * (i === 0 ? 1 : prog(f, 1760 + (i - 1) * 12, 1770 + (i - 1) * 12))} />
-					))}
-					<Sageata
-						x1={mix(BOT[0], xRF, cop)}
-						y1={mix(yAer, SOL_Y - 7, cop)}
-						x2={mix(BOT[0], xRF, cop) - k * v100 * v100 * S1}
-						y2={mix(yAer, SOL_Y - 7, cop)}
-						o={oCop * 0.9}
-						fantoma
-					/>
-					<Cota x1={BOT[0]} y1={yAer - 34} x2={BOT[0] - 1000 * sc} y2={yAer - 34} o={oRef} culoare={L.linie2} />
-					<OmuletDin s={st} o={f < 20 ? 0 : 1} />
+					<Text x={GR.x + GR.l * 1.04 + 14} y={GR.y} o={oAxe} marime={T.eticheta * 1.3} culoare={L.linie2}>
+						v
+					</Text>
+					<Text x={GR.x} y={GR.y - GR.h - 0.025 * H} ancora="middle" o={oAxe} marime={T.eticheta * 1.3} culoare={L.linie2}>
+						F
+					</Text>
+					<Text x={cx + 0.014 * H} y={cy} o={o('capat')} unitate="N">
+						{`${ro(vmaxKmh, 1)} km/h · ${ro(D.aer.Fra_vmax, 1)}`}
+					</Text>
 				</>
 			}
 			html={
 				<>
-					{/* jetoanele cărate la intrare: M deasupra (doar simbolul cât e cărat), dedesubt două cărți încă neîntoarse */}
-					{f < 420 ? <JetonLume p={maini(st)} simbol="M" compact teanc={3} scala={0.6} o={f < 20 ? 0 : 1} /> : null}
-					{f >= 420 && f < 834 ? (
-						<JetonLume p={jetonM(f)} simbol="M" valoare={ro(M, 1)} unitate="kg" compact={f < 452} scala={0.6} o={1 - prog(f, 826, 836)} />
-					) : null}
-					{f >= 420 && f < 495 ? <JetonLume p={zbor(f, 470, 494, maini(om(470)), articulatiiPelvis(om(494)), 10)} teanc={2} scala={mix(0.6, 0.2, prog(f, 470, 494))} minEcran={0} o={1 - prog(f, 484, 495)} /> : null}
-
-					<InLume x={xRF - lRul - 12} y={yRul} ax={1} o={oRul * (1 - prog(f, 1990, 2005))}>
-						<Eticheta culoare={L.cerneala2}>rulare</Eticheta>
-					</InLume>
-					<InLume x={FORM_F[0]} y={FORM_F[1]} o={oFormF * (1 - cond)} scala={1 - 0.3 * cond}>
-						<Formula termeni={termF} culoare={L.cerneala} />
-					</InLume>
-					<InLume x={FORM_F[0]} y={FORM_F[1] + 42} o={oNrF * (1 - cond)} scala={0.82}>
-						<Formula termeni={termF2} culoare={L.cerneala} />
-					</InLume>
-					{f >= 1160 && f < 1222 ? <JetonLume p={jetF} simbol="F_f" valoare={ro(Ff, 1)} unitate="N" id="F01" o={cond * (1 - prog(f, 1206, 1220))} scala={mix(1, 0.2, prog(f, 1185, 1218))} minEcran={mix(0.9, 0, prog(f, 1190, 1218))} /> : null}
-
-					<InLume x={BOT[0] + 14} y={yAer - 14} ax={0} o={oAer * (1 - prog(f, 2140, 2155))}>
-						<Eticheta>aer</Eticheta>
-					</InLume>
-					<InLume x={BOT[0] + 14} y={yAer + 16} ax={0} o={vizibil(f, 1505, 1650, 10, 12)}>
-						<Numar v={`${ro(D.aer.v50_kmh, 0)} km/h · ${ro(D.aer.Fra_50, 1)}`} u="N" />
-					</InLume>
-					<InLume x={BOT[0] + 14} y={yAer + 16} ax={0} o={vizibil(f, 1792, 1840, 10, 12)}>
-						<Numar v={`× ${ro(D.aer.raport_100_50, 0)}`} />
-					</InLume>
-					<InLume x={BOT[0] + 14} y={yAer + 16} ax={0} o={vizibil(f, 1858, 1990, 10, 12)}>
-						<Numar v={`${ro(D.aer.v100_kmh, 0)} km/h · ${ro(D.aer.Fra_100, 1)}`} u="N" />
-					</InLume>
-					<InLume x={BOT[0] + 14} y={yAer - 34} ax={0} o={oRef}>
-						<Numar v="1" u="kN" marime={T.eticheta} culoare={L.linie2} />
-					</InLume>
-					<InLume x={BOT[0] + 14} y={yAer + 16} ax={0} o={vizibil(f, 2112, 2200, 10, 14)}>
-						<Numar v={`${ro(D.vehicul.vmax_kmh, 1)} km/h · ${ro(D.aer.Fra_vmax, 1)}`} u="N" />
-					</InLume>
-
-					{/* axele graficului: doar v și F */}
-					<InLume x={GR.x + GR.l * 1.04 + 10} y={GR.y} ax={0} o={oGr * prog(f, 2010, 2025)}>
-						<Formula termeni={[{tex: 'v'}]} marime={T.eticheta * 1.2} culoare={L.linie2} />
-					</InLume>
-					<InLume x={GR.x} y={GR.y - GR.h * 1.08 - 14} o={oGr * prog(f, 2010, 2025)}>
-						<Formula termeni={[{tex: 'F'}]} marime={T.eticheta * 1.2} culoare={L.linie2} />
-					</InLume>
-
-					<InLume x={FORM_RA[0]} y={FORM_RA[1]} o={vizibil(f, 2175, 2402, 1, 1) * (1 - condRa)} scala={1 - 0.3 * condRa}>
-						<Formula termeni={termRa} />
-					</InLume>
-					<InLume x={FORM_RA[0]} y={FORM_RA[1] + 46} o={vizibil(f, 2300, 2402, 1, 1) * (1 - condRa)} scala={0.72 - 0.2 * condRa}>
-						<Formula termeni={termRa2} culoare={L.linie2} />
-					</InLume>
-					{/* S și C_x ies din buzunar cu valorile lor și se așază în formulă */}
-					{f >= 2232 && f < 2262 ? (
-						<JetonLume p={zbor(f, 2232, 2256, articulatiiPelvis(om(2232)), [FORM_RA[0] + 40, FORM_RA[1]], 60)} simbol="S" valoare={ro(V.S, 2)} unitate="m²" scala={0.6} compact={f > 2246} o={1 - prog(f, 2252, 2260)} />
-					) : null}
-					{f >= 2238 && f < 2268 ? (
-						<JetonLume p={zbor(f, 2238, 2262, articulatiiPelvis(om(2238)), [FORM_RA[0] + 90, FORM_RA[1]], 70)} simbol="C_x" valoare={ro(V.Cx, 4)} scala={0.6} compact={f > 2252} o={1 - prog(f, 2258, 2266)} />
-					) : null}
-					{f >= 2400 ? (
-						<JetonLume
-							p={jetRa}
-							simbol="F_{ra}(v)"
-							valoare={`${ro(k, 3)}·v²`}
-							nota="v în m/s"
-							id="F01"
-							varianta="functie"
-							curba={(u) => u * u}
-							o={aparRa}
-							scala={mix(1, 0.6, prog(f, 2462, 2482))}
-							compact={f > 2470}
-							teanc={f > 2470 ? 2 : 1}
+					<InLume x={FORM3[0]} y={FORM3[1]} ax={0} o={o('formRa')}>
+						<Formula
+							termeni={scrie(f, [
+								['F_{ra}', K2 + 465, 'ord'],
+								['=', K2 + 465, 'rel'],
+								['\\tfrac{1}{2}', K2 + 405, 'ord'],
+								['\\cdot', K2 + 405, 'bin'],
+								['\\rho', K2 + 405, 'ord'],
+								['\\cdot', K2 + 435, 'bin'],
+								['S', K2 + 435, 'ord'],
+								['\\cdot', K2 + 435, 'bin'],
+								['C_x', K2 + 435, 'ord'],
+								['\\cdot', K2 + 375, 'bin'],
+								['v^2', K2 + 375, 'ord'],
+							])}
 						/>
-					) : null}
+					</InLume>
+					<InLume x={ROW3[0]} y={ROW3[1]} ax={0} o={o('randRa')}>
+						<Formula
+							marime={T.substitutie}
+							termeni={scrie(f, [
+								[R3[0], K2 + 495, 'ord'],
+								[R3[1], K2 + 495, 'rel'],
+								[R3[2], K2 + 495, 'ord'],
+								[R3[3], K2 + 495, 'bin'],
+								[R3[4], K2 + 532, 'ord', K2 + 495],
+								[R3[5], K2 + 495, 'bin'],
+								[R3[6], K2 + 575, 'ord', K2 + 495],
+								[R3[7], K2 + 495, 'bin'],
+								[R3[8], K2 + 618, 'ord', K2 + 495],
+								[R3[9], K2 + 630, 'rel'],
+								[R3[10], K2 + 630, 'ord'],
+							])}
+						/>
+					</InLume>
 				</>
 			}
-			ecran={
-				<>
-					<Fir stari={stariFir} curent={f < 2500 ? 'F01' : undefined} jetoane={f > 2500 ? ['P01', 'P02', 'F01'] : ['P01', 'P02']} />
-				</>
-			}
-			deasupra={<TitluAct titlu="Actul I · Drumul și aerul" oTitlu={vizibil(f, 6, 46, 12, 14)} />}
+			ecran={firEl}
 		/>
 	);
 };
 
-function articulatiiPelvis(s: Stare): P2 {
-	return [s.gx, s.gy - s.poza.py * OM_H];
-}
-
-export const texNrAer = texNr; // (pentru pagina web: aceeași formatare)
+/** Bara de scară verticală, lângă axa forțelor a graficului. */
+const ScaraVerticala: React.FC<{x: number; y: number; pxN: number; o: number}> = ({x, y, pxN, o}) => {
+	if (o <= 0.001) return null;
+	const l = 1000 * pxN;
+	const t = 0.006 * H;
+	return (
+		<g opacity={o}>
+			<line x1={x} x2={x} y1={y} y2={y - l} stroke={L.linie2} strokeWidth={0.002 * H} />
+			<line x1={x - t} x2={x + t} y1={y} y2={y} stroke={L.linie2} strokeWidth={1.3} />
+			<line x1={x - t} x2={x + t} y1={y - l} y2={y - l} stroke={L.linie2} strokeWidth={1.3} />
+			<Text x={x} y={y - l - 0.022 * H} ancora="middle" marime={T.scara} culoare={L.linie2}>
+				1 kN
+			</Text>
+		</g>
+	);
+};

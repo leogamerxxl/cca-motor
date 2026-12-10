@@ -563,6 +563,12 @@ Object.assign(date, {
 		dif_P_doc: Pax_fa != null && P_doc ? Pax_fa / P_doc - 1 : null,
 		f_fata: primul(E3, 'etapa3', 'tema.f_fata'),
 		Va: v100,
+		// revizia 3 (fără personaj): mărimi care doar POZIȚIONEAZĂ obiecte (niciodată text pe ecran)
+		d100_doc: v100 != null && e2(`${V}.p2.a_doc`) ? (v100 * v100) / (2 * e2(`${V}.p2.a_doc`)) : null, // stâlpul fantomei, m
+		d100: v100 != null && e2(`${V}.p2.a`) ? (v100 * v100) / (2 * e2(`${V}.p2.a`)) : null, // stâlpul mașinii, m
+		F_echiv_Pdoc: P_doc != null && pp_tr != null && v100 ? (P_doc * (1 - pp_tr)) / v100 : null, // N, înălțimea dreptunghiului P_decl
+		unghi_mu_a: mu_a != null ? (Math.atan(mu_a) * 180) / Math.PI : null, // °, deschiderea conului de frecare
+		unghi_mu_nec: e2(`${V}.p2.mu_necesar`) != null ? (Math.atan(e2(`${V}.p2.mu_necesar`)) * 180) / Math.PI : null, // °, rezultanta cerută
 	};
 	// verificări de paritate (abatere relativă < 0,1 %, altfel avertisment)
 	const par = (nume, a, b) => {
@@ -581,6 +587,10 @@ Object.assign(date, {
 	par('M·a_doc + F_ra + F_f = F_t,doc', mul(M, e2(`${V}.p2.a_doc`)) != null ? M * e2(`${V}.p2.a_doc`) + Fra100 + Ff : null, Ft_doc);
 	par('Va/a = t_a', v100 != null ? v100 / e2(`${V}.p2.a`) : null, e2(`${V}.p2.ta`));
 	par('r·F_a = M_r', mul(e2('constante.r'), Fa), Mr);
+	par('d100 = V_a·t_a/2', date.pilot.d100, v100 != null ? (v100 * e2(`${V}.p2.ta`)) / 2 : null);
+	par('d100_doc = V_a·t_a,doc/2', date.pilot.d100_doc, v100 != null ? (v100 * e2(`${V}.p2.ta_doc`)) / 2 : null);
+	par('F_echiv_Pdoc·V_a/η_tr = P_doc', date.pilot.F_echiv_Pdoc != null && pp_tr != null ? (date.pilot.F_echiv_Pdoc * v100) / (1 - pp_tr) : null, P_doc);
+	par('tan(unghi_mu_nec) = F_t,doc/(M·g)', date.pilot.unghi_mu_nec != null ? Math.tan((date.pilot.unghi_mu_nec * Math.PI) / 180) : null, Ft_doc != null && M && g ? Ft_doc / (M * g) : null);
 }
 
 fs.mkdirSync(path.dirname(IESIRE), {recursive: true});

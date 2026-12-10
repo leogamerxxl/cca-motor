@@ -3,7 +3,7 @@ import {G, L} from './tema';
 import {aleator} from './timp';
 
 // Liniile de curgere a aerului peste caroserie: liniuțe subțiri gri care curg spre spate cu viteza mașinii,
-// pe curbe care urmăresc profilul (se ridică peste bot, coboară după luneta din spate). Densitatea ∝ v.
+// pe curbe care urmăresc profilul (se ridică peste bot, coboară după luneta din spate).
 
 const PROFIL: [number, number][] = [
 	[-2.2, 0.72],
@@ -37,30 +37,34 @@ const sus = (x: number) => {
 	return PROFIL[PROFIL.length - 1][1];
 };
 
+/**
+ * Liniile de curgere (STIL §7.5): un model FIX în sistemul mașinii (forma curgerii nu depinde de viteză la aceste
+ * numere Reynolds). Cu v se schimbă doar viteza cu care curg liniuțele și opacitatea, ∝ ½ρv² (`q`, 0..1 față de
+ * presiunea dinamică la v_max), între 0,12 și 0,6. Nu se îndesesc. La viteză mare liniuțele se întind cu
+ * drumul unui cadru (obturator) până devin linii continue.
+ */
 export const LiniiAer: React.FC<{
 	x0: number;
 	y0: number;
 	ppm: number;
 	derulare: number; // m parcurși (curgerea relativă)
 	v: number; // m/s
-	densitate: number; // 0..1
+	q: number; // ½ρv² / (½ρ·v_max²)
 	o?: number;
-}> = ({x0, y0, ppm, derulare, v, densitate, o = 1}) => {
-	if (o <= 0.001 || densitate <= 0.001) return null;
-	const nLinii = 7;
+}> = ({x0, y0, ppm, derulare, v, q, o = 1}) => {
+	if (o <= 0.001) return null;
+	const nLinii = 6;
 	const XA = 7.2;
 	const XB = -2.0;
 	const lung = XA - XB;
 	const out: React.ReactNode[] = [];
-	const streak = Math.min(1.6, 0.25 + v * 0.02); // lungimea liniuței, m
+	const opac = (0.12 + 0.48 * Math.min(1, Math.max(0, q))) * o;
 	for (let k = 0; k < nLinii; k++) {
-		const prag = k / nLinii;
-		const ok = Math.max(0, Math.min(1, (densitate - prag) * nLinii));
-		if (ok <= 0) continue;
 		const d = 0.1 + k * 0.17; // distanța față de caroserie, m
 		const atenuare = Math.exp(-k * 0.16);
 		const y = (x: number) => (sus(x) - 0.45) * atenuare + 0.45 + d;
 		const pas = 1.6 + aleator(k * 13.1) * 0.9;
+		const streak = Math.min(pas * 0.97, 0.35 + v / 30);
 		const decal = aleator(k * 7.7) * pas;
 		const n = Math.ceil(lung / pas) + 1;
 		for (let i = 0; i < n; i++) {
@@ -74,8 +78,8 @@ export const LiniiAer: React.FC<{
 				const x = xa + (xb - xa) * (j / 4);
 				pts.push(`${(x0 + x * ppm).toFixed(1)},${(y0 - y(x) * ppm).toFixed(1)}`);
 			}
-			out.push(<polyline key={`${k}-${i}`} points={pts.join(' ')} fill="none" stroke={L.linie2} strokeWidth={G.aer} opacity={capete * ok * 0.85} vectorEffect="non-scaling-stroke" strokeLinecap="round" />);
+			out.push(<polyline key={`${k}-${i}`} points={pts.join(' ')} fill="none" stroke={L.linie2} strokeWidth={G.aer} opacity={capete} vectorEffect="non-scaling-stroke" strokeLinecap="round" />);
 		}
 	}
-	return <g opacity={o}>{out}</g>;
+	return <g opacity={opac}>{out}</g>;
 };

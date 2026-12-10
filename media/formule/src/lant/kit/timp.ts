@@ -44,10 +44,6 @@ export const E = {
 	inOut: bezier(0.42, 0, 0.58, 1),
 	in: bezier(0.42, 0, 1, 1),
 	out: bezier(0, 0, 0.58, 1),
-	/** membre: urmare mică (≤ ~4°) după o oprire */
-	membru: bezier(0.3, 0, 0.25, 1.06),
-	/** anticipare + efort: pleacă încet, se termină ferm */
-	efort: bezier(0.6, 0, 0.3, 1),
 };
 
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -81,9 +77,6 @@ export const vizibil = (f: number, a: number, b = Infinity, inn = 10, out = 10) 
 
 /** Secunde → cadre (30 fps). */
 export const s = (sec: number) => Math.round(sec * 30);
-
-/** Respirația în pauze: pieptul ±0,005h în 2 s. */
-export const respira = (f: number) => 0.005 * Math.sin((2 * Math.PI * f) / 60);
 
 /** Zgomot determinist (pentru stele etc.). */
 export const aleator = (seed: number) => {

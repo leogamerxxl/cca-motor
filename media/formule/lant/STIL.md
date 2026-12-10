@@ -1,10 +1,13 @@
 # STIL — gramatica vizuală a filmului „Lanțul calculelor”
 
-Acest fișier fixează regulile concrete (culori, grosimi, fonturi, mărimi, ritm, personaj) pentru filmul care
-parcurge lanțul de calcul din `lant/lant.json` și pentru varianta lui interactivă de pe web. Este scris ca
-reacție la cele 10 clipuri respinse din `src/scene/` și pornește de la cadrele din *Animation vs. Physics* și
-*Animation vs. Math*: reținere, un singur lucru pe ecran, formula apare abia după ce ideea a fost jucată și
-măsurată.
+Acest fișier fixează regulile concrete (culori, grosimi, fonturi, mărimi, ritm, mișcare) pentru filmul care
+parcurge lanțul de calcul din `lant/lant.json` și pentru varianta lui interactivă de pe web. Pornește de la
+cadrele din *Animation vs. Physics* și *Animation vs. Math*: scenă neagră, sol gri, desen alb, puține
+elemente, formula apare abia după ce lucrul a fost văzut și măsurat, și stă pe ecran cât să poată fi citită.
+
+**Revizia 3 (decizia de proiect): fără personaj.** Omulețul a fost scos complet. Pe ecran rămân doar
+mașina, săgețile de forță, aparatele de măsură, formulele și jetoanele-rezultat. Nimic nu „joacă” fizica în
+locul fizicii: acțiunea este mișcarea mașinii însăși, iar camera face punerea în scenă.
 
 Unitatea de măsură este **H = înălțimea cadrului** (1080 px la 1920 × 1080). Toate mărimile de mai jos sunt
 fracțiuni din H, ca să arate la fel la 720p, la 4K și pe web.
@@ -13,43 +16,62 @@ fracțiuni din H, ca să arate la fel la 720p, la 4K și pe web.
 
 ## 1. Principii (în ordinea importanței)
 
-1. **O idee pe rând.** Un concept este întâi **jucat** (omulețul împinge, simte vântul, ridică, trage),
-   apoi **măsurat** (o săgeată subțire, o cotă, un număr cu unitate) și abia apoi **scris** ca formulă,
-   mică, lângă lucrul pe care îl descrie, termen cu termen.
-2. **Trasabilitate fizică.** Fiecare pas se termină cu un **jeton** (o carte mică albă, „P_n = 299,2 kW”).
-   Omulețul duce jetonul în pasul următor, unde devine intrare. Firul de jos arată unde suntem în lanț.
-3. **Liniște.** După fiecare informație nouă urmează o pauză de 1–2 s. Nimic nu se mișcă fără motiv.
-4. **Fizica are culoare, interfața nu.** Doar omulețul e colorat. În rest totul e alb, negru și gri,
-   cu excepția fenomenelor care au culoare sau polaritate (polii N/S, câmpul magnetic, căldura).
+1. **Acțiune → măsură → formulă.** Fiecare idee începe cu o mișcare reală a mașinii (rulează liber și se
+   oprește, merge constant, pornește de pe loc). Apoi apare **aparatul** care o măsoară (o săgeată la scară,
+   o cotă, o riglă, un grafic care se desenează singur). Abia apoi se scrie **formula**, mică, lângă aparat,
+   termen cu termen, și se verifică pe rândul de substituție că dă exact numărul măsurat.
+2. **Trasabilitate vizibilă.** Fiecare rezultat devine un **jeton** (o carte mică albă) născut acolo unde a
+   fost măsurat; jetonul alunecă pe **firul de jos** și se așază la ticul pasului său. Când o formulă de mai
+   târziu are nevoie de o valoare, jetonul se ridică de pe fir și intră în locul simbolului. Privitorul vede
+   de unde vine fiecare intrare și de ce pasul următor arată cum arată.
+3. **Fizică adevărată sau nimic.** Mișcarea mașinii respectă datele (accelerații, viteze, timpi); roțile se
+   rotesc cu ω = v/r; săgețile au lungimea forței la o scară declarată. Regula: **o săgeată este corectă sau
+   lipsește**. Nu există gesturi, aplecări sau efecte care să sugereze o forță pe care calculul nu o are.
+4. **Liniște.** După fiecare informație nouă urmează o pauză de 1–2 s. Nimic nu se mișcă fără cauză fizică.
 5. **Fiecare număr vine din fișierele de rezultate** prin `scripts/extrage_date.mjs` → `src/date.json`
-   (și `lant/lant.json`). Niciun număr nu se scrie de mână în componente. Formatarea: `src/kit/fmt.ts`
+   (și `lant/lant.json`). Niciun număr nu se scrie de mână în componente; constantele de punere în scenă
+   (viteza de rulare liberă, durata unei tăieturi) nu apar niciodată ca text. Formatarea: `src/kit/fmt.ts`
    (virgulă zecimală, spațiu îngust la mii, „−” tipografic).
 
 ---
 
-## 2. Paleta (hex)
+## 2. Paleta (hex) și decizia de culoare
 
 | Token | Hex | Folosire |
 |---|---|---|
 | `fundal` | `#050506` | fundalul scenei (aproape negru, nu `#000` pur) |
-| `stea` | `#ffffff` la opacitate 0,08–0,30 | puncte rare de „cer”; maximum 60 pe cadru, 1–2 px, statice (paralaxă 0,05 la panoramare) |
-| `sol-sus` | `#9e9ea1` | muchia de sus a planului de sol |
-| `sol-mij` | `#69696c` | la 36 % din adâncimea solului |
-| `sol-jos` | `#050506` | de la 86 % în jos: solul se stinge în fundal (muchia de jos nu se vede niciodată; gradient vertical, singurul permis) |
-| `sol-umbra` | `#000000` la 0,25 | umbra de contact a omulețului și a roților (elipsă plată, fără blur mare: 0,004H) |
-| `linie` | `#f2f2f2` | desen principal: mașină, roți, săgeți, axe, formule, jetoane |
-| `linie-2` | `#a6a6a6` | elemente secundare: cotă, linii de curgere a aerului, etichete |
-| `linie-3` | `#5c5c5c` | fantome, viitorul (pași încă necalculați), pașii trecuți pe fir |
-| `umplere` | `#141416` | interiorul obiectelor desenate (mașină, cutie de viteze), ca să acopere ce e în spate |
-| `arie` | `#ffffff` la 0,08 | arie sub o curbă, dreptunghiul „lucru mecanic pe secundă” |
-| **`personaj`** | **`#35c8ff`** | **numai omulețul** (și nimic altceva; nici jetoanele, nici formulele) |
-| `pol-N` / câmp roșu | `#c8483e` | polul N, liniile de câmp spre N (doar în actele despre motor) |
-| `pol-S` / câmp albastru | `#3f6fd1` | polul S |
-| `caldura` | `#7a2a22`, opacitate 0,35–0,7 | căldură (cupru, fier, transmisie): umplere plată, fără halou |
-| `cupru` | `#b87a4b` | doar secțiunea bobinajului în actele X–XII (materialul are culoarea asta) |
+| `stea` | `#ffffff` la 0,06–0,22 | puncte rare de „cer”; maximum 40 pe cadru, 1–2 px, statice (paralaxă 0,05 la panoramare) |
+| `sol-sus` | `#8c8c8f` | muchia de sus a solului (o linie de 0,0012H în `linie-2` o subliniază) |
+| `sol-mij` | `#3e3e41` | la 35 % din adâncimea vizibilă a solului |
+| `sol-jos` | `#050506` | de la 75 % în jos: solul se stinge în fundal înainte de banda firului (gradient vertical, singurul permis) |
+| `sol-umbra` | `#000000` la 0,30 | umbra de contact a roților (elipsă plată, blur 0,004H) |
+| `linie` | `#f2f2f2` | desen principal: mașină, roți, săgeți, formule, jetoane |
+| `linie-2` | `#a6a6a6` | aparate: cote, rigle, axe, conul de frecare, liniile de curgere, etichete |
+| `linie-3` | `#5c5c5c` | fantome (cursa documentată, săgeți vechi), pașii viitori pe fir, firul de legătură al unui jeton |
+| `umplere` | `#141416` | interiorul obiectelor desenate (mașină, cutii), ca să acopere ce e în spate |
+| `arie` | `#ffffff` la 0,08 | aria sub o curbă, dreptunghiul F · x (lucru mecanic pe o secundă) |
+| `caldura` | `#7a2a22`, opacitate 0,35–0,7 | căldură reală (pierderea din transmisie; mai târziu cupru, fier): umplere plată, fără halou |
+| `pol-N` / `pol-S` | `#c8483e` / `#3f6fd1` | polii magneților (doar în actele despre motor) |
+| `cupru` | `#b87a4b` | secțiunea bobinajului (actele X–XII) |
 
-Interzis: neon, glow, `box-shadow`, gradiente pe text sau pe săgeți, saturații peste cele de mai sus,
-culori „semantice” de interfață (verde = bine, roșu = rău). Verdictul DA/NU se spune în cuvinte, nu în culori.
+### Decizia: monocrom, fără culoare de accent
+
+Fără personaj nu mai există cyanul. **Pilotul rămâne monocrom**; singura culoare din cele trei acte este
+`caldura`, pe pata mică a pierderii de 1 % din transmisie (Actul II și reluarea din Actul III). Motive:
+
+1. **Doar fizica are culoare.** Rularea, aerul, aderența și puterea nu au culoare; căldura are. O culoare de
+   accent pentru „mărimea calculată acum” ar fi o convenție de interfață, exact ce regula interzice.
+2. **Ierarhia se face cu luminanța, nu cu nuanța.** Ce se calculează acum este `linie` la 100 %; ce s-a
+   calculat (fir, termeni vechi) este `linie-2` sau 70 % opacitate; ce urmează sau e ipotetic (fantome,
+   tic viitor) este `linie-3`, eventual întrerupt. Locul din formulă care așteaptă o valoare are o
+   subliniere subțire (0,0012H), nu o culoare. Trei niveluri de gri ajung, cum arată desenele tehnice.
+3. **Culoarea rămâne un eveniment.** Când apar polii N/S și cuprul (Actele X–XII), culoarea înseamnă
+   „aici e un fenomen cu polaritate sau temperatură”. Un accent folosit 40 de minute ar toci acest semnal.
+4. **Nivelul randărilor Blender și al diagramelor de anatomie** (desen tehnic pe negru, alb–gri) este
+   reperul de calitate; un accent ar împinge filmul spre infografic.
+
+Interzis: neon, glow, `box-shadow`, gradiente pe text sau pe săgeți, culori „semantice” de interfață
+(verde = bine, roșu = rău). Verdictul DA/NU se spune în cuvinte (versalete) și prin forma jetonului.
 
 ---
 
@@ -57,14 +79,16 @@ culori „semantice” de interfață (verde = bine, roșu = rău). Verdictul DA
 
 | Element | Grosime | La 1080 px |
 |---|---|---|
-| membrele omulețului | 0,07 × înălțimea omulețului (h) | ~10 px pentru h = 0,13H |
 | contur mașină, roți, cutii | 0,0028H | 3 px |
-| săgeată de forță | 0,0022H, vârf triunghi plin cu latura 0,012H | 2,4 px |
-| linie de cotă, axe de grafic | 0,0012H, capete cu tic perpendicular de 0,010H | 1,3 px |
+| săgeată de forță | 0,0022H; vârf triunghi plin cu latura `min(0,012H; 0,4 × lungimea)` | 2,4 px |
+| săgeată-fantomă (valoare documentată, nerealizabilă) | 0,0018H, întreruptă 0,008H / 0,005H, `linie-3` | 2 px |
+| linie de cotă, axe, rigle | 0,0012H, capete cu tic perpendicular de 0,010H | 1,3 px |
+| conul de frecare | 0,0012H, `linie-2`, se stinge spre capăt (ultimele 25 %) | 1,3 px |
 | curba unui grafic | 0,0020H | 2,2 px |
 | linii de curgere a aerului | 0,0010H, `linie-2`, întrerupte la capete (fade pe 15 % din lungime) | 1,1 px |
+| pata de contact a anvelopei | 0,0040H, `linie`, pe linia solului | 4,3 px |
 | conturul jetonului | 0,0012H; jeton provizoriu: întrerupt 0,006H / 0,004H | 1,3 px |
-| firul de jos | 0,0010H | 1,1 px |
+| firul de jos; firul de legătură al unui jeton în zbor | 0,0010H | 1,1 px |
 
 Toate liniile au capete și îmbinări rotunde (`stroke-linecap: round; stroke-linejoin: round`).
 
@@ -77,249 +101,273 @@ Toate liniile au capete și îmbinări rotunde (`stroke-linecap: round; stroke-l
 - **Text, etichete, numere: EB Garamond** (OFL), pachetul `@fontsource/eb-garamond` (subseturile `latin`
   și `latin-ext`, greutățile 400 și 500, plus italic 400). Acoperă ă â î ș ț (cu virgulă dedesubt) și are
   versalete reale (`font-feature-settings: "smcp", "c2sc"`), cifre aliniate și tabelare (`"lnum", "tnum"`).
-  Instalare: `npm i @fontsource/eb-garamond`, apoi se copiază fișierele `.woff2` în `public/fonts/` și se
-  încarcă din `src/kit/tema.ts` cu `loadFont` (ca Inter acum). La vendorizare se verifică că `smcp` a
-  supraviețuit subsetării; dacă nu, versaletele se simulează: majuscule la 0,78 din mărime, `letter-spacing`
-  0,16em (acceptabil la mărimea mică a etichetelor).
-- **Matematică: KaTeX** (`katex` e deja dependență; fonturile `KaTeX_*` sunt în `public/fonts/`).
-  KaTeX_Main acoperă practic doar Latin-1: cuvintele românești din indici se scriu prin
-  `\text{…}` randat cu EB Garamond (`\htmlStyle` sau CSS pe `.katex .text`), sau se aleg indici fără
+  Dacă `smcp` nu supraviețuiește subsetării, versaletele se simulează: majuscule la 0,78 din mărime,
+  `letter-spacing` 0,16em.
+- **Matematică: KaTeX** (fonturile `KaTeX_*` în `public/fonts/`). KaTeX_Main acoperă practic doar Latin-1:
+  cuvintele românești din indici se scriu prin `\text{…}` randat cu EB Garamond, sau se aleg indici fără
   diacritice, ca în cod (`F_f`, `F_{ra}`, `P_n`). Se verifică vizual fiecare formulă cu diacritice.
-- **Inter nu se mai folosește** în film (era fontul clipurilor respinse).
+- Inter nu se folosește în film.
 
 ### Mărimi (relativ la H)
 
 | Rol | Font | Mărime | Detalii |
 |---|---|---|---|
-| etichetă (FORȚĂ AER, RULARE) | EB Garamond 500, versalete | 0,017H (~18 px) | `letter-spacing` 0,16em, culoare `linie-2` |
+| etichetă (AER, RULARE, PIERDERI 1 %) | EB Garamond 500, versalete | 0,017H (~18 px) | `letter-spacing` 0,16em, culoare `linie-2` |
 | număr cu unitate | EB Garamond 400, `lnum tnum` | 0,022H (~24 px) | culoare `linie`; unitatea la 0,85 din mărime, `linie-2`, separată prin spațiu îngust |
-| formulă | KaTeX | 0,030H (~32 px) | culoare `linie`; termenul nou poate fi 100 %, cei vechi 70 % opacitate |
-| jeton | KaTeX (simbol) + EB Garamond (valoare) | 0,021H | id-ul pasului (F05) în colț, versalete 0,011H, `linie-3` |
-| întrebarea actului | EB Garamond italic 400 | 0,026H | o singură propoziție, stânga-sus, dispare după 3 s |
-| titlul actului | EB Garamond 500, versalete | 0,019H | „ACTUL III · ADERENȚA”, apare doar pe cadrul de început al actului |
+| formulă | KaTeX | 0,030H (~32 px) | culoare `linie`; termenul nou 100 %, cei vechi 70 % |
+| rând de substituție | KaTeX | 0,024H | sub formulă, aliniat la „=”; fiecare valoare vine dintr-un jeton |
+| jeton (deplin) | KaTeX (simbol) + EB Garamond (valoare) | 0,021H | vezi §5 |
+| jeton (compact, pe fir) | KaTeX (simbol) | 0,016H | doar simbolul; minimum 17 px pe ecran |
+| scara forțelor | EB Garamond 500, versalete | 0,013H | „1 KN” lângă bara de referință (§7.4) |
+| titlul actului | EB Garamond 500, versalete | 0,019H | „ACTUL III · ADERENȚA”, doar pe negru, la început |
 
-Nu există subtitrări-propoziție, nu există paragrafe pe ecran, nu există titlu-formulă de la primul cadru.
+Nu există propoziții pe ecran, nici întrebarea actului (ea e subtitlul de pe pagina web), nici id-uri de
+pas (F01, P02…).
 
 ### Limita de text
 
-**Maximum 4 elemente de text vizibile simultan** (o etichetă, un număr, o formulă și un jeton; sau
-două jetoane și două etichete). Firul de jos nu se socotește. Un element nou intră doar după ce altul a ieșit
-sau s-a condensat într-un jeton.
+**Maximum 4 elemente de text vizibile simultan** (o etichetă, un număr, o formulă cu rândul ei de
+substituție socotite ca două, un jeton deplin; bara de scară se socotește ca etichetă). Firul de jos și
+jetoanele compacte de pe el nu se socotesc. Un element nou intră doar după ce altul a ieșit sau s-a
+condensat într-un jeton.
 
 ---
 
 ## 5. Jetonul (dispozitivul de trasabilitate)
 
-- Formă: dreptunghi 0,14H × 0,050H (se lungește după conținut), colțuri rotunjite 0,004H, contur
-  `linie` 0,0012H, umplere `umplere`. Este un **obiect fizic** (o carte), nu un panou de interfață:
-  are umbră de contact când stă pe sol, se înclină când e cărat, cade cu greutate.
-- Conținut: simbol KaTeX + „=” + valoare + unitate. **Fără id-ul pasului** (F01, M01… nu apar pe ecran).
-- Textul jetonului are cel puțin 22 px pe ecran la 1080p, oricât de departe e camera (`JetonLume`, `minEcran`).
-- Cărat sau aflat în zbor spre o formulă, jetonul devine **compact** (doar simbolul); valoarea reapare
-  în rândul de substituție al formulei.
+### Forma
+
+- Dreptunghi 0,14H × 0,050H (se lungește după conținut), colțuri rotunjite 0,004H, contur `linie` 0,0012H,
+  umplere `umplere`. Este o carte, nu un panou: fără umbră luminoasă, fără chenar dublu.
+- **Deplin**: simbol KaTeX + „=” + valoare + unitate. **Compact** (pe fir, în zbor spre o formulă): doar
+  simbolul, 0,030H înălțime.
 - Variante:
-  - **provizoriu** (ipoteză, înlocuită mai târziu, ex. `1/i_rd = 6,27` din F06, `k_rd = 4` înainte de M03):
-    contur întrerupt; când pasul care îl confirmă sau înlocuiește rulează, conturul se închide sau jetonul
-    se rupe în două și cade din cadru;
-  - **verificare NU** (F02, M05, K03, A03, S04): colțul dreapta-sus lipsește (o crestătură de 45°) și scrie
-    „NU” în versalete; jetonul rămâne în lanț, nu dispare;
-  - **funcție** (ex. `F_ra(v) = 0,399·v²`): conține un mic desen al curbei (0,03H) în stânga.
-- Omulețul ține jetonul cu ambele mâini la piept când merge, îl pune pe sol sau pe obiect când îl
-  folosește, îl împinge în locul simbolului din formulă (simbolul se transformă în valoare).
-- La sfârșitul fiecărui act, jetoanele rezultate stau pe fir, deasupra ticului pasului.
+  - **provizoriu** (ipoteză, înlocuită mai târziu): contur întrerupt;
+  - **verificare NU** (F02, apoi M05, K03, A03, S04): colțul dreapta-sus crestat la 45° și „NU” în versalete
+    0,011H; jetonul rămâne în lanț;
+  - **verificare DA** (F04): colț întreg, „DA” în versalete 0,011H;
+  - **funcție** (`F_ra(v) = 0,399·v²`): un mic desen al curbei (0,03H) în stânga simbolului.
+
+### Mișcările (30 fps; toate cu `cubic-bezier(0.33, 0, 0.2, 1)`, fără overshoot)
+
+| Mișcare | Cum | Durată |
+|---|---|---|
+| **naștere** | formula și rândul de substituție se strâng în carte **pe locul măsurătorii** (la cota săgeții, la capătul curbei, la arborele motorului) | 18 cadre, apoi pauză 30 |
+| **coborâre pe fir** | cartea alunecă pe un arc (punctul de control la 0,06H deasupra coardei) spre ticul pasului; în ultimele 40 % din drum se strânge din deplin în compact | 20–27 cadre (0,65–0,9 s) |
+| **andocare** | cartea se oprește deasupra ticului; ticul trece din `linie-3` în `linie` în 8 cadre; fără săritură | 8 cadre |
+| **ridicare** | o **copie** a jetonului urcă 0,02H din teanc (originalul rămâne pe fir), apoi zboară spre locul din formulă; un fir de legătură de 1 px (`linie-3`) unește ticul cu cartea cât durează zborul și pauza | 8 + 18–24 cadre |
+| **deschidere în formulă** | ajunsă în loc, cartea își pierde conturul (6 cadre) și rămâne doar valoarea, ca text al rândului de substituție | 6 cadre |
+| **desfacere în săgeată** | când valoarea e o forță, cartea se strânge în punctul de aplicație și din el crește săgeata la scară | 6 + 15–20 cadre |
+
+- **Un singur jeton în mișcare deodată**; zborurile succesive sunt decalate cu cel puțin 12 cadre.
+- Un jeton nu trece niciodată peste mașină sau peste o formulă: arcul se ridică deasupra lor.
+- Firul de legătură dispare odată cu formula; jetonul-copie dispare când formula se condensează.
 
 ## 6. Firul de jos
 
-- O linie orizontală la `y = H − 0,04H`, între 0,3W și 0,7W, culoare `linie-3`, pe o **bandă neagră** de
-  0,075H (stratul de ecran): solul nu trece niciodată peste fir.
-- **Cel mult ~8 ticuri**: în pilot P01, P02, F01, F05, F02, F03, F04 și „→” (ce urmează, punctat). În filmul
-  întreg, câte un tic pe act, nu pe pas. Trecute: `linie-2`. Curent: `linie`, aprins.
-- Sub ticul curent: **simbolul** rezultatului (KaTeX, ex. `P_n`), niciodată id-ul. Deasupra ticurilor trecute,
-  cutiile mici ale jetoanelor câștigate. Firele spre pași viitori pleacă doar din jetonul real (din mâinile
-  omulețului), nu dintr-un punct gol, și se sting odată cu actul.
+- O linie orizontală la `y = H − 0,04H`, între 0,25W și 0,75W, culoare `linie-3`, pe o **bandă neagră** de
+  0,085H (strat de ecran, deasupra lumii, sub negrul de tranziție). Solul se stinge înainte de bandă.
+- **8 ticuri în pilot**: P01, P02, F01, F05, F02, F03, F04, „→” (ce urmează, punctat). În filmul întreg, un
+  tic pe act. Sub ticul curent: simbolul rezultatului (KaTeX, `linie-2`), niciodată id-ul.
+- Deasupra fiecărui tic stă **teancul** lui: jetoanele compacte ale pasului, suprapuse cu decalaj 0,004H.
+  Se vede simbolul cărții de sus; restul se ghicește după muchii (maximum 4 muchii desenate). Premisele P01
+  și P02 sunt teancuri groase (7 și 8 cărți); când o carte e cerută, ea alunecă din teanc și își arată
+  simbolul abia atunci.
+- **Fiecare act începe cu firul deja populat**: titlul pe negru, apoi lumea apare cu teancurile actelor
+  anterioare la locul lor. Ticul actului curent este aprins (`linie`), cele trecute `linie-2`, cele viitoare
+  `linie-3`.
+- La finalul unui act, din jetonul care merge mai departe pornește o linie punctată scurtă spre ticul „→”;
+  numele pasului următor nu se scrie.
 
 ---
 
-## 7. Personajul (rig)
+## 7. Mașina, forțele și aparatele de măsură
 
-Un omuleț **original**: cerc gol ca cap, fără pălărie, fără ochi, fără mâini sau degete, linii groase
-plate cu capete rotunde. Culoare `#35c8ff`, nicio umbră în afară de umbra de contact.
+### 7.1 Mașina (protagonistul)
 
-### Proporții (h = înălțimea totală, de la tălpi la creștetul capului)
+- Profil lateral trasat după silueta modelului Blender (`media/blender/previews/car_side_xray.png`), contur
+  `linie` 0,0028H, umplere `umplere`. Fără reflexii, fără faruri, fără roți stilizate cu efecte.
+- **Cinematica vine din date.** Poziția mașinii se obține integrând v(t) cadru cu cadru; v(t) e una din:
+  - **rulare liberă**: a = −(F_f + k·v²)/M, din `tractiune.Ff`, `aer.k_aer`, `vehicul.M`; viteza de plecare
+    e o constantă de punere în scenă, aleasă ca oprirea să dureze 8–9 s;
+  - **palier**: v constant (a = 0) — singurul regim în care se desenează și tracțiunea, egală cu rezistențele;
+  - **pornire**: a constant, din date (`aderenta.a`; fantoma cu `aderenta.a_doc`), din repaus, în timp real;
+  - **trecere între paliere**: smoothstep cu accelerația de vârf ≤ `aderenta.a`. Trecerile lungi (100 km/h
+    → v_max ar dura zeci de secunde) **nu se arată**: se taie pe negru, iar intervalul se parcurge pe grafic.
+- **Tangaj**: la accelerare caroseria se lasă pe spate cu un unghi ∝ a (cel mult 0,8° la `aderenta.a`); la
+  viteză constantă, zero. Fără alt „joc” al caroseriei.
+- **Fantoma** (mașina documentată, a_doc): același contur în `linie-3`, întrerupt, fără umplere, suprapusă pe
+  aceeași bandă; are propria cinematică, nu o copie întârziată.
 
-| Segment | Lungime |
-|---|---|
-| diametrul capului (cerc gol) | 0,17h (~1/6) |
-| gât | 0,03h |
-| piept (umăr → mijloc) | 0,15h |
-| bazin (mijloc → șold) | 0,15h |
-| braț (umăr → cot) | 0,17h |
-| antebraț (cot → capăt) | 0,16h |
-| coapsă (șold → genunchi) | 0,23h |
-| gambă (genunchi → talpă) | 0,23h |
-| grosimea liniei | 0,07h |
+### 7.2 Roțile și pata de contact
 
-Articulații: gât, umăr, cot, mijloc (coloana în două segmente, pentru transferul greutății), șold, genunchi.
-Picioarele folosesc IK cu talpa fixată pe sol (nu alunecă decât când alunecarea e chiar ideea, ex. F02).
-Înălțimea pe ecran: 0,08–0,15H în cadrele largi (ca la Becker, omulețul e mic), până la 0,45H în prim-plan.
+- Rotația: unghiul = ∫ v/r dt, cu `constante.r`; sensul corect față de mers.
+- **Antialiasing temporal**: cu 5 spițe, la 30 fps spițele par să meargă înapoi peste 36°/cadru
+  (≈ 24 km/h pentru r = 0,35 m). Sub 15 km/h spițele se văd ascuțite; între 15 și 24 km/h trec într-un disc
+  „mișcat” (cercuri concentrice `linie-2` la 40 %, fără spițe); peste 24 km/h rămâne discul. Pragurile se
+  calculează din r și din numărul de spițe, nu se scriu de mână. La patinare (Actul III) spițele revin
+  ascuțite cu viteza unghiulară reală a roții, vizibil mai mare decât v/r.
+- **Pata de contact**: coarda plată a anvelopei (0,12r) și o linie scurtă de 0,004H pe sol; lungimea ei
+  crește cu sarcina normală a punții (în Actul III, după `pilot.f_fata`). Umbra de contact sub fiecare roată.
 
-### Principii de animație obligatorii
+### 7.3 Săgețile de forță
 
-- **anticipare** înainte de orice efort (ghemuire 6–10 cadre la 30 fps, centrul de greutate coboară 0,05h);
-- **transferul greutății**: șoldul trece peste piciorul de sprijin înainte ca celălalt să se ridice;
-- **acțiune suprapusă**: capul conduce (se întoarce primul), corpul urmează la 3–4 cadre, brațele la 5–6;
-- **urmare** (follow-through): după o oprire bruscă membrele depășesc cu ≤ 4° și revin în 6–8 cadre;
-- **arce**: mâinile și capul se mișcă pe arce, nu în linie dreaptă;
-- **ease-in / ease-out** pe orice mișcare; nicio mișcare liniară, nicio săritură elastică (overshoot) la text;
-- **pauze**: în pauza de citire omulețul respiră (pieptul ±0,005h în 2 s) sau stă complet nemișcat; nu
-  gesticulează.
+- **Punctul de aplicație** este cel fizic, și săgeata nu traversează niciodată caroseria:
+  - forțele drumului pe anvelopă (rulare, tracțiune, aderență): coada în pata de contact, de-a lungul liniei
+    solului. Rezultanta pe ambele punți se desenează într-un singur punct al liniei solului, **punctul
+    rezultantei** (între pete, la poziția dată de împărțirea sarcinii), marcat cu o cruce mică și două
+    linii subțiri spre pete;
+  - aerul: **vârful** săgeții în centrul de presiune de pe botul mașinii (la înălțimea centrului ariei
+    frontale), săgeata stă în aer, în fața mașinii: aerul împinge botul;
+  - greutatea: coada în centrul de masă, în jos; reacțiunea normală: din punctul rezultantei, în sus.
+- **Lungimea ∝ forța, la scara actului** (§7.4). Săgețile urmăresc fizica în fiecare cadru (aerul ∝ v²,
+  rularea constantă cât timp roata se rostogolește și zero când mașina stă).
+- Etichetă în versalete lângă coadă, numărul pe cota săgeții, niciodată în interiorul ei.
+- Construcția vectorială (Actul II: aer + rulare = tracțiune) se face mutând săgețile reale, cap la coadă,
+  pe o linie de construcție sub sol, în 0,8 s; nu apar săgeți noi „din nimic”.
 
-### Biblioteca de poze (`src/kit/rig/poze.ts`)
+### 7.4 Scara forțelor
 
-| Id | Poza |
-|---|---|
-| `sta` | în picioare, contrapost ușor |
-| `priveste` | capul întors / înclinat spre obiect |
-| `mers` | ciclu de mers, 8 poze cheie / 24 cadre |
-| `alearga` | ciclu de alergare, 6 poze / 16 cadre |
-| `impinge-anticipare` | ghemuit în spatele obiectului, mâinile pe el |
-| `impinge` | înclinat 35°, piciorul din spate întins, umerii în obiect |
-| `impinge-aluneca` | ca `impinge`, tălpile alunecă înapoi (doar F02) |
-| `sta-in-vant` | înclinat în vânt, un antebraț în fața capului |
-| `tine-te` | agățat cu o mână de acoperiș, picioarele duse de vânt |
-| `ghemuit-pe-acoperis` | pe mașina în mers, centrul de greutate jos |
-| `cara-jeton` | jetonul ținut cu două mâini la piept |
-| `pune-jeton` | aplecat, așază jetonul (urmare: se ridică încet) |
-| `impinge-jeton` | împinge jetonul în locul unui simbol din formulă |
-| `arata` | brațul întins, capătul brațului pe un obiect sau pe capătul unei săgeți |
-| `masoara` | în genunchi, întinde o linie de cotă între două tic-uri |
-| `trage-franghie` | trage o frânghie peste un scripete (reductorul) |
-| `ridica` | genuflexiune → ridicare deasupra capului (greutate, baterie) |
-| `cheie` | atârnă / trage de capătul unei chei fixate pe butucul roții (cuplu) |
-| `gandeste` | o mână la bărbie, greutatea pe un picior |
-| `ridica-din-umeri` | umerii sus 0,03h, capul ușor înclinat |
-| `pas-inapoi` | surprindere: un pas înapoi, trunchiul se trage, fără mâini ridicate |
-| `sezut` | așezat pe marginea unui obiect sau pe sol, privește |
+| Act | Scară | Motiv |
+|---|---|---|
+| I, vitezele mici (rulare, 50 și 100 km/h) | 1 kN = 0,30H | F_ra(50) = 77,1 N trebuie să se vadă (0,023H) |
+| I, după graficul v–F, și II | 1 kN = 0,10H | F_ra(v_max) = 3 075,7 N încape (0,31H) |
+| III | 10 kN = 0,12H | F_t(a_doc) = 29 857,5 N încape (0,36H) |
 
-Ecouri: când un act cere mai multe „brațe” (4 faze ale DC-DC, 3 motoare), se folosesc copii-fantomă ale
-omulețului în `linie-3`, decalate în fază; numai cel principal e colorat.
+- **Bara de scară**: o bară orizontală `linie-2` de lungimea lui 1 kN (10 kN în Actul III), în stânga-jos
+  a lumii, deasupra solului, cu eticheta în versalete. Este prezentă cât timp se văd săgeți.
+- **Schimbarea scării** se face numai pe ecran, nu pe ascuns: bara își schimbă lungimea în 1 s, iar
+  săgețile vizibile se scurtează în același ritm. Prima schimbare are loc în tăietura pe negru spre grafic
+  (Actul I), a doua la deschiderea Actului III (săgețile de aer și rulare aduse de pe fir devin aproape
+  puncte la noua scară — exact mesajul).
+
+### 7.5 Aparatele de măsură (în locul personajului)
+
+| Aparat | Desen | Unde |
+|---|---|---|
+| **cota** | linie `linie-2` paralelă cu obiectul, ticuri la capete, numărul deasupra | lungimea unei săgeți, raza roții, lățimea dreptunghiului F·x |
+| **rigla de drum** | ticuri pe muchia de sus a solului: mici la 1 m, mari la 10 m, fără cifre; marcajele benzii cu perioada de 12 m | tot timpul; cu camera care urmărește mașina, rigla curge cu v și **arată viteza** |
+| **stâlpul de timp** | un tic vertical de 0,05H pe sol, unde mașina atinge 100 km/h; jetonul cu timpul se așază pe el | Actul III (pozițiile din `pilot.d100_doc`, `pilot.d100`) |
+| **graficul v–F / P(v)** | axe `linie-2`, o curbă `linie`; punctele măsurate pe drum apar întâi ca puncte, apoi curba trece prin ele | Actul I (tăietură pe negru), web |
+| **dreptunghiul F · x** | înălțimea = F_t, lățimea = drumul dintr-o secundă; mătură aria în timp real (1 s) | Actele II și III (verificarea) |
+| **conul de frecare** | două linii din punctul rezultantei, la atan(µ_a) de o parte și de alta a reacțiunii normale | Actul III |
+| **banda de putere** | o bandă de lățime ∝ P de la arborele motorului la roată, cu o ramificație subțire spre o pată `caldura` | Actul II, reluată în III |
+| **triunghiul vitezelor** | v a butucului și viteza petei față de butuc, cu raza r între ele | Actul III (Ω_r = V_a/r) |
+
+- Motion blur doar pentru ce curge sub cameră: marcajele benzii și ticurile riglei se întind pe direcția
+  mișcării cu drumul parcurs într-o jumătate de cadru (obturator 180°). Mașina, săgețile și textul rămân
+  ascuțite (camera le urmărește).
+- **Liniile de curgere** sunt desenate în sistemul mașinii, cu un model fix (forma curgerii nu depinde de
+  viteză la aceste numere Reynolds); cu v se schimbă doar viteza cu care curg liniuțele și opacitatea,
+  ∝ ½ρv², între 0,12 și 0,6. Nu se îndesesc.
+
+### 7.6 Reguli de mișcare verificate automat (`scripts/verifica_miscare.mjs`)
+
+- |a| al mașinii și al fantomei ≤ accelerația din date pentru regimul lor (`aderenta.a`, `aderenta.a_doc`);
+  timpul până la stâlpul de 100 km/h egal cu `aderenta.ta` / `aderenta.ta_doc` la ±1 cadru.
+- Unghiul roții = ∫ v/r dt (abatere < 0,5°), cu excepția declarată a patinării din Actul III.
+- Lungimea fiecărei săgeți = forța × scara activă (abatere < 1 px) în fiecare cadru în afara negrului.
+- Niciun obiect nu sare: deplasarea pe un cadru ≤ 4× mediana vecinilor (în afara tăieturilor).
+- Cel mult 4 elemente de text pe cadru; cel mult un jeton în mișcare.
 
 ---
-
-### Reguli de mișcare verificate automat
-
-- **Nicio „pocnitură”**: `node scripts/verifica_miscare.mjs` calculează articulațiile pe ecran în fiecare
-  cadru și eșuează dacă o articulație sare de > 4× mediana vecinilor (și > 14 px), în afara negrului.
-  Se rulează înainte de orice randare.
-- Mâinile se amestecă pe **arc** în jurul umărului (unghi + rază), nu pe dreaptă; întoarcerea (`dir`)
-  trece continuu prin 0 în ≥ 14 cadre; fazele ciclurilor (mers, împins) nu sar niciodată.
-- Stratul **„viață”** pe orice poză statică: umerii ±0,006h (64 cadre), capul ±1,4° (150), trunchiul ±0,6° (97).
-  Efortul susținut (împins) are un ciclu de 36 de cadre (coborâre, aplecare, capul în jos) și călcâiul din
-  spate care se ridică (72).
-- Mâinile ating obiectul: poziția omulețului se calculează din țintă (`apropie`: umărul la 0,86 din
-  lungimea brațului), nu se ghicește.
-- **Vântul e o forță**: aplecarea pe acoperiș = `atan(F_ra / 700 N)` (kit/rig/vant.ts), monotonă în F_ra:
-  drept la 50 km/h, aplecat la 100, ghemuit, apoi culcat și prins de acoperiș la v_max.
 
 ## 8. Scena și camera
 
-- Fundal `fundal` cu stele rare; sol plan (vedere ușor de sus, orizontul la 0,62–0,70H) sau fără sol
-  (actele „abstracte”: formule, grafice, d-q).
-- **Spațiu negativ enorm**: obiectul principal ocupă 20–45 % din lățime; nimic în colțuri în afară de
-  întrebarea actului (stânga-sus, temporar) și de fir (jos).
-- Camera 2D virtuală (o transformare pe containerul lumii): panoramări de 2–4 s, push-in de cel mult
-  1,6×, curba `cubic-bezier(0.45, 0, 0.55, 1)`. Fără rotație, fără tremur, fără zoom rapid.
-- **Tăieturi doar între acte**, cu o excepție: un salt de scară foarte mare (Actul II, planul B al
-  dreptunghiului de 87,75 m) se face prin tăietură **pe negru** (8–10 cadre), nu printr-un zoom de 9×.
-- Negrul de intrare/ieșire acoperă **toate** straturile (lume, HTML, fir); doar titlul actului stă deasupra lui.
-- **Fără propoziții pe ecran în film** (nici întrebarea actului): întrebarea e subtitlul de pe pagina web.
-- Trecerea între acte: 12 cadre de negru (`fundal`), apoi titlul actului 1,5 s, apoi scena. Nicio
-  tranziție cu efecte (wipe, glitch, blur).
+- Fundal `fundal` cu stele rare; sol plan văzut ușor de sus, orizontul la 0,64–0,68H, solul se stinge în
+  0,20H (nu mai e un bloc gri greu). Diagramele (v–F, F·x, banda de putere, roata) stau pe negru, fără sol.
+- **Spațiu negativ mare**: în cadrul larg mașina ocupă 18–25 % din lățime, în cel mediu 35–45 %; în prim-plan
+  roata are 0,45H. În fața mașinii rămâne loc pentru săgeata aerului.
+- Camera 2D virtuală (o transformare pe containerul lumii):
+  - **urmărire**: camera ține mașina la 0,42W (în urmă față de centru, ca să rămână loc în față), cu un filtru
+    critic amortizat (ζ = 1, ω_n = 2,5 rad/s); drumul, rigla și marcajele curg;
+  - **cadru fix**: pentru rularea liberă și pornire (vedem mașina deplasându-se față de riglă);
+  - push-in de cel mult 1,6×, panoramări de 2–4 s, curba `cubic-bezier(0.45, 0, 0.55, 1)`; fără rotație,
+    fără tremur, fără zoom rapid.
+- **Tăieturi pe negru** (8–10 cadre de `fundal`) în trei situații: spre o diagramă, înapoi din ea, și peste
+  un interval de mișcare care nu se poate arăta onest în timp real.
+- Negrul de intrare/ieșire acoperă toate straturile (lume, HTML, fir); doar titlul actului stă deasupra.
+- Trecerea între acte: 12 cadre de negru, titlul actului 1,5 s, apoi scena cu firul deja populat.
 
 ## 9. Desenul (line art)
 
-- Mașina: un profil lateral simplu, trasat după silueta modelului Blender (`media/blender/previews/car_side_xray.png`)
-  ca proporții, desenat cu `linie` 0,0028H și umplut cu `umplere`. Roțile: două cercuri cu butuc, se
-  rotesc corect cu viteza (ω = v/r). Fără reflexii, fără faruri aprinse.
-- Săgețile de forță pornesc din punctul de aplicație (pata de contact a roții, centrul frontal al
-  mașinii). Lungimea este proporțională cu forța **la o scară fixată pe act** (ex. 1 kN = 0,02H în actul I);
-  scara se schimbă doar cu o tranziție vizibilă (săgeata se scurtează pe 1 s și apare o cotă de referință).
-- Graficele: axe subțiri `linie`, ticuri mici, etichete în versalete 0,013H, o singură curbă,
-  desenată de acțiune (punctul curent este legat de mașină / omuleț).
 - Intrarea unui desen: trasare (stroke-dashoffset) în 12–24 cadre; ieșirea: opacitate în 10 cadre.
+- Graficele: axe subțiri, ticuri mici, etichetele axelor în versalete 0,013H, o singură curbă desenată de
+  acțiune; punctele măsurate (de pe drum) se pun înaintea curbei.
+- Cutiile mecanice (motor, transmisie) sunt dreptunghiuri cu colțuri de 0,004H și un ax; nicio piesă
+  decorativă. Proporțiile după randările Blender, nu inventate.
 
 ## 10. Ritm (30 fps)
 
 | Situație | Durată |
 |---|---|
 | un termen nou de formulă | intră în 10 cadre (opacitate + urcare 0,002H), apoi **pauză 30–45 cadre** |
-| un număr nou | numără de la valoarea anterioară sau apare direct (10 cadre); pauză 45–60 cadre |
+| un număr nou | apare în 10 cadre (fără numărătoare animată); pauză 45–60 cadre |
 | o săgeată nouă | crește în 15–20 cadre, ease-out; pauză 30 cadre |
-| condensarea în jeton | 18 cadre (formula se strânge în carte), pauză 30 cadre |
-| bătaie de acțiune (împinge, ridică) | 1,5–4 s, cu anticipare și urmare |
-| întrebarea actului | 3 s pe ecran, apoi dispare în 15 cadre |
-| ritm general | 1 informație nouă la 4–7 s în medie |
+| naștere de jeton + coborâre pe fir | 18 + 30 + 22 cadre ≈ 2,3 s |
+| ridicare de jeton în formulă | 8 + 22 + 6 cadre ≈ 1,2 s |
+| o bătaie de acțiune (rulare liberă, pornire) | durata fizică reală (2–9 s) |
+| ritm general | o informație nouă la 4–7 s în medie |
 
-Curbe: mișcări de obiecte `cubic-bezier(0.33, 0, 0.2, 1)`; camera `cubic-bezier(0.45, 0, 0.55, 1)`;
-apariții de text: ease-out simplu. **Fără** spring cu overshoot pentru text, numere, săgeți sau grafice
-(springul e permis doar în membrele omulețului, ca urmare).
+Curbe: obiecte și jetoane `cubic-bezier(0.33, 0, 0.2, 1)`; camera `cubic-bezier(0.45, 0, 0.55, 1)`; text
+ease-out simplu. **Fără** spring cu overshoot nicăieri (nu mai există membre care să-l justifice).
 
 ## 11. Sunet (opțional)
 
-Foley discret: pași, frecarea roților, vântul ca zgomot alb filtrat, clic la așezarea jetonului. Fără
-muzică epică, fără „whoosh” la apariția textului.
+Foley discret: rularea pneurilor (zgomot de bandă joasă ∝ v), vântul ca zgomot alb filtrat ∝ v²,
+scârțâitul scurt al patinării, un clic moale la andocarea unui jeton. Fără muzică epică, fără „whoosh” la text.
 
 ## 12. Web (varianta interactivă)
 
 - Aceleași reguli de culoare, font, grosime și limită de text. Fondul paginii = `fundal`.
-- **Un singur parametru trăgibil pe scenă**, iar mânerul este un obiect din scenă (mașina pe drum, roata,
-  apăsarea omulețului), nu un slider de interfață. Pe tastatură: săgeți stânga/dreapta, `Home`/`End`;
+- **Un singur parametru trăgibil pe scenă**, iar mânerul este un obiect din scenă (mașina pe rigla de
+  viteză, vârful săgeții de tracțiune), nu un slider de interfață. Pe tastatură: săgeți, `Home`/`End`;
   `aria-valuetext` în română („viteza 100 kilometri pe oră, forța aerului 308 newtoni”).
-- Valorile din fișierele de rezultate sunt **puncte de fixare** (snap): când mânerul trece la ±2 % de ele,
-  se lipește și apare un tic mic cu id-ul pasului (ex. `F05`). Între puncte, pagina calculează aceeași
-  formulă cu coeficienții extrași (ex. `k = ½ρSC_x` din `date.json`); scriptul de extragere verifică
-  paritatea (k·v² la v_max = `E2:medie.p2.Fra_vmax` cu abatere < 0,1 %).
-- Formula afișată are două rânduri: simbolică și cu valori substituite; termenul care depinde de
-  parametrul tras este subliniat cu o linie subțire (nu colorat).
-- Tranziții între secțiuni: 400 ms, opacitate și translație ≤ 16 px; jetonul rezultat „zboară” în
-  secțiunea următoare (View Transitions API, element comun). `prefers-reduced-motion`: fără zbor,
-  doar schimbare de opacitate.
-- Fără tooltip-uri cu chenar, fără panouri, fără grafice cu legende.
-- Playerul filmului **fără comenzile de serie**: un buton text („pornește”/„pauză”), o linie de timp de 1 px
-  și ora; săgețile sar câte 5 s.
+- Valorile din fișierele de rezultate sunt **puncte de fixare** (snap ±2 %): mânerul se lipește și apare un
+  tic mic. Între ele, pagina calculează aceeași formulă cu coeficienții din `date.json`; scriptul de
+  extragere verifică paritatea (k·v_max² = `aer.Fra_vmax` cu abatere < 0,1 %).
+- Formula are două rânduri: simbolică și cu valori substituite; termenul care depinde de parametrul tras e
+  subliniat subțire (nu colorat). La hover pe o valoare substituită se aprinde jetonul ei de pe fir.
+- **Firul este navigația paginii**: o bandă fixă jos, cu aceleași teancuri ca în film. Click pe un jeton
+  derulează la scena unde s-a născut și arată „de unde vine” (formula, fișierul și linia de cod din
+  `lant.json`). Când o scenă ajunge la un punct de fixare care e rezultatul pasului, jetonul se naște în
+  scenă și coboară pe fir (View Transitions API, element comun); `prefers-reduced-motion`: fără zbor, doar
+  opacitate.
+- Tranziții între secțiuni: 400 ms, opacitate și translație ≤ 16 px. Fără tooltip-uri cu chenar, fără
+  panouri, fără legende.
+- Playerul filmului: un buton text („pornește”/„pauză”), o linie de timp de 1 px și ora; săgețile sar 5 s.
 - Text secundar cu contrast ≥ 4,5:1 (`#8f8f8f` pe fundal); `linie-3` rămâne doar pentru linii.
 - Pe telefon (< 640 px) etichetele mici din SVG se ascund; valorile sunt în rândul HTML de sub scenă.
-- La fiecare act: rândul „iese din act” (jetoanele rezultate) și, la actul următor, „intră în act”; dedesubt,
-  „de unde vin numerele” (titlul, formula, fișierul și linia de cod din `lant.json`).
-- O relație afișată trebuie să fie adevărată pentru orice valoare a glisorului (`≤` sau `>` + „patinează”);
-  logica stă într-o funcție pură cu test pe tot domeniul (`scripts/test_aderenta_web.mjs`).
+- O relație afișată trebuie să fie adevărată pentru orice poziție a mânerului (`≤` sau `>` + „patinează”);
+  logica stă într-o funcție pură testată pe tot domeniul (`scripts/test_aderenta_web.mjs`).
 
 ---
 
-## 13. Ce facem / ce nu facem (față de clipurile respinse)
+## 13. Ce facem / ce nu facem
 
-| Clipurile respinse (`src/scene/*.tsx`) | Acum |
+| Înainte (clipuri respinse, apoi pilotul cu omuleț) | Acum |
 |---|---|
-| paletă neon multicoloră (cyan, amber, magenta, verde, roșu) | alb–gri pe negru; o singură culoare, a omulețului; culoare doar pentru fizică (N/S, căldură) |
-| glow, haloane, umbre luminoase | linii plate, fără niciun efect de lumină |
-| fundal cu grilă („hârtie milimetrică”) | negru cu stele rare sau sol gri plat |
-| ceasuri, gauge-uri, HUD, panouri cu chenar | măsura este o săgeată, o cotă sau un nivel fizic; jetonul e un obiect, nu un panou |
+| paletă neon multicoloră; apoi un omuleț cyan | monocrom alb–gri pe negru; culoare doar pentru fenomene cu culoare (căldura) |
+| omulețul împinge, se apleacă în vânt, trage de chei | mașina rulează, se oprește, merge constant, pornește; aparatele măsoară |
+| aplecarea în vânt „atan(F_ra / 700 N)” (forță inventată) | o săgeată e corectă sau lipsește |
+| jetoane cărate în mâini, puse pe sol | jetoane născute la măsurătoare, coborâte pe fir, ridicate de pe fir în formulă |
+| un bloc de sol gri care ocupă o treime din cadru | sol care se stinge în 0,20H; spațiu negativ |
+| roți cu spițe care par să meargă înapoi | spițe ascuțite doar sub pragul de aliasing, apoi disc mișcat |
+| accelerări de „decor”, fără legătură cu datele | v(t) din date; ce nu se poate arăta onest în timp real se taie pe negru |
+| ceasuri, gauge-uri, HUD, panouri cu chenar | cotă, riglă, stâlp, grafic, con de frecare, bandă de putere |
 | 12–15 elemente de text deodată | cel mult 4 |
-| formula ca titlu de la primul cadru | formula apare ultima, după acțiune și măsură, termen cu termen, lângă obiect |
-| subtitrări-propoziție care explică | fără propoziții pe ecran; doar întrebarea actului, 3 s |
-| fiecare clip izolat, fără legătură între formule | un singur film; jetonul unui pas devine intrarea următorului; firul de jos |
-| mișcare permanentă, animații decorative | acțiune → pauză; tot ce se mișcă are cauză fizică |
-| springuri care sar, scale-pop pe text | ease-in/out; textul nu sare niciodată |
-| omuleț „Volt” cu expresii, mascotă | omuleț fără față, care face fizica, nu comentează |
-| Inter (sans) pentru tot | EB Garamond (serif, versalete) + KaTeX |
-| numere multe, mari | puține, mici, precise, cu unitate |
+| formula ca titlu de la primul cadru | formula ultima, după acțiune și măsură, verificată pe rândul de substituție |
+| subtitrări-propoziție | fără propoziții; întrebarea actului doar pe web |
+| Inter | EB Garamond + KaTeX |
 
 ### Lista de verificare pentru fiecare cadru
 
 1. Pot spune într-o propoziție ce idee arată cadrul?
-2. Sunt ≤ 4 elemente de text?
-3. Există altă culoare decât griurile și cyanul omulețului? Dacă da, are fizica acea culoare?
-4. Formula a apărut după acțiune și măsură?
+2. Sunt ≤ 4 elemente de text? Se mișcă cel mult un jeton?
+3. Există altă culoare decât griurile? Dacă da, are fenomenul acea culoare?
+4. Formula a apărut după mișcare și după aparatul de măsură? Rândul de substituție dă numărul măsurat?
 5. Fiecare număr are cheie în `date.json` sau `lant.json`?
-6. După ultima informație nouă există cel puțin 1 s de liniște?
-7. Se vede de unde vine fiecare intrare (jetonul adus) și unde pleacă rezultatul?
+6. Fiecare săgeată are punctul de aplicație fizic și lungimea la scara afișată?
+7. Viteza roților, accelerația și timpii sunt cei din date?
+8. După ultima informație nouă există cel puțin 1 s de liniște?
+9. Se vede de unde vine fiecare intrare (jetonul ridicat de pe fir) și unde pleacă rezultatul?

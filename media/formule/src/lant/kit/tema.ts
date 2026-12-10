@@ -1,5 +1,5 @@
-// Gramatica vizuală a filmului „Lanțul calculelor” (lant/STIL.md). Unitatea: H = înălțimea cadrului.
-// Kitul acesta NU folosește nimic vizual din kitul vechi (src/kit): paletă, fonturi și personaj noi.
+// Gramatica vizuală a filmului „Lanțul calculelor” (lant/STIL.md, revizia 3: fără personaj).
+// Unitatea: H = înălțimea cadrului. Kitul NU folosește nimic vizual din kitul vechi (src/kit).
 
 import type {CSSProperties} from 'react';
 
@@ -7,26 +7,27 @@ export const W = 1920;
 export const H = 1080;
 export const FPS = 30;
 
-/** Paleta (STIL §2). Singura culoare „de personaj” este `personaj`; restul sunt griuri sau fizică. */
+/**
+ * Paleta (STIL §2). Pilotul e monocrom: ierarhia se face cu luminanța (linie > linie2 > linie3). Singura
+ * culoare din actele I–III este `caldura` (pierderea reală din transmisie); polN/polS/cupru sunt pentru
+ * actele despre motor. Fără culoare de accent.
+ */
 export const L = {
 	fundal: '#050506',
 	stea: '#ffffff',
-	// solul: gri deschis sus, se stinge spre negru (muchia de jos nu se vede niciodată)
-	solSus: '#9e9ea1',
-	solMij: '#69696c',
+	// solul: gri sus, se stinge spre negru în 0,20H (muchia de jos nu se vede niciodată)
+	solSus: '#8c8c8f',
+	solMij: '#3e3e41',
 	solJos: '#050506',
-	umbra: 'rgba(0,0,0,0.25)',
+	umbra: 'rgba(0,0,0,0.30)',
 	linie: '#f2f2f2',
 	linie2: '#a6a6a6',
 	linie3: '#5c5c5c',
 	umplere: '#141416',
 	arie: 'rgba(255,255,255,0.08)',
-	personaj: '#35c8ff',
 	polN: '#c8483e',
 	polS: '#3f6fd1',
 	caldura: '#7a2a22',
-	cerneala: '#1b1b1d', // „cerneală” pe solul gri: cote, etichete, formule care stau pe sol
-	cerneala2: '#26262a',
 	cupru: '#b87a4b',
 } as const;
 
@@ -48,8 +49,11 @@ export const T = {
 	eticheta: 0.017 * H,
 	numar: 0.022 * H,
 	formula: 0.03 * H,
-	jeton: 0.024 * H, // ≥ 22 px pe ecran la 1080p (JetonLume nu scade sub 0,85 din mărime)
-	jetonNota: 0.014 * H,
+	substitutie: 0.024 * H,
+	jeton: 0.021 * H,
+	jetonCompact: 0.017 * H, // ≥ 17 px pe ecran
+	jetonNota: 0.011 * H,
+	scara: 0.013 * H,
 	titlu: 0.019 * H,
 	grafic: 0.013 * H,
 } as const;
@@ -68,8 +72,10 @@ export const versalete = (marime: number = T.eticheta, culoare: string = L.linie
 	lineHeight: 1,
 });
 
-/** Linia solului în lume (y, px) și înălțimea pe ecran a muchiei din față a „mesei”. */
-export const SOL_Y = 0.7 * H;
-export const SOL_ADANC = 0.34 * H;
+/** Linia solului în lume (orizontul la 0,66H) și adâncimea pe care solul se stinge în negru. */
+export const SOL_Y = 0.66 * H;
+export const SOL_ADANC = 0.2 * H;
+/** Sub sol, de la această adâncime în jos fondul e negru: aici pot sta cote și numere (niciodată pe gri). */
+export const SUB_SOL = SOL_Y + 0.165 * H;
 /** Banda neagră de sub fir (strat de ecran): camera nu o poate acoperi. */
-export const BANDA_FIR = 0.075 * H;
+export const BANDA_FIR = 0.085 * H;
