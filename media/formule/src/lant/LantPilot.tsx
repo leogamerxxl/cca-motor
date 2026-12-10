@@ -1,5 +1,5 @@
 // Compozițiile pilotului „Lanțul calculelor”: cele trei acte separat și legate (LantPilot).
-// Jetonul trece dintr-un act în altul: omulețul iese din cadru cu jetonul-rezultat și intră în actul următor
+// Jetonul trece dintr-un act în altul: jetonul-rezultat iese pe marginea cadrului și reapare în actul următor
 // cu teancul de jetoane-date (ultimul cadru al unui act și primul al următorului sunt negre: tăietură între acte).
 import React from 'react';
 import {Series, useCurrentFrame} from 'remotion';

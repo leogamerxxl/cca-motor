@@ -3,7 +3,7 @@
 import React from 'react';
 import {Text} from './Masura';
 import {NS, useCamera} from './Scena';
-import {G, H, L, T} from './tema';
+import {G, H, L, T, W} from './tema';
 
 /** Scara forțelor activă: px de lume pe newton. */
 export const SCARA = {
@@ -108,6 +108,35 @@ export const DreptunghiFx: React.FC<{x: number; y: number; w: number; h: number;
 };
 
 /**
+ * Planul F · x, comun actelor II și III (STIL §7.5): aceeași scară în ambele, ca ariile să se poată compara.
+ * Verticala: 10 kN = 0,13H; orizontala: 10 m = 0,07W. Scara se citește pe ticurile axelor (fără cifre, ca rigla
+ * de drum): un tic la fiecare 10 kN și la fiecare 10 m.
+ */
+export const FX = {pxN: (0.13 * H) / 10000, pxM: (0.07 * W) / 10};
+
+/** Axele planului F·x: originea în (x, y), lungimile lx, ly (px), ticuri la 10 kN și 10 m, literele F și x. */
+export const AxeFx: React.FC<{x: number; y: number; lx: number; ly: number; o?: number; p?: number; oLitere?: number}> = ({x, y, lx, ly, o = 1, p = 1, oLitere = 1}) => {
+	if (o <= 0.001 || p <= 0.001) return null;
+	const t = 0.008 * H;
+	const tic: React.ReactNode[] = [];
+	for (let m = 10; m * FX.pxM <= lx * p - 4; m += 10) tic.push(<line key={`m${m}`} x1={x + m * FX.pxM} x2={x + m * FX.pxM} y1={y} y2={y + t} stroke={L.linie2} strokeWidth={G.cota} {...NS} />);
+	for (let k = 10; k * 1000 * FX.pxN <= ly * p - 4; k += 10) tic.push(<line key={`k${k}`} x1={x - t} x2={x} y1={y - k * 1000 * FX.pxN} y2={y - k * 1000 * FX.pxN} stroke={L.linie2} strokeWidth={G.cota} {...NS} />);
+	return (
+		<g opacity={o}>
+			<line x1={x} x2={x + lx * p} y1={y} y2={y} stroke={L.linie2} strokeWidth={G.cota} {...NS} />
+			<line x1={x} x2={x} y1={y} y2={y - ly * p} stroke={L.linie2} strokeWidth={G.cota} {...NS} />
+			{tic}
+			<Text x={x} y={y - ly - 0.03 * H} ancora="middle" o={oLitere} marime={T.eticheta * 1.3} culoare={L.linie2}>
+				F
+			</Text>
+			<Text x={x + lx + 0.02 * H} y={y} o={oLitere} marime={T.eticheta * 1.3} culoare={L.linie2}>
+				x
+			</Text>
+		</g>
+	);
+};
+
+/**
  * Banda de putere: de la arborele motorului (stânga) prin transmisie (o cutie) și semiax până la roată (dreapta).
  * Lățimea ∝ puterea; în transmisie o ramificație subțire (∝ pierderea) coboară într-o pată `caldura`.
  * `p` = cât s-a trasat, de la roată spre motor. Geometria cutiilor: dreptunghiuri cu colțuri mici și un ax.
@@ -123,7 +152,11 @@ export const BandaPutere: React.FC<{
 	oCaldura?: number;
 	o?: number;
 	rRoata: number;
-}> = ({xMotor, xTrans, xRoata, y, latimeRoata, pierdere, p = 1, oCaldura = 0, o = 1, rRoata}) => {
+	/** opacitatea etichetelor MOTOR / TRANSMISIE (se spun o singură dată) */
+	oEtichete?: number;
+	/** secunde, pentru unduirea căldurii */
+	t?: number;
+}> = ({xMotor, xTrans, xRoata, y, latimeRoata, pierdere, p = 1, oCaldura = 0, o = 1, rRoata, oEtichete = 0, t = 0}) => {
 	const {z} = useCamera();
 	if (o <= 0.001) return null;
 	const wR = latimeRoata;
@@ -148,12 +181,27 @@ export const BandaPutere: React.FC<{
 			{/* ramificația pierderii și căldura (singura culoare din pilot) */}
 			{ramura ? (
 				<g opacity={oCaldura}>
-					<rect x={xTrans - wCald / 2} y={y + wR / 2} width={wCald} height={0.11 * H} fill={L.caldura} opacity={0.7} />
-					<ellipse cx={xTrans} cy={y + wR / 2 + 0.13 * H} rx={0.03 * H} ry={0.018 * H} fill={L.caldura} opacity={0.55} />
+					<rect x={xTrans - wCald / 2} y={y + wR / 2} width={wCald} height={0.08 * H} fill={L.caldura} opacity={0.7} />
+					{/* căldura: trei unde subțiri care urcă încet sub capătul ramificației (nu o pată) */}
+					{[-1, 0, 1].map((k) => {
+						const y0 = y + wR / 2 + 0.09 * H;
+						const pts: string[] = [];
+						for (let i = 0; i <= 16; i++) {
+							const u = i / 16;
+							pts.push(`${xTrans + k * 0.014 * H + 0.004 * H * Math.sin(2 * Math.PI * (1.5 * u + 0.6 * t) + k)},${y0 + u * 0.05 * H}`);
+						}
+						return <polyline key={k} points={pts.join(' ')} fill="none" stroke={L.caldura} strokeWidth={0.0016 * H} opacity={0.75} />;
+					})}
 				</g>
 			) : null}
 			{box(xMotor, 0.16 * H, 0.14 * H)}
 			{box(xTrans, 0.09 * H, 0.1 * H)}
+			<Text x={xMotor} y={y - 0.07 * H - 0.022 * H} ancora="middle" vers o={oEtichete}>
+				motor
+			</Text>
+			<Text x={xTrans} y={y - 0.05 * H - 0.022 * H} ancora="middle" vers o={oEtichete}>
+				transmisie
+			</Text>
 			<circle cx={xRoata} cy={y} r={rRoata} fill={L.umplere} stroke={L.linie} strokeWidth={G.contur} {...NS} />
 			<circle cx={xRoata} cy={y} r={rRoata * 0.67} fill="none" stroke={L.linie2} strokeWidth={G.cota} {...NS} />
 			<circle cx={xRoata} cy={y} r={rRoata * 0.13} fill="none" stroke={L.linie2} strokeWidth={G.cota} {...NS} />

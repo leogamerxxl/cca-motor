@@ -41,9 +41,10 @@ fracțiuni din H, ca să arate la fel la 720p, la 4K și pe web.
 |---|---|---|
 | `fundal` | `#050506` | fundalul scenei (aproape negru, nu `#000` pur) |
 | `stea` | `#ffffff` la 0,06–0,22 | puncte rare de „cer”; maximum 40 pe cadru, 1–2 px, statice (paralaxă 0,05 la panoramare) |
-| `sol-sus` | `#8c8c8f` | muchia de sus a solului (o linie de 0,0012H în `linie-2` o subliniază) |
-| `sol-mij` | `#3e3e41` | la 35 % din adâncimea vizibilă a solului |
-| `sol-jos` | `#050506` | de la 75 % în jos: solul se stinge în fundal înainte de banda firului (gradient vertical, singurul permis) |
+| `sol-sus` | `#38383b` | solul e un plan gri-închis **plat**: `sol-sus` → `sol-mij` variază ≤ 8 % în luminanță |
+| `sol-mij` | `#333336` | până la 72 % din adâncimea solului (0,15H) |
+| `sol-jos` | `#050506` | ultimele 28 %: solul se stinge în negru (gradient vertical, singurul permis) |
+| `sol-muchie` | `#6a6a6e` | muchia de sus a solului, o linie de 0,0014H; sub `SUB_SOL = SOL_Y + 0,175H` fondul e negru și acolo stau cotele și numerele, niciodată pe gri |
 | `sol-umbra` | `#000000` la 0,30 | umbra de contact a roților (elipsă plată, blur 0,004H) |
 | `linie` | `#f2f2f2` | desen principal: mașină, roți, săgeți, formule, jetoane |
 | `linie-2` | `#a6a6a6` | aparate: cote, rigle, axe, conul de frecare, liniile de curgere, etichete |
@@ -71,7 +72,8 @@ Fără personaj nu mai există cyanul. **Pilotul rămâne monocrom**; singura cu
    reperul de calitate; un accent ar împinge filmul spre infografic.
 
 Interzis: neon, glow, `box-shadow`, gradiente pe text sau pe săgeți, culori „semantice” de interfață
-(verde = bine, roșu = rău). Verdictul DA/NU se spune în cuvinte (versalete) și prin forma jetonului.
+(verde = bine, roșu = rău). Verdictul DA/NU se spune ca relație în rândul de substituție („1,292 > 0,8”,
+„≤ µ_a·M·g”) și prin forma jetonului (colțul crestat), nu prin cuvinte pe carte.
 
 ---
 
@@ -143,9 +145,9 @@ condensat într-un jeton.
   simbolul, 0,030H înălțime.
 - Variante:
   - **provizoriu** (ipoteză, înlocuită mai târziu): contur întrerupt;
-  - **verificare NU** (F02, apoi M05, K03, A03, S04): colțul dreapta-sus crestat la 45° și „NU” în versalete
-    0,011H; jetonul rămâne în lanț;
-  - **verificare DA** (F04): colț întreg, „DA” în versalete 0,011H;
+  - **verificare NU** (F02, apoi M05, K03, A03, S04): colțul dreapta-sus crestat la 45°, fără cuvânt; jetonul
+    rămâne în lanț (revizia 4: „NU”/„DA” scoase de pe carte, verdictul e relația din rândul de substituție);
+  - **verificare DA** (F04): colț întreg, fără cuvânt;
   - **funcție** (`F_ra(v) = 0,399·v²`): un mic desen al curbei (0,03H) în stânga simbolului.
 
 ### Mișcările (30 fps; toate cu `cubic-bezier(0.33, 0, 0.2, 1)`, fără overshoot)
@@ -169,10 +171,13 @@ condensat într-un jeton.
   0,085H (strat de ecran, deasupra lumii, sub negrul de tranziție). Solul se stinge înainte de bandă.
 - **8 ticuri în pilot**: P01, P02, F01, F05, F02, F03, F04, „→” (ce urmează, punctat). În filmul întreg, un
   tic pe act. Sub ticul curent: simbolul rezultatului (KaTeX, `linie-2`), niciodată id-ul.
-- Deasupra fiecărui tic stă **teancul** lui: jetoanele compacte ale pasului, suprapuse cu decalaj 0,004H.
-  Se vede simbolul cărții de sus; restul se ghicește după muchii (maximum 4 muchii desenate). Premisele P01
-  și P02 sunt teancuri groase (7 și 8 cărți); când o carte e cerută, ea alunecă din teanc și își arată
-  simbolul abia atunci.
+- Deasupra fiecărui tic stă **teancul** lui, desenat ca linii scurte (una pe carte, maximum 4), fără chenare.
+  La un teanc de rezultate se scrie doar simbolul cărții de sus (KaTeX, `T.jetonCompact` = 0,019H, `linie-2`;
+  `linie` cât e aprins); teancurile de premise P01 și P02 rămân doar linii, iar între ticurile lor stă o
+  singură etichetă în versalete `linie-3`: „date”. Id-urile pașilor nu se scriu (§4: anti-HUD).
+- **Firul stă stins la 15 %** (`opacitateFir`) și se aprinde doar cât lucrează: la deschiderea și închiderea
+  actului și în fereastra fiecărui eveniment (naștere/coborâre, ridicare/zbor), cu 15 cadre de intrare și 24
+  de ieșire. Cărțile în zbor și firele lor de legătură nu sunt atenuate.
 - **Fiecare act începe cu firul deja populat**: titlul pe negru, apoi lumea apare cu teancurile actelor
   anterioare la locul lor. Ticul actului curent este aprins (`linie`), cele trecute `linie-2`, cele viitoare
   `linie-3`.
@@ -267,6 +272,9 @@ condensat într-un jeton.
   timpul până la stâlpul de 100 km/h egal cu `aderenta.ta` / `aderenta.ta_doc` la ±1 cadru.
 - Unghiul roții = ∫ v/r dt (abatere < 0,5°), cu excepția declarată a patinării din Actul III.
 - Lungimea fiecărei săgeți = forța × scara activă (abatere < 1 px) în fiecare cadru în afara negrului.
+- **Rânduri închise**: fiecare rând de substituție se construiește cu `rand()` (`scene/comun.tsx`) din
+  operanzii rotunjiți exact cum se scriu; rezultatul recalculat din ei, scris cu aceleași zecimale, trebuie să
+  fie identic cu cel din date (registrul `RANDURI`; verificarea raportează `randuriInchise`).
 - Niciun obiect nu sare: deplasarea pe un cadru ≤ 4× mediana vecinilor (în afara tăieturilor).
 - Cel mult 4 elemente de text pe cadru; cel mult un jeton în mișcare.
 
@@ -274,8 +282,8 @@ condensat într-un jeton.
 
 ## 8. Scena și camera
 
-- Fundal `fundal` cu stele rare; sol plan văzut ușor de sus, orizontul la 0,64–0,68H, solul se stinge în
-  0,20H (nu mai e un bloc gri greu). Diagramele (v–F, F·x, banda de putere, roata) stau pe negru, fără sol.
+- Fundal `fundal` cu stele rare; sol plan, plat (§2), orizontul la 0,64–0,68H, adâncimea 0,15H (nu mai e un
+  bloc gri greu). Diagramele (v–F, F·x, banda de putere, roata) stau pe negru, fără sol.
 - **Spațiu negativ mare**: în cadrul larg mașina ocupă 18–25 % din lățime, în cel mediu 35–45 %; în prim-plan
   roata are 0,45H. În fața mașinii rămâne loc pentru săgeata aerului.
 - Camera 2D virtuală (o transformare pe containerul lumii):
@@ -371,3 +379,34 @@ scârțâitul scurt al patinării, un clic moale la andocarea unui jeton. Fără
 7. Viteza roților, accelerația și timpii sunt cei din date?
 8. După ultima informație nouă există cel puțin 1 s de liniște?
 9. Se vede de unde vine fiecare intrare (jetonul ridicat de pe fir) și unde pleacă rezultatul?
+
+
+---
+
+## 14. Revizia 4 (după a doua critică) — ce s-a fixat în gramatică
+
+- **Ancora formulelor** (`tema.ts`): rândul formulei la `FORM_Y = 0,15H`, rândurile de substituție sub el la
+  pasul `RAND_PAS = 0,068H`; pe orizontală formula stă lângă obiectul măsurat (≤ 0,25W de el), niciodată
+  peste mașină. În push-in, formulele sunt fixe pe ecran (`dinEcran`).
+- **Mărimi minime**: `T.jetonCompact` 0,019H, `T.jetonNota` 0,014H, bara de scară și ticurile 0,017H,
+  etichetele graficelor 0,017H: lizibile și la 50 %.
+- **Tăieturile** (`negruAct`): negrul intră în 10 cadre, stă 6, iese în 12; tot textul de dinaintea unei
+  tăieturi iese în 12 cadre și s-a stins când începe negrul (`panaLa(k)` = [k − 24, 12]). Nicio ieșire de
+  4–6 cadre („pop”).
+- **Planul F · x are o singură scară** în actele II și III (`FX`: 10 kN = 0,13H, 10 m = 0,07W), cu axe,
+  ticuri la 10 kN și 10 m, fără cifre, doar literele F și x (`AxeFx`). În Actul III dreptunghiul actului II
+  stă punctat, stins, la aceeași scară, ca ariile să se compare direct.
+- **Banda de putere**: cutiile poartă etichete în versalete („motor”, „transmisie”); căldura e o ramificație
+  de 0,08H și trei unde subțiri `caldura` care urcă încet, nu o pată.
+- **η_tr = 1 − 0,01**: în Actul II jetonul η_tr se deschide în formulă ca `(1 − 0,01)` (pierderea din date),
+  nu ca 0,99 apărut din nimic.
+- **F_t(a_doc)** e jeton propriu pe F01 (născut din cota tracțiunii cerute în C4); îl ridică µ necesar (C6) și
+  dreptunghiul punctat (C14).
+- **Actul I**: tracțiunea care ar ține mașina (M·a + k·v² + F_f) apare ca săgeată-fantomă (contur întrerupt)
+  lângă rezistențe, ca să se vadă ce lipsește când mașina rulează liber.
+- **Greutatea se aplică în centrul de masă static** (`pilot.f_static` = 0,5, din `ipoteze_masina.json`),
+  reacțiunea normală în punctul rezultantei la pornire (`pilot.f_fata`); paritatea
+  `f_static − (a/g)·(h/L) = f_fata` e verificată de `extrage_date.mjs`. Mașina se retrage la un contur stins
+  cât durează diagrama de forțe.
+- **Cursa (Actul III, C1–C3 și C9)**: camera urmărește mașina (arc critic amortizat, ω = 6 rad/s) la 60 px/m
+  (mașina ≈ 300 px) și se oprește lin cu stâlpul la 0,75W.

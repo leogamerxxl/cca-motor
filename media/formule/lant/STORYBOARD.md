@@ -95,7 +95,7 @@ Detaliat în Partea 2. Rezultat: `F_f = 300,4 N`, `F_ra(v) = k·v²` (jeton-func
 
 Detaliat în Partea 2. Rezultat: `P_n = 299,2 kW` → M02 (puterea continuă a motoarelor).
 
-### Actul III — Aderența și P_max (F01, F02, F03, F04) · 90 s · PILOT C
+### Actul III — Aderența și P_max (F01, F02, F03, F04) · 104 s · PILOT C
 
 Detaliat în Partea 2. Rezultat: `F_a = 18 488,3 N`, `P_max = 518,8 kW` → B02, K01, M04, M01.
 
@@ -263,10 +263,16 @@ Detaliat în Partea 2. Rezultat: `F_a = 18 488,3 N`, `P_max = 518,8 kW` → B02,
 
 ---
 
-## PARTEA 2 — Pilotul: actele I, II, III (≈ 3 min 34 s) · revizia 3, fără personaj
+## PARTEA 2 — Pilotul: actele I, II, III (≈ 3 min 51 s) · revizia 4, fără personaj
 
 Format: 1920 × 1080, 30 fps. Compozițiile Remotion: `PilotAer` (I), `PilotPn` (II), `PilotAderenta` (III) și
 `Pilot` (cele trei legate). Randare `--concurrency 2`, CRF 20–24, fiecare mp4 < 8 MB.
+
+**Revizia 4** (după a doua critică): sol plat, fir stins la 15 % care se aprinde doar cât lucrează, rânduri
+de substituție închise și verificate automat, formule ancorate la `FORM_Y`, tăieturi fără „pop”, planul F · x
+la o singură scară în II și III, cursa din III cu camera care urmărește; în I tracțiunea-fantomă și
+`F_ra = k·v²` scris explicit; în II construcția pe negru, `η_tr = 1 − 0,01` și benzile etichetate. Detaliile
+de gramatică: `STIL.md` §14; tabelul actului III mai jos e cel nou.
 
 Revizia 3 înlocuiește complet reviziile 1–2: **omulețul nu mai există**. Au fost tăiate bătăile care existau
 doar pentru el (intrarea cu jetoane la piept, împinsul, săritura pe acoperiș, aplecarea în vânt, „ține-te”,
@@ -385,31 +391,33 @@ al ciclului P3 și nici din η_rd al reductorului din etapa 3. Pe web, la hover 
 
 ---
 
-### PILOT C — Actul III · „Aderența și P_max” (F01, F02, F03, F04) · ≈ 90 s
+### PILOT C — Actul III · „Aderența și P_max” (F01, F02, F03, F04) · ≈ 104 s (revizia 4)
 
 **Întrebarea (doar pe web):** „Cât de tare poate accelera mașina?”
 **Pe fir la început:** P01, P02, F01 {F_f, F_ra(v)}, F05 {P_n, η_tr}.
-**Ies:** `F_a = 18 488,3 N [NU]` → M01; `P_max = 518,8 kW` → B02, K01, M04; `P_ax(a_doc) = 837,8 kW [DA]`.
+**Ies:** `F_t(a_doc) = 29 857,5 N` → F01; `F_a = 18 488,3 N` (colț crestat) → F02 → M01; `P_max = 518,8 kW`
+→ F03 → B02, K01, M04; `P_ax(a_doc) = 837,8 kW` → F04.
 
-| # | t (s) | Cameră | Ce se mișcă | Ce se măsoară | Text nou (unul) | Pe ecran | Pauză | Chei |
-|---|---|---|---|---|---|---|---|---|
-| C1 | 0–3 | negru → larg, fix (≈ 60 m de drum vizibili) | titlul; mașina și fantoma (suprapuse) la linia de start; rigla de drum cu ticuri mari la 10 m | — | titlul actului | 1 | 1 s | — |
-| C2 | 3–9 | larg, fix | **fantoma** (clasa documentată) pornește singură cu a_doc constant, în timp real; la 100 km/h trece de un loc al drumului unde apare stâlpul ei (31,1 m) | jetonul t₀₋₁₀₀ se ridică din P01 și se așază pe stâlp | `t₀₋₁₀₀ = 2,24 s` | 2 | 1,5 s | `pilot.d100_doc`, `aderenta.ta_doc` |
-| C3 | 9–14 | fix | fantoma revine estompată la start (nu se „derulează”: se stinge și reapare în 12 cadre) | — | formula `a = V_a / t₀₋₁₀₀`, rândul `27,78 / 2,24 = 12,42 m/s²` (V_a din P02) | 4 | 1,5 s | `pilot.Va`, `aderenta.a_doc` |
-| C4 | 14–24 | tăietură → mediu, fix pe mașina noastră (40 % W) | schimbarea scării: bara „1 kN” se scurtează și devine „10 kN”; jetoanele F_ra(v) și F_f se ridică din F01 și se desfac în săgețile AER (la 100 km/h) și RULARE: la noua scară sunt aproape puncte; jetoanele M și a_doc se unesc într-o săgeată mare `M·a` din pata de contact spre înainte; cele trei se pun cap la coadă: tracțiunea cerută | cota pe săgeata totală | formula `F_t = M·a + F_ra + F_f`, apoi `29 857,5 N` | 4 | 2 s | `aer.Fra_100`, `tractiune.Ff`, `vehicul.M`, `aderenta.a_doc`, `aderenta.Ft_doc` |
-| C5 | 24–28 | fix | formula iese | o paranteză peste segmentul M·a | `inerție 98 %` | 3 | 1,5 s | `pilot.cota_inertie` |
-| C6 | 28–40 | push-in 1,0 → 1,3× | din centrul de masă coboară greutatea (jetoanele M, g → `G`); sub mașină, **punctul rezultantei** (între pete, după împărțirea sarcinii); din el reacțiunea normală în sus, egală cu G; tracțiunea se mută în același punct; din el se trasează **conul de frecare** (deschidere atan µ_a, jetonul µ_a din P02 se așază pe muchia lui); rezultanta cerută (diagonala punctată a lui F_t și N) **iese din con** | eticheta pe greutate, apoi numărul limitei pe un tic vertical („peretele”) la F_a pe linia solului | `G = 23 110 N` (iese când intră formula), apoi formula `F_a = µ_a · M · g` și `18 488,3 N`; pe diagonală `µ necesar 1,292` | 4 | 2 s | `pilot.G`, `constante.mu_a`, `aderenta.Fa`, `aderenta.mu_necesar` |
-| C7 | 40–44 | fix | jetonul `F_a = 18 488,3 N` se naște la perete cu colțul crestat și `NU` (F_t ≤ F_a? nu); coboară la F02 | — | jeton `F_a` | 2 | 1 s | — |
-| C8 | 44–47 | mediu, fix | mașina încearcă a_doc: roțile se învârt vizibil mai repede decât drumul (spițe ascuțite la ω real), pata de contact lasă o urmă gri pe sol, mașina abia se urnește | — | — | 1 | 0,5 s | — |
-| C9 | 47–56 | **tăietură pe negru** → larg, fix (ca în C1) | pornire curată, la limită: tracțiunea stă lipită de perete (F_t = F_a); mașina cu a constant, fantoma alături cu a_doc, amândouă din repaus, în timp real; fantoma își atinge stâlpul la 2,24 s, mașina pe al ei (50,8 m) la 3,66 s | stâlpul mașinii | formula `a = (F_a − F_ra − F_f) / M` + `7,59 m/s²`, apoi `3,66 s` pe stâlp | 4 | 2 s | `aderenta.a`, `pilot.d100`, `aderenta.ta` |
-| C10 | 56–64 | **tăietură pe negru** → roata în prim-plan (0,45H), pe negru | jetonul r din P02 se desface în cota butuc → pată; jetonul F_a se ridică din F02 și se desface în săgeata la pată; un arc subțire în jurul butucului (cuplul) | — | formula `M_r = r · F_a`, rândul `0,35 · 18 488,3 = 6 470,9 N·m` | 4 | 1,5 s | `constante.r`, `aderenta.Fa`, `pilot.Mr` |
-| C11 | 64–70 | fix | roata se rostogolește la 100 km/h (disc); triunghiul vitezelor: v butucului (V_a, din P02) și viteza petei față de butuc, cu raza între ele | — | formula `Ω_r = V_a / r`, rândul `27,78 / 0,35 = 79,37 rad/s` (formula cuplului iese) | 4 | 1,5 s | `pilot.Va`, `pilot.Omega_r_Va` |
-| C12 | 70–76 | retragere: roata + transmisia + arborele (banda de putere din II) | `P_r = M_r · Ω_r = 513,6 kW` intră la roată; banda urcă spre motor; jetonul η_tr se ridică **din F05** (folosit în Actul II, aceeași trecere, 1 s) | — | formula `P_max = P_r / η_tr`, rândul `513,6 / 0,99 = 518,8 kW` | 4 | 2 s | `pilot.Pr`, `pilot.eta_tr`, `aderenta.P_max` |
-| C13 | 76–78 | fix | jetonul `P_max = 518,8 kW` se naște la arbore, coboară la F03 | — | jeton `P_max` | 2 | 1 s | — |
-| C14 | 78–84 | **tăietură pe negru** → planul F · x din Actul II, lățimea = V_a (27,78 m în 1 s) | dreptunghiul plin F_a × V_a (puterea la limită); peste el, punctat, F_t(a_doc) × V_a; jetonul P_decl se ridică din P01 și se desface într-un contur întrerupt de aceeași lățime, cu înălțimea puterii declarate: cade la câțiva pixeli deasupra dreptunghiului punctat | paranteză între cele două contururi punctate | `837,8 kW`, apoi `870,9 kW`, apoi `−3,8 %` | 4 | 2 s | `aderenta.P_fara_aderenta`, `vehicul.P_doc`, `pilot.F_echiv_Pdoc`, `pilot.dif_P_doc` |
-| C15 | 84–86 | fix | jetonul `P_ax(a_doc) = 837,8 kW` cu `DA` (formulele reproduc fișa tehnică) coboară la F04 | — | jeton | 2 | 1 s | — |
-| C16 | 86–90 (+ ieșire) | tăietură → mediu pe mașină, sub pornire | punctul rezultantei se desface în cele două pete: două conuri, de mărimi după sarcina pe punte (`pilot.f_fata`, fără număr), două săgeți de tracțiune lipite de pereții lor; și roata din față trage | — | eticheta `AMBELE PUNȚI TRAG` | 1 | 1 s | `pilot.f_fata` (proporții) |
-| — | ieșire | — | din F_a și P_max pornesc linii punctate spre ticul „→” (M01, B02, K01, M04, fără nume); ticurile F01–F04 se aprind | — | (pe fir) | 0 | 1 s, negru | — |
+Toate rândurile de substituție sunt „închise” (`rand()`, STIL §7.6): operanzii scriși refac rezultatul scris.
+Formulele stau la `FORM_Y`, rândurile la `FORM_Y + RAND_PAS` (STIL §14). Cel mult 4 texte pe cadru.
+
+| # | t (s) | Cameră | Ce se mișcă | Text nou (formula, apoi rândul) | Chei |
+|---|---|---|---|---|---|
+| C1 | 0–3 | negru → cursă, 60 px/m (mașina ≈ 300 px, centrul la 0,28W) | titlul; mașina și fantoma suprapuse la start; rigla cu ticuri | titlul actului | — |
+| C2 | 3–9 | **urmărire**: arc critic amortizat (ω = 6 rad/s), se oprește lin cu stâlpul la 0,75W | fantoma pornește cu a_doc; stâlpul ei (31,1 m) apare la 100 km/h; jetonul t₀₋₁₀₀ din P01 se așază pe stâlp | — | `pilot.d100_doc`, `aderenta.ta_doc` |
+| C3 | 9–14 | fix (camera oprită) | jetoanele V_a (P02) și a_doc (P01) se deschid în rând | `t₀₋₁₀₀ = V_a / a_doc`; `27,78 / 12,42 = 2,24 s` (sensul din sursă) | `pilot.Va`, `aderenta.a_doc` |
+| C4 | 14–24 | tăietură → mediu, fix | scara 1 kN → 10 kN; F_ra și F_f se desfac în săgeți; M și a_doc în `M·a`; cap la coadă: tracțiunea cerută; cota sub sol, pe negru | `F_t = M·a + F_ra + F_f`; numărul cotei devine jetonul **F_t(a_doc) = 29 857,5 N**, care coboară pe F01 | `aderenta.Ft_doc` |
+| C5 | 24–28 | fix | paranteza peste M·a | `inerție 98 %` | `pilot.cota_inertie` |
+| C6 | 28–40 | push-in 1,0 → 1,3×; mașina se retrage la un contur stins | M și g → rând; **G din centrul de masă static** (`f_static`); N în punctul rezultantei; µ_a (P02) → rând; conul, diagonala cerută, peretele; F_t(a_doc) ridicat din F01 → rând | `G = M·g`; `2 355,8 · 9,81 = 23 110,4 N` (eticheta `G = 23 110,4 N`), apoi `F_a = µ_a · G`; `0,8 · 23 110,4 = 18 488,3 N`, apoi `µ_nec = F_t / G`; `29 857,5 / 23 110,4 = 1,292 > 0,8` | `pilot.G`, `pilot.f_static`, `aderenta.Fa`, `aderenta.mu_necesar` |
+| C7 | 40–44 | fix | numărul peretelui devine jetonul `F_a` (colț crestat, fără cuvânt) și coboară la F02 | — | — |
+| C8 | 44–47 | mediu | patinarea: roțile mai repede decât drumul; urme subțiri (0,004H) | — | — |
+| C9 | 47–64 | **tăietură** → cursă cu urmărire pe mașina noastră; oprire lină cu stâlpul ei la 0,75W | întâi rândul accelerației (F_a din F02, F_ra cu valoarea la V_a `308,2`, F_f, M), apoi pornirea curată alături de fantomă; eticheta fantomei se estompează cât trece mașina prin dreptul ei | `a = (F_a − F_ra(V_a) − F_f)/M`; `(18 488,3 − 308,2 − 300,4)/2 355,8 = 7,59 m/s²`; stâlpii `2,24 s`, `3,66 s`; apoi `t₀₋₁₀₀ = V_a / a`; `27,78 / 7,59 = 3,66 s` | `aderenta.a`, `pilot.d100`, `aderenta.ta` |
+| C10 | 64–72 | tăietură → roata (2,25×) | r → cota; F_a → săgeata la pată; arcul cuplului; `6 470,9 N·m` rămâne lângă arc, în afara anvelopei | `M_r = r · F_a`; `0,35 · 18 488,3 = 6 470,9 N·m` | `pilot.Mr` |
+| C11 | 72–78 | fix | roata se rostogolește; doar viteza butucului (fără triunghi, fără diagonală, fără inele); `79,37 rad/s` lângă roată | `Ω_r = V_a / r`; `27,78 / 0,35 = 79,37 rad/s` | `pilot.Omega_r_Va` |
+| C12 | 78–84 | retragere la banda de putere | banda urcă spre motor; căldura în unde; η_tr din F05 | `P_r = M_r · Ω_r`; `6 470,9 · 79,37 = 513,6 kW`, apoi `P_max = P_r / η_tr`; `513,6 / 0,99 = 518,8 kW` | `pilot.Pr`, `aderenta.P_max` |
+| C13 | 84–86 | fix | `P_max` se naște din rezultatul rândului și coboară la F03 | — | — |
+| C14 | 86–100 | tăietură → planul F · x **la scara actului II** (axe cu ticuri) | dreptunghiul actului II punctat, stins; plin F_a × V_a cu `513,6 kW la roată`; F_t(a_doc) din F01 → latura dreptunghiului punctat; P_decl din P01 → conturul întrerupt; cota verticală între ele | `P_ax(a_doc) = F_t(a_doc)·V_a/η_tr`; `29 857,5 · 27,78 / 0,99 = 837,8 kW` → jetonul `P_ax` la F04; apoi `837,8 kW la ax`, `870,9 kW la ax`, `−3,8 %` | `aderenta.P_fara_aderenta`, `vehicul.P_doc`, `pilot.F_echiv_Pdoc`, `pilot.dif_P_doc` |
+| C16 | 100–104,5 | tăietură → mediu | două conuri pe pete (după `f_fata`), două săgeți lipite de pereți | `AMBELE PUNȚI TRAG` | `pilot.f_fata` |
 
 **Ce rămâne în minte:** forța pentru pornirea documentată e aproape toată inerție; asfaltul nu poate da mai
 mult de µ_a·M·g; de aceea proiectăm pentru 0–100 în 3,66 s, nu 2,24 s, iar puterea maximă a sistemului este
@@ -426,7 +434,10 @@ fiecare punte trebuie să tragă.
   săgeata se oprește la perete, excesul trage după ea o prelungire punctată `linie-3`, roțile încep să se
   învârtă mai repede decât drumul, iar urma gri se lungește cu cât tragi mai mult. Un număr: `t₀₋₁₀₀ = … s`,
   care scade până la 3,66 s și **rămâne acolo**; stâlpul-fantomă 2,24 s stă punctat, inaccesibil. Formula pe
-  două rânduri: `F_t = M·a + F_ra + F_f` și, de la perete încolo, `≤ µ_a·M·g`.
+  două rânduri: `F_t = M·a + F_ra(100) + F_f = …` (operanzii rotunjiți cum se scriu, a cu 2 zecimale pe grila
+  glisorului de 0,01 m/s² și cu 4 la fixări; rezultatul refăcut din ei, deci rândul se închide) și
+  `≤ / > F_a = µ_a·M·g = 18 488,3 N`. Peretele poartă eticheta `µ_a·M·g`; verdictul („patinează”) se scrie
+  într-un singur loc, sub perete. `test_aderenta_web.mjs` verifică închiderea și coerența relației pe grilă.
 - **Puncte de fixare:** `aderenta.a` (versalete `LIMITA`; jetonul F_a se naște și coboară pe fir) și
   `aderenta.a_doc` (`µ necesar 1,292`).
 - **Al doilea strat:** butonul-text „și puterea?” derulează C10–C12 (roata, cuplul, Ω_r, banda de putere) cu
@@ -439,7 +450,8 @@ fiecare punte trebuie să tragă.
 
 1. `scripts/extrage_date.mjs`: cheile noi din blocul `pilot` (tabelul de mai sus), cu paritate
    `d100 = V_a·ta/2`, `F_echiv_Pdoc·V_a/η_tr = P_doc`.
-2. `src/lant/kit/`: scoaterea `rig/` din scene (directorul rămâne în repo, nefolosit); componente noi
+2. `src/lant/kit/`: `rig/` a fost scos cu totul în revizia 3 (rămâne doar în istoria git, înainte de
+   `7703dab`); componente noi
    `Cinematica.ts` (v(t), x(t), unghiul roților, tangaj), `Rigla.tsx` (drum, viteză), `Stalp.tsx`,
    `ScaraForte.tsx`, `ConFrecare.tsx`, `DiagramaFx.tsx`, `BandaPutere.tsx`, `TriunghiViteze.tsx`; în `Jeton.tsx`
    și `Fir.tsx`: teancuri, naștere, coborâre, ridicare-copie cu fir de legătură, desfacere în săgeată;

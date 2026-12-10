@@ -1,5 +1,6 @@
-// Verifică continuitatea mișcării omulețului în cele trei acte pilot (fără randare).
-// Rulare: node scripts/verifica_miscare.mjs   → cod de ieșire 1 dacă există pocnituri.
+// Verifică mișcarea în cele trei acte pilot, fără randare (STIL §7.6): texte ≤ 4, un singur jeton în mișcare,
+// săgeți = forță × scară, fără sărituri de un cadru, cinematica mașinii și timpii 0–100 din date.
+// Rulare: node scripts/verifica_miscare.mjs   → cod de ieșire 1 dacă există probleme.
 import {build} from 'esbuild';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import path from 'node:path';
@@ -18,15 +19,13 @@ await build({
 	logLevel: 'error',
 	banner: {js: "import {createRequire as __cr} from 'module'; const require = __cr(import.meta.url);"},
 });
-const {verifica, urma} = await import(pathToFileURL(iesire).href);
-if (process.argv[2] === 'urma') {
-	console.log(urma(process.argv[3], Number(process.argv[4]), Number(process.argv[5])));
-	process.exit(0);
-}
-const rez = verifica(Number(process.argv[2] ?? 14), Number(process.argv[3] ?? 4));
-if (rez.length === 0) {
-	console.log('Mișcare continuă: nicio pocnitură.');
+const {verifica} = await import(pathToFileURL(iesire).href);
+const {probleme, rezumat} = verifica();
+console.log(JSON.stringify(rezumat, null, 1));
+if (probleme.length === 0) {
+	console.log('Mișcare verificată: nicio problemă.');
 } else {
-	console.table(rez);
+	console.table(probleme.slice(0, 60));
+	console.log(`${probleme.length} probleme`);
 	process.exitCode = 1;
 }

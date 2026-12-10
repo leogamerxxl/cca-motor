@@ -36,6 +36,7 @@ const get = (obj, cale, sursa) => {
 const E2 = citeste('etapa2-calcule/rezultate/rezultate_python.json');
 const E3 = citeste('etapa3-tema-motor/rezultate/rezultate_python.json');
 const E4 = citeste('etapa4-convertoare/rezultate/rezultate_python.json');
+const IPOTEZE3 = citeste('etapa3-tema-motor/date/ipoteze_masina.json');
 const PERF = citeste('simulink/rezultate/vehicul_performanta.json');
 const AUT = citeste('simulink/rezultate/vehicul_autonomie.json');
 const TR = citeste('simulink/rezultate/parametri_tractiune.json');
@@ -562,6 +563,8 @@ Object.assign(date, {
 		Pr,
 		dif_P_doc: Pax_fa != null && P_doc ? Pax_fa / P_doc - 1 : null,
 		f_fata: primul(E3, 'etapa3', 'tema.f_fata'),
+		// repartiția statică pe puntea față (centrul de masă; la viteză constantă), din ipotezele etapei 3
+		f_static: IPOTEZE3?.repartitie_statica_fata ?? null,
 		Va: v100,
 		// revizia 3 (fără personaj): mărimi care doar POZIȚIONEAZĂ obiecte (niciodată text pe ecran)
 		d100_doc: v100 != null && e2(`${V}.p2.a_doc`) ? (v100 * v100) / (2 * e2(`${V}.p2.a_doc`)) : null, // stâlpul fantomei, m
@@ -590,6 +593,7 @@ Object.assign(date, {
 	par('d100 = V_a·t_a/2', date.pilot.d100, v100 != null ? (v100 * e2(`${V}.p2.ta`)) / 2 : null);
 	par('d100_doc = V_a·t_a,doc/2', date.pilot.d100_doc, v100 != null ? (v100 * e2(`${V}.p2.ta_doc`)) / 2 : null);
 	par('F_echiv_Pdoc·V_a/η_tr = P_doc', date.pilot.F_echiv_Pdoc != null && pp_tr != null ? (date.pilot.F_echiv_Pdoc * v100) / (1 - pp_tr) : null, P_doc);
+	par('f_static − a/g·h/L = f_fata', IPOTEZE3 && e2(`${V}.p2.a`) != null && g ? IPOTEZE3.repartitie_statica_fata - (e2(`${V}.p2.a`) / g) * IPOTEZE3.h_L : null, date.pilot.f_fata);
 	par('tan(unghi_mu_nec) = F_t,doc/(M·g)', date.pilot.unghi_mu_nec != null ? Math.tan((date.pilot.unghi_mu_nec * Math.PI) / 180) : null, Ft_doc != null && M && g ? Ft_doc / (M * g) : null);
 }
 

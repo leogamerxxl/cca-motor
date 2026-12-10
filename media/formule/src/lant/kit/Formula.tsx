@@ -10,7 +10,7 @@ import {E, prog} from './timp';
  */
 export type Termen = {tex: string; o?: number; tip?: 'ord' | 'bin' | 'rel'; sub?: boolean; slot?: number};
 
-const OPT = {trust: true, strict: 'ignore' as const, throwOnError: false, output: 'html' as const};
+const OPT = {trust: true, strict: 'ignore' as const, throwOnError: true, output: 'html' as const};
 
 export const texFormula = (t: Termen[]) =>
 	t
@@ -19,7 +19,7 @@ export const texFormula = (t: Termen[]) =>
 			const inner = sub ? `\\underline{${tex}}` : tex;
 			let s = `\\htmlStyle{opacity:${oo.toFixed(3)};position:relative;top:${((1 - oo) * 0.06).toFixed(3)}em}{${inner}}`;
 			// locul care așteaptă o valoare: o subliniere subțire de lățimea valorii (nu o culoare)
-			if (slot > 0.001) s = `\\rlap{\\htmlStyle{opacity:${(slot * 0.6).toFixed(3)}}{\\underline{\\phantom{${tex}}}}}${s}`;
+			if (slot > 0.001) s = `\\mathrlap{\\htmlStyle{opacity:${(slot * 0.6).toFixed(3)}}{\\underline{\\phantom{${tex}}}}}${s}`;
 			return tip === 'rel' ? `\\mathrel{${s}}` : tip === 'bin' ? `\\mathbin{${s}}` : `{${s}}`;
 		})
 		.join(' ');

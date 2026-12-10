@@ -7,7 +7,7 @@
 import React from 'react';
 import {Tex} from './Formula';
 import {DefJeton, Jeton, JETON} from './Jeton';
-import {G, H, L, W} from './tema';
+import {G, H, L, T, versalete, W} from './tema';
 import {E, clamp, mix, prog} from './timp';
 
 export type Pt = [number, number];
@@ -44,7 +44,7 @@ export type EvJeton =
 	/** se naște deplin în `la` (ecran), stă, apoi (dacă `coboara`) alunecă pe arc spre ticul pasului și se andochează */
 	| {tip: 'nastere'; j: string; f: number; la: Pt; coboara?: number; pana?: number; sub?: boolean}
 	/** o copie urcă din teanc, zboară pe arc spre `spre` și: se deschide în valoare, se strânge (în săgeată) sau rămâne */
-	| {tip: 'ridicare'; j: string; f: number; spre: Pt; zbor?: number; final: 'deschide' | 'strange' | 'ramane'; pana?: number; din?: string};
+	| {tip: 'ridicare'; j: string; f: number; spre: Pt; zbor?: number; final: 'deschide' | 'strange' | 'ramane'; pana?: number; din?: string; arata?: string};
 
 export type Zbor = {
 	cheie: string;
@@ -60,6 +60,8 @@ export type Zbor = {
 	inMiscare: boolean;
 	deplinVizibil: boolean;
 	legatura?: {x1: number; y1: number; x2: number; y2: number; o: number};
+	/** valoarea arătată la deschidere, când diferă de a jetonului (de ex. F_ra(v) evaluată la V_a) */
+	arata?: string;
 };
 
 export type StareFir = {
@@ -171,6 +173,7 @@ export const stareFir = (f: number, defs: Record<string, DefJeton>, initial: Rec
 				inMiscare,
 				deplinVizibil: compact < 0.5 && contur > 0.5 && o > 0.3,
 				legatura: oLeg > 0 ? {x1: A[0], y1: A[1] - JETON.hCompact / 2, x2: x, y2: y, o: oLeg} : undefined,
+				arata: e.arata,
 			});
 		}
 	});
@@ -183,12 +186,35 @@ export const stareFir = (f: number, defs: Record<string, DefJeton>, initial: Rec
 	};
 };
 
+/**
+ * Opacitatea firului (STIL §6): firul stă la 15 % și se aprinde doar cât lucrează (o carte se ridică, zboară,
+ * coboară sau se andochează) și la deschiderea/închiderea actului. Ferestrele vin din aceleași evenimente ca
+ * `stareFir`, deci aprinderea precede mișcarea cu 15 cadre și se stinge la 24 de cadre după ea.
+ */
+export const opacitateFir = (f: number, ev: EvJeton[], durata: number, baza = 0.15) => {
+	let env = Math.max(1 - prog(f, 120, 150), prog(f, durata - 110, durata - 85));
+	for (const e of ev) {
+		let a: number, b: number;
+		if (e.tip === 'nastere') {
+			if (e.coboara == null) continue;
+			a = e.coboara - 15;
+			b = e.coboara + DUR.coborare + DUR.andocare * 3;
+		} else {
+			a = e.f - 15;
+			b = e.f + DUR.ridicare + (e.zbor ?? DUR.zbor) + 6;
+		}
+		if (f < a - 1 || f > b + 30) continue;
+		env = Math.max(env, Math.min(prog(f, a, a + 15, E.iese), 1 - prog(f, b + 6, b + 30)));
+	}
+	return baza + (1 - baza) * env;
+};
+
 export type StareTic = 'viitor' | 'trecut' | 'curent' | 'jumatate';
 
 /**
- * Firul de jos: linie `linie3` cu un tic pe pas, pe banda neagră; deasupra fiecărui tic teancul lui (cel mult 4
- * muchii; premisele pe dos, rezultatele cu simbolul cărții de sus); sub ticul curent simbolul rezultatului.
- * Peste fir: jetoanele în mișcare și firele lor de legătură. `inainte`: linii punctate spre ticul „→”.
+ * Firul de jos: linie `linie3` cu un tic pe pas, pe banda neagră; deasupra fiecărui tic teancul lui: muchii
+ * simple (linii scurte, fără cutii), iar la rezultate simbolul cărții de sus, fără chenar. Premisele (P01, P02)
+ * sunt doar muchii, cu eticheta „date” o singură dată. Peste fir: jetoanele în mișcare și firele lor de legătură.
  */
 export const Fir: React.FC<{
 	stare: StareFir;
@@ -205,35 +231,58 @@ export const Fir: React.FC<{
 	const wc = JETON.wCompact;
 	const hc = JETON.hCompact;
 	return (
-		<div style={{position: 'absolute', inset: 0, opacity: o, pointerEvents: 'none'}}>
-			<svg width={W} height={H} style={{position: 'absolute', inset: 0}}>
-				<line x1={X0} x2={ticX('F04')} y1={FIR_Y} y2={FIR_Y} stroke={L.linie3} strokeWidth={G.fir} {...NS} />
-				<line x1={ticX('F04')} x2={X1} y1={FIR_Y} y2={FIR_Y} stroke={L.linie3} strokeWidth={G.fir} strokeDasharray="2 5" {...NS} />
+		<div style={{position: 'absolute', inset: 0, pointerEvents: 'none'}}>
+			<div style={{position: 'absolute', inset: 0, opacity: o}}>
+				<svg width={W} height={H} style={{position: 'absolute', inset: 0}}>
+					<line x1={X0} x2={ticX('F04')} y1={FIR_Y} y2={FIR_Y} stroke={L.linie3} strokeWidth={G.fir} {...NS} />
+					<line x1={ticX('F04')} x2={X1} y1={FIR_Y} y2={FIR_Y} stroke={L.linie3} strokeWidth={G.fir} strokeDasharray="2 5" {...NS} />
+					{PASI.map(({id}) => {
+						const plin = stare.teancuri[id].length > 0;
+						const s: StareTic = id === curent ? 'curent' : stari[id] ?? (plin ? 'trecut' : 'viitor');
+						const a = stare.aprinde[id] ?? 0;
+						const x = ticX(id);
+						const hh = s === 'curent' ? h * 1.6 : h;
+						const c = s === 'curent' || a > 0.5 ? L.linie : s === 'viitor' ? L.linie3 : L.linie2;
+						return (
+							<g key={id}>
+								<line x1={x} x2={x} y1={FIR_Y - hh / 2} y2={FIR_Y + hh / 2} stroke={c} strokeWidth={s === 'curent' ? 1.8 : 1.2} {...NS} strokeDasharray={id === 'URM' ? '2 3' : undefined} />
+								{s === 'jumatate' ? <line x1={x} x2={x} y1={FIR_Y + h * 0.5} y2={FIR_Y + h * 1.4} stroke={L.linie} strokeWidth={1.2} {...NS} /> : null}
+							</g>
+						);
+					})}
+					{/* muchiile teancurilor: o linie scurtă pe carte (cel mult 4) */}
+					{PASI.map(({id}) => {
+						const n = stare.teancuri[id].length;
+						const m = Math.min(n, MAX_MUCHII);
+						const out: React.ReactNode[] = [];
+						for (let k = 0; k < m; k++) {
+							const [x, y] = locTeanc(id, k);
+							out.push(<line key={k} x1={x - wc * 0.38} x2={x + wc * 0.38} y1={y + hc / 2} y2={y + hc / 2} stroke={k === m - 1 ? L.linie2 : L.linie3} strokeWidth={G.jeton} {...NS} />);
+						}
+						return <g key={id}>{out}</g>;
+					})}
+				</svg>
+				{/* simbolul cărții de sus (doar la rezultate; premisele stau pe dos) */}
 				{PASI.map(({id}) => {
-					const plin = stare.teancuri[id].length > 0;
-					const s: StareTic = id === curent ? 'curent' : stari[id] ?? (plin ? 'trecut' : 'viitor');
-					const a = stare.aprinde[id] ?? 0;
-					const x = ticX(id);
-					const hh = s === 'curent' ? h * 1.6 : h;
-					const c = s === 'curent' || a > 0.5 ? L.linie : s === 'viitor' ? L.linie3 : L.linie2;
+					const st = stare.teancuri[id];
+					if (!st.length) return null;
+					const sus = defs[st[st.length - 1]];
+					if (sus.premisa) return null;
+					const [x, y] = locTeanc(id, st.length - 1);
 					return (
-						<g key={id}>
-							<line x1={x} x2={x} y1={FIR_Y - hh / 2} y2={FIR_Y + hh / 2} stroke={c} strokeWidth={s === 'curent' ? 1.8 : 1.2} {...NS} strokeDasharray={id === 'URM' ? '2 3' : undefined} />
-							{s === 'jumatate' ? <line x1={x} x2={x} y1={FIR_Y + h * 0.5} y2={FIR_Y + h * 1.4} stroke={L.linie} strokeWidth={1.2} {...NS} /> : null}
-						</g>
+						<div key={id} style={{position: 'absolute', left: x, top: y + 0.002 * H, transform: 'translate(-50%, -50%)'}}>
+							<Tex tex={sus.simbol} marime={T.jetonCompact} culoare={(stare.aprinde[id] ?? 0) > 0.5 ? L.linie : L.linie2} />
+						</div>
 					);
 				})}
-				{/* muchiile teancurilor (cărțile de dedesubt) */}
-				{PASI.map(({id}) => {
-					const n = stare.teancuri[id].length;
-					const m = Math.min(n, MAX_MUCHII);
-					const out: React.ReactNode[] = [];
-					for (let k = 0; k < m - 1; k++) {
-						const [x, y] = locTeanc(id, k);
-						out.push(<rect key={k} x={x - wc / 2} y={y - hc / 2} width={wc} height={hc} rx={JETON.raza} fill={L.umplere} stroke={L.linie2} strokeWidth={G.jeton} opacity={0.85} />);
-					}
-					return <g key={id}>{out}</g>;
-				})}
+				<div style={{position: 'absolute', left: (ticX('P01') + ticX('P02')) / 2, top: FIR_Y + h * 0.9, transform: 'translateX(-50%)', ...versalete(T.scara, L.linie3)}}>date</div>
+				{simbol && curent ? (
+					<div style={{position: 'absolute', left: ticX(curent), top: FIR_Y + h * 1.1, transform: 'translateX(-50%)'}}>
+						<Tex tex={simbol} marime={T.jetonCompact} culoare={L.linie2} />
+					</div>
+				) : null}
+			</div>
+			<svg width={W} height={H} style={{position: 'absolute', inset: 0}}>
 				{inainte.map((q, i) => {
 					if (q.p <= 0) return null;
 					const [xa, ya] = locTeanc(q.din, Math.min(stare.teancuri[q.din].length - 1, MAX_MUCHII - 1));
@@ -241,34 +290,16 @@ export const Fir: React.FC<{
 					const yt = FIR_Y - h;
 					const cx = (xa + xt) / 2;
 					const cy = Math.min(ya, yt) - 0.035 * H;
-					return <path key={i} d={`M${xa},${ya - hc / 2} Q${cx},${cy} ${xt},${yt}`} fill="none" stroke={L.linie3} strokeWidth={1.1} pathLength={1} strokeDasharray={`${0.012 * q.p} 0.012`} {...NS} opacity={Math.min(1, q.p * 4)} />;
+					return <path key={i} d={`M${xa},${ya - hc / 2} Q${cx},${cy} ${xt},${yt}`} fill="none" stroke={L.linie3} strokeWidth={1.1} pathLength={1} strokeDasharray={`${0.012 * q.p} 0.012`} {...NS} opacity={Math.min(1, q.p * 4) * o} />;
 				})}
 				{stare.zboruri.map((z) =>
 					z.legatura ? <line key={z.cheie} x1={z.legatura.x1} y1={z.legatura.y1} x2={z.legatura.x2} y2={z.legatura.y2} stroke={L.linie3} strokeWidth={G.fir} opacity={z.legatura.o} {...NS} /> : null,
 				)}
 			</svg>
-			{/* cartea de sus a fiecărui teanc */}
-			{PASI.map(({id}) => {
-				const st = stare.teancuri[id];
-				if (!st.length) return null;
-				const sus = defs[st[st.length - 1]];
-				const [x, y] = locTeanc(id, st.length - 1);
-				return (
-					<div key={id} style={{position: 'absolute', left: x, top: y, transform: 'translate(-50%, -50%)'}}>
-						<Jeton d={sus} mod={sus.premisa ? 'dos' : 'compact'} />
-					</div>
-				);
-			})}
-			{simbol && curent ? (
-				<div style={{position: 'absolute', left: ticX(curent), top: FIR_Y + h * 1.1, transform: 'translateX(-50%)'}}>
-					<Tex tex={simbol} marime={0.018 * H} culoare={L.linie2} />
-				</div>
-			) : null}
-			{stare.zboruri.map((z) => (z.o > 0.001 ? <CarteInZbor key={z.cheie} z={z} d={defs[z.j]} /> : null))}
+			{stare.zboruri.map((z) => (z.o > 0.001 ? <CarteInZbor key={z.cheie} z={z} d={z.arata ? {...defs[z.j], valoare: z.arata, unitate: undefined} : defs[z.j]} /> : null))}
 		</div>
 	);
 };
-
 const CarteInZbor: React.FC<{z: Zbor; d: DefJeton}> = ({z, d}) => {
 	const pozitie: React.CSSProperties = {position: 'absolute', left: z.x, top: z.y, transform: `translate(-50%, -50%) scale(${z.scala})`};
 	if (z.contur < 1) {

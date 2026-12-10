@@ -6,15 +6,15 @@ import React from 'react';
 import {LiniiAer} from '../kit/Aer';
 import {PunctRezultanta, SCARA, ScaraForte} from '../kit/Aparate';
 import {la, profil} from '../kit/Cinematica';
-import {Fir, stareFir} from '../kit/Fir';
-import {Formula, scrie, texNr} from '../kit/Formula';
+import {Fir, opacitateFir, stareFir} from '../kit/Fir';
+import {Formula, scrie} from '../kit/Formula';
 import {Grafic, TitluAct} from '../kit/Grafic';
 import {Masina, MASINA, xRezultanta} from '../kit/Masina';
 import {Cota, Linie, Sageata, Text} from '../kit/Masura';
 import {CAM0, Camera, InLume, laEcran, Scena} from '../kit/Scena';
-import {H, L, SOL_Y, SUB_SOL, T, W} from '../kit/tema';
+import {FORM_Y, H, L, RAND_PAS, SOL_Y, SUB_SOL, T, W} from '../kit/tema';
 import {E, clamp, mix, prog, vizibil} from '../kit/timp';
-import {D, FIR_INITIAL, JET, latimeTex as latime, PlanCadru, registruText, ro, SageataPlan, tintaTermen} from './comun';
+import {D, FIR_INITIAL, JET, latimeTex as latime, negruAct, panaLa, PlanCadru, rand, registruText, ro, SageataPlan, tintaTermen} from './comun';
 
 // ——— date (numai din date.json) ———
 const M = D.vehicul.M;
@@ -25,7 +25,7 @@ const vmaxKmh = D.vehicul.vmax_kmh;
 const v50 = D.aer.v50_kmh / 3.6;
 const v100 = D.aer.v100_kmh / 3.6;
 const R = D.constante.r;
-const FFATA = D.pilot.f_fata;
+const FFATA = D.pilot.f_static; // la viteză constantă și la rulare liberă: repartiția statică
 const C = D.constante;
 const V = D.vehicul;
 
@@ -56,12 +56,15 @@ const spate1 = (f: number) => X_OPRIRE - (la(P1.x, S) - la(P1.x, f)) * PPM1;
 const xR1 = (f: number) => spate1(f) + xRezultanta(FFATA) * PPM1;
 const cam1 = (f: number): Camera => {
 	const p = prog(f, A3, A3 + 75, E.camera);
-	return {x: mix(960, 1000, p), y: mix(540, 600, p), z: mix(1, 1.15, p)};
+	return {x: mix(960, CAM1_FIN.x, p), y: mix(540, CAM1_FIN.y, p), z: mix(1, CAM1_FIN.z, p)};
 };
-const FORM1: [number, number] = [0.66 * W, SOL_Y - 0.25 * H];
-const ROW1: [number, number] = [FORM1[0] + 2.43 * T.formula, FORM1[1] + 0.062 * H];
+// formula la ancora comună (FORM_Y pe ecran), deasupra săgeții măsurate: din coordonate de ecran în lumea cadrului
+const CAM1_FIN: Camera = {x: 1000, y: 600, z: 1.15};
+const dinEcran1 = (sx: number, sy: number): [number, number] => [(sx - W / 2) / CAM1_FIN.z + CAM1_FIN.x, (sy - H / 2) / CAM1_FIN.z + CAM1_FIN.y];
+const FORM1: [number, number] = dinEcran1(0.4 * W, FORM_Y);
+const ROW1: [number, number] = [FORM1[0] + 2.43 * T.formula, dinEcran1(0, FORM_Y + RAND_PAS)[1]];
 const SCARA1: [number, number] = [0.15 * W, SOL_Y - 0.05 * H];
-const R1 = [texNr(C.mu_f, 3), '\\cdot', texNr(V.M, 1), '\\cdot', texNr(C.g, 2), '=', `${texNr(Ff, 1)}\\,\\mathrm{N}`];
+const R1 = rand('A·F_f', [[C.mu_f, 3], '\\cdot', [V.M, 1], '\\cdot', [C.g, 2]], ([a, b, c]) => a * b * c, Ff, 1, 'N');
 
 // ——— cadrul 2: urmărire la 50, apoi 100 km/h ———
 const spate2 = (f: number) => 0.42 * W - (MASINA.lungime / 2) * PPM2 + 7 * la(P2.a, f); // camera rămâne puțin în urmă la accelerare
@@ -77,9 +80,9 @@ const panaGr = (f: number) => {
 	if (f < K2 + 135) return u100 * prog(f, K2 + 95, K2 + 135, E.inOut);
 	return u100 + (1 - u100) * prog(f, K2 + 185, K2 + 305, E.lin);
 };
-const FORM3: [number, number] = [0.2 * W, 0.22 * H];
-const ROW3: [number, number] = [FORM3[0], FORM3[1] + 0.065 * H];
-const R3 = ['k', '=', '\\tfrac{1}{2}', '\\cdot', texNr(C.rho, 3), '\\cdot', texNr(V.S, 2), '\\cdot', texNr(V.Cx, 4), '=', `${texNr(k, 3)}\\,\\mathrm{N{\\cdot}s^2/m^2}`];
+const FORM3: [number, number] = [0.2 * W, FORM_Y];
+const ROW3: [number, number] = [FORM3[0], FORM_Y + RAND_PAS];
+const R3 = rand('A·k', ['k', '=', '\\tfrac{1}{2}', '\\cdot', [C.rho, 3], '\\cdot', [V.S, 2], '\\cdot', [V.Cx, 4]], ([a, b, c]) => 0.5 * a * b * c, k, 4, 'N{\\cdot}s^2/m^2');
 const capatGr = (f: number): [number, number] => [GR.x + GR.l, GR.y - D.aer.Fra_vmax * scaraGr(f)];
 
 export const camera = (f: number): Camera => (f < K1 ? cam1(f) : CAM0);
@@ -92,12 +95,12 @@ const TX = registruText({
 	scara1: [S + 85, C5 + 60],
 	formF: [A, C5, 10, 12],
 	randF: [A + 140, C5, 10, 12],
-	scara2: [K1 + 9, K2 - 12, 8, 8],
-	aer: [K1 + 50, K2 - 12, 10, 8],
+	scara2: [K1 + 20, ...panaLa(K2)],
+	aer: [K1 + 50, ...panaLa(K2)],
 	v50: [K1 + 85, K1 + 300],
 	x4: [K1 + 340, K1 + 400],
-	v100: [K1 + 430, K2 - 12, 10, 8],
-	rulare2: [K1 + 445, K2 - 12, 10, 8],
+	v100: [K1 + 430, K2 - 24, 10, 12],
+	rulare2: [K1 + 445, K2 - 24, 10, 12],
 	axe: [K2 + 20, K2 + 750, 10, 15],
 	scara3: [K2 + 15, K2 + 365],
 	capat: [K2 + 310, K2 + 365],
@@ -119,20 +122,14 @@ const EV = [
 ];
 const fir = (f: number) => stareFir(f, JET, FIR_INITIAL.I, EV);
 
-const negru = (f: number) => {
-	if (f < 84) return 1 - prog(f, 66, 84);
-	const cut = (kk: number) => (f < kk ? prog(f, kk - 6, kk) : 1 - prog(f, kk + 8, kk + 14));
-	if (f > K1 - 10 && f < K1 + 20) return cut(K1);
-	if (f > K2 - 10 && f < K2 + 20) return cut(K2);
-	return prog(f, AER_DURATA - 16, AER_DURATA - 4);
-};
+const negru = (f: number) => negruAct(f, AER_DURATA, [K1, K2], [66, 84]);
 
 // ——— starea forțelor ———
-const sageti = (f: number): (SageataPlan & {x1: number; y1: number; x2: number; y2: number; p: number; o: number; fel?: 'punctat'})[] => {
-	const out: (SageataPlan & {x1: number; y1: number; x2: number; y2: number; p: number; o: number; fel?: 'punctat'})[] = [];
+const sageti = (f: number): (SageataPlan & {x1: number; y1: number; x2: number; y2: number; p: number; o: number; fel?: 'punctat' | 'fantoma'})[] => {
+	const out: (SageataPlan & {x1: number; y1: number; x2: number; y2: number; p: number; o: number; fel?: 'punctat' | 'fantoma'})[] = [];
 	if (f < K1) {
 		const rul = la(P1.v, f) > 0;
-		const oR = f < S ? vizibil(f, 84, Infinity, 1, 1) : 1 - prog(f, S, S + 6);
+		const oR = f < S ? vizibil(f, 84, Infinity, 10, 1) : 1 - prog(f, S, S + 6);
 		const p = prog(f, 84, 102, E.out);
 		const x = xR1(f);
 		const Lr = Ff * SCARA.mica;
@@ -144,9 +141,15 @@ const sageti = (f: number): (SageataPlan & {x1: number; y1: number; x2: number; 
 		const Fa = k * v * v;
 		const [bx, by] = botAer(f);
 		const pA = prog(f, K1 + 30, K1 + 48, E.out);
-		out.push({id: 'aer', F: Fa, scara: SCARA.mica, L: Fa * SCARA.mica * pA, creste: pA < 1, x1: bx + Fa * SCARA.mica, y1: by, x2: bx, y2: by, p: pA, o: 1 - prog(f, K2 - 12, K2 - 4)});
+		const iese = 1 - prog(f, K2 - 24, K2 - 12);
+		out.push({id: 'aer', F: Fa, scara: SCARA.mica, L: Fa * SCARA.mica * pA, creste: pA < 1, x1: bx + Fa * SCARA.mica, y1: by, x2: bx, y2: by, p: pA, o: iese});
 		const x = xR2(f);
-		out.push({id: 'rulare', F: Ff, scara: SCARA.mica, L: Ff * SCARA.mica, x1: x, y1: Y_ROAD, x2: x - Ff * SCARA.mica, y2: Y_ROAD, p: 1, o: 1 - prog(f, K2 - 12, K2 - 4)});
+		out.push({id: 'rulare', F: Ff, scara: SCARA.mica, L: Ff * SCARA.mica, x1: x, y1: Y_ROAD, x2: x - Ff * SCARA.mica, y2: Y_ROAD, p: 1, o: iese});
+		// tracțiunea, fără număr (fantomă): la palier egală cu rezistențele; la accelerare M·a o duce mult în afara
+		// cadrului spre înainte. Actul II o umple și o măsoară.
+		const Ft = M * la(P2.a, f) + Fa + Ff;
+		const pT = prog(f, K1 + 60, K1 + 78, E.out);
+		if (f >= K1 + 60) out.push({id: 'tractiune', F: Ft, scara: SCARA.mica, L: Ft * SCARA.mica * pT, creste: pT < 1, x1: x, y1: Y_ROAD + 0.008 * H, x2: x + Ft * SCARA.mica, y2: Y_ROAD + 0.008 * H, p: pT, o: iese, fel: 'fantoma'});
 	}
 	return out;
 };
@@ -179,7 +182,7 @@ export const planAer = (f: number): PlanCadru => {
 	};
 };
 
-const Sag: React.FC<{s: ReturnType<typeof sageti>[number]}> = ({s}) => <Sageata x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} p={s.p} o={s.o} culoare={s.fel ? L.linie2 : L.linie} punctat={s.fel === 'punctat'} />;
+const Sag: React.FC<{s: ReturnType<typeof sageti>[number]}> = ({s}) => <Sageata x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} p={s.p} o={s.o} culoare={s.fel ? L.linie2 : L.linie} punctat={s.fel === 'punctat'} fantoma={s.fel === 'fantoma'} />;
 
 export const ActAer: React.FC<{f: number}> = ({f}) => {
 	const cam = camera(f);
@@ -192,6 +195,7 @@ export const ActAer: React.FC<{f: number}> = ({f}) => {
 			defs={JET}
 			curent={f < K2 + 760 ? 'F01' : undefined}
 			stari={f >= K2 + 760 ? {F01: 'jumatate'} : {}}
+			o={opacitateFir(f, EV, AER_DURATA)}
 		/>
 	);
 	const titlu = <TitluAct titlu="Actul I · Drumul și aerul" oTitlu={o('titlu')} />;
@@ -284,9 +288,9 @@ export const ActAer: React.FC<{f: number}> = ({f}) => {
 		const nCop = f < F100 + 16 ? 0 : 1 + Math.floor(clamp((f - (F100 + 16)) / 8, 0, 3));
 		const yGh = by + 0.014 * H;
 		const tCmp = prog(f, K1 + 400, K1 + 424, E.obiect);
-		const oCmp = vizibil(f, K1 + 400, K2 - 12, 6, 8);
+		const oCmp = vizibil(f, K1 + 400, K2 - 24, 6, 12);
 		const xTxt = bx + Fa * SCARA.mica + 0.014 * H;
-		const fOut = 1 - prog(f, K2 - 12, K2 - 4);
+		const fOut = 1 - prog(f, K2 - 24, K2 - 12);
 		return (
 			<Scena
 				cam={cam}
@@ -397,6 +401,8 @@ export const ActAer: React.FC<{f: number}> = ({f}) => {
 								['C_x', K2 + 435, 'ord'],
 								['\\cdot', K2 + 375, 'bin'],
 								['v^2', K2 + 375, 'ord'],
+								['=', K2 + 482, 'rel'],
+								['k\\cdot v^2', K2 + 482, 'ord'],
 							])}
 						/>
 					</InLume>

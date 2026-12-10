@@ -43,7 +43,7 @@ const NOTCH = 0.011 * H;
 export const Jeton: React.FC<{d: DefJeton; mod?: 'deplin' | 'compact' | 'valoare' | 'dos'; contur?: number}> = ({d, mod = 'deplin', contur = 1}) => {
 	const compact = mod === 'compact' || mod === 'dos';
 	const crestat = d.varianta === 'nu';
-	const colt = d.varianta === 'nu' ? 'NU' : d.varianta === 'da' ? 'DA' : d.colt;
+	const colt = d.colt; // verdictul DA/NU se scrie ca relație în rândul de substituție; colțul crestat rămâne semnul lui NU
 	const linie = d.varianta === 'provizoriu' ? 'dashed' : 'solid';
 	if (mod === 'valoare') {
 		return (

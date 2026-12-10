@@ -15,10 +15,12 @@ export const FPS = 30;
 export const L = {
 	fundal: '#050506',
 	stea: '#ffffff',
-	// solul: gri sus, se stinge spre negru în 0,20H (muchia de jos nu se vede niciodată)
-	solSus: '#8c8c8f',
-	solMij: '#3e3e41',
+	// solul: un plan gri-închis plat (variație ≤ 8 % luminanță), cu o muchie de sus puțin mai deschisă;
+	// se stinge în negru abia pe ultimele 0,04H, înainte de cote (care stau pe negru)
+	solSus: '#38383b',
+	solMij: '#333336',
 	solJos: '#050506',
+	solMuchie: '#6a6a6e',
 	umbra: 'rgba(0,0,0,0.30)',
 	linie: '#f2f2f2',
 	linie2: '#a6a6a6',
@@ -51,11 +53,11 @@ export const T = {
 	formula: 0.03 * H,
 	substitutie: 0.024 * H,
 	jeton: 0.021 * H,
-	jetonCompact: 0.017 * H, // ≥ 17 px pe ecran
-	jetonNota: 0.011 * H,
-	scara: 0.013 * H,
+	jetonCompact: 0.019 * H, // ≥ 20 px pe ecran
+	jetonNota: 0.014 * H,
+	scara: 0.017 * H, // bara de scară și ticurile de scară: ≥ 0,017H (lizibil și la 50 %)
 	titlu: 0.019 * H,
-	grafic: 0.013 * H,
+	grafic: 0.017 * H,
 } as const;
 
 export const SERIF = '"EB Garamond", "Garamond", "Times New Roman", serif';
@@ -72,10 +74,18 @@ export const versalete = (marime: number = T.eticheta, culoare: string = L.linie
 	lineHeight: 1,
 });
 
-/** Linia solului în lume (orizontul la 0,66H) și adâncimea pe care solul se stinge în negru. */
+/** Linia solului în lume (orizontul la 0,66H) și adâncimea solului: plat 0,11H, apoi se stinge în 0,04H. */
 export const SOL_Y = 0.66 * H;
-export const SOL_ADANC = 0.2 * H;
+export const SOL_ADANC = 0.15 * H;
 /** Sub sol, de la această adâncime în jos fondul e negru: aici pot sta cote și numere (niciodată pe gri). */
-export const SUB_SOL = SOL_Y + 0.165 * H;
+export const SUB_SOL = SOL_Y + 0.175 * H;
+
+/**
+ * Ancora formulelor (aceeași în toate actele, STIL §4): rândul formulei la FORM_Y, rândurile de substituție
+ * dedesubt la pasul RAND_PAS; pe orizontală formula stă lângă obiectul măsurat (cel mult 0,25W de el).
+ */
+export const FORM_Y = 0.15 * H;
+export const RAND_PAS = 0.068 * H;
+export const randY = (i: number) => FORM_Y + i * RAND_PAS;
 /** Banda neagră de sub fir (strat de ecran): camera nu o poate acoperi. */
 export const BANDA_FIR = 0.085 * H;

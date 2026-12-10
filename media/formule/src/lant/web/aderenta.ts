@@ -33,3 +33,15 @@ export const stareAderenta = (aCeruta: number): StareAderenta => {
 		muNecesar: FtCeruta / (M * date.constante.g),
 	};
 };
+
+const rot = (x: number, z: number) => Number(x.toFixed(z));
+/**
+ * Rândul de substituție afișat sub scenă: operanzii rotunjiți exact cum se scriu, rezultatul refăcut din ei,
+ * deci rândul se închide. `a` cu 4 zecimale la o fixare (limita, catalogul), altfel cu 2 (grila glisorului).
+ */
+export const randFt = (a: number, zecA: number) => {
+	const op = {M: rot(M, 1), a: rot(a, zecA), Fra: rot(Fra, 1), Ff: rot(Ff, 1)};
+	return {...op, zecA, rez: rot(op.M * op.a + op.Fra + op.Ff, 1), Fa: rot(A.Fa, 1)};
+};
+/** Accelerația cu care lucrează scena: o fixare exactă, altfel valoarea glisorului pe grila de 0,01 m/s². */
+export const aScena = (a: number, fixari: number[]) => fixari.find((v) => Math.abs(v - a) < 1e-9) ?? Math.round(a * 100) / 100;

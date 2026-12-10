@@ -6,7 +6,7 @@ import {ro} from '../../kit/fmt';
 import {texNr} from '../kit/Formula';
 import type {DefJeton} from '../kit/Jeton';
 import {Camera, laEcran} from '../kit/Scena';
-import {vizibil} from '../kit/timp';
+import {prog, vizibil} from '../kit/timp';
 
 export const D = DATE as typeof DATE & {pilot: Record<string, number>};
 export {ro, texNr};
@@ -28,12 +28,14 @@ export const JET: Record<string, DefJeton> = {
 	muf: {simbol: '\\mu_f', valoare: ro(D.constante.mu_f, 3), pas: 'P02', premisa: true},
 	mua: {simbol: '\\mu_a', valoare: ro(D.constante.mu_a, 1), pas: 'P02', premisa: true},
 	r: {simbol: 'r', valoare: ro(D.constante.r, 2), unitate: 'm', pas: 'P02', premisa: true},
-	eta: {simbol: '\\eta_{tr}', valoare: ro(D.pilot.eta_tr, 2), pas: 'P02', premisa: true},
+	// η_tr ca regulă (P02): pierderile din transmisie sunt 1 % → η_tr = 1 − 0,01; rezultatul 0,99 se naște în F05
+	eta: {simbol: '\\eta_{tr}', valoare: `1 − ${ro(D.pilot.pp, 2)}`, pas: 'P02', premisa: true},
 	Va: {simbol: 'V_a', valoare: ro(D.pilot.Va, 2), unitate: 'm/s', pas: 'P02', premisa: true},
 	// rezultate
 	Ff: {simbol: 'F_f', valoare: ro(D.tractiune.Ff, 1), unitate: 'N', pas: 'F01'},
-	Fra: {simbol: 'F_{ra}(v)', valoare: `${ro(D.aer.k_aer, 3)}·v²`, unitate: 'N', nota: 'v în m/s', varianta: 'functie', curba: (u) => u * u, pas: 'F01'},
-	Pr_vmax: {simbol: 'P_r', valoare: ro(D.pilot.Pr_vmax / 1000, 1), unitate: 'kW', pas: 'F05'},
+	Fra: {simbol: 'F_{ra}(v)', valoare: `${ro(D.aer.k_aer, 4)}·v²`, unitate: 'N', nota: 'v în m/s', varianta: 'functie', curba: (u) => u * u, pas: 'F01'},
+	Ftdoc: {simbol: 'F_t(a_{doc})', valoare: ro(D.aderenta.Ft_doc, 1), unitate: 'N', pas: 'F01'},
+	Pr_vmax: {simbol: 'P_r', valoare: ro(D.pilot.Pr_vmax / 1000, 3), unitate: 'kW', pas: 'F05'},
 	Pn: {simbol: 'P_n', valoare: ro(D.tractiune.P_n / 1000, 1), unitate: 'kW', colt: 'continuă', pas: 'F05'},
 	eta5: {simbol: '\\eta_{tr}', valoare: ro(D.pilot.eta_tr, 2), pas: 'F05'},
 	Fa: {simbol: 'F_a', valoare: ro(D.aderenta.Fa, 1), unitate: 'N', varianta: 'nu', pas: 'F02'},
@@ -107,3 +109,33 @@ export type PlanCadru = {
 	/** cadrul e o tăietură (negru): săriturile sunt permise */
 	taietura: boolean;
 };
+
+// ——— rânduri de substituție „închise” (verificate în scripts/verifica_miscare.mjs) ———
+/**
+ * Un rând de substituție construit din operanzii afișați: fiecare număr se rotunjește exact cum se scrie, iar
+ * `calc` recalculează rezultatul din aceste valori rotunjite. Rândul e „închis” dacă rezultatul recalculat,
+ * scris cu aceleași zecimale, este identic cu rezultatul din date. Registrul RANDURI îl citește verificarea.
+ */
+export type RandInchis = {id: string; ok: boolean; calculat: number; afisat: string; din: string};
+export const RANDURI: RandInchis[] = [];
+export const rand = (id: string, parti: (string | [number, number])[], calc: (x: number[]) => number, rez: number, zec: number, unitate: string, dupa: string[] = []): string[] => {
+	const xs: number[] = [];
+	const termeni = parti.map((p) => {
+		if (typeof p === 'string') return p;
+		xs.push(Number(Math.abs(p[0]).toFixed(p[1])) * Math.sign(p[0]));
+		return texNr(p[0], p[1]);
+	});
+	const c = calc(xs);
+	const afisat = ro(rez, zec);
+	if (!RANDURI.some((r) => r.id === id)) RANDURI.push({id, ok: ro(c, zec) === afisat, calculat: c, afisat, din: xs.map((x) => String(x)).join(', ')});
+	return [...termeni, '=', `${texNr(rez, zec)}${unitate ? `\\,\\mathrm{${unitate}}` : ''}`, ...dupa];
+};
+
+// ——— negrul de tăietură (STIL §8): intră în 10 cadre, stă 6, iese în 12; conținutul iese înainte de el ———
+export const negruAct = (f: number, durata: number, taieturi: number[], intrare: [number, number] = [4, 20]) => {
+	if (f < intrare[1]) return 1 - prog(f, intrare[0], intrare[1]);
+	for (const kk of taieturi) if (f > kk - 11 && f < kk + 19) return f < kk ? prog(f, kk - 10, kk) : 1 - prog(f, kk + 6, kk + 18);
+	return prog(f, durata - 16, durata - 4);
+};
+/** Fereastra de ieșire a unui text înaintea tăieturii kk: iese în 12 cadre și s-a stins când negrul începe. */
+export const panaLa = (kk: number): [number, number] => [kk - 24, 12];

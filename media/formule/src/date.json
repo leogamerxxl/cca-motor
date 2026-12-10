@@ -1,6 +1,6 @@
 {
 	"_info": {
-		"generat": "2026-12-10T19:52:57.327Z",
+		"generat": "2026-12-10T21:10:23.044Z",
 		"surse": [
 			"etapa2-calcule/rezultate/rezultate_python.json",
 			"etapa3-tema-motor/rezultate/rezultate_python.json",
@@ -327,6 +327,7 @@
 		"Pr": 513564.4000000001,
 		"dif_P_doc": -0.03805994161006088,
 		"f_fata": 0.3684771834853378,
+		"f_static": 0.5,
 		"Va": 27.77777777777778,
 		"d100_doc": 31.07377164661846,
 		"d100": 50.83277469849304,

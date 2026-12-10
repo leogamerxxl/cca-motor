@@ -108,12 +108,12 @@ const Sol: React.FC<{cam: Camera; drum?: Drum}> = ({cam, drum}) => {
 			<defs>
 				<linearGradient id="solGrad" x1="0" x2="0" y1="0" y2="1">
 					<stop offset="0" stopColor={L.solSus} />
-					<stop offset="0.35" stopColor={L.solMij} />
-					<stop offset="0.75" stopColor={L.solJos} />
+					<stop offset="0.72" stopColor={L.solMij} />
+					<stop offset="1" stopColor={L.solJos} />
 				</linearGradient>
 			</defs>
 			<rect x={x0} y={SOL_Y} width={x1 - x0} height={SOL_ADANC} fill="url(#solGrad)" />
-			<line x1={x0} x2={x1} y1={SOL_Y} y2={SOL_Y} stroke={L.linie2} strokeWidth={0.0012 * H} vectorEffect="non-scaling-stroke" />
+			<line x1={x0} x2={x1} y1={SOL_Y} y2={SOL_Y} stroke={L.solMuchie} strokeWidth={0.0014 * H} vectorEffect="non-scaling-stroke" />
 			{el}
 		</g>
 	);
