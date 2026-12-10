@@ -149,18 +149,16 @@ valorile din fișier respectă criteriile.
 <!-- AUTO:rezultate -->
 | Test (pasul din CI) | Fișier în `rezultate/` | Valori | Criterii (recalculate din JSON) | Valori scrise la | Ultima rulare CI | Stare |
 |---|---|---|---|---|---|---|
-| construirea și compilarea modelelor Simscape (`build`) | — | — | — | — | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367198) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
-| exportul parametrilor modelelor (`capturi`) | `parametri_tractiune.json` | f_PWM invertor 20 kHz, DC-DC 20 kHz; L_dc 107,05 µH, C_dc 1,775 mF; R_s 22,5 mΩ; I_max 666,7 A; k_V 0,95 | ✓ tensiunea la viteza de colț ≤ U_dc/√3 | `867c37e` | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367198) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
-| încărcătorul CC-CV (`incarcator`) | `incarcator.json` | CC 26,77 A (referință 26,75 A); CV 797,82 V (referință 798 V), 11,10 A; oprire: 0,0001 A | ✓ \|I_CC − ref\| < 12 %<br>✓ CV: \|U − U_CV\| < 0,6 V, I_tăiere < I < I_CC, neoprit<br>✓ oprire la I_tăiere: oprit, \|I\| < 0,2 A | `df26482` | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367198) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
-| pornirea cu PWM real (`pornire`) | `pmsm_pornire.json` | i_q 460,0 A (referință 459,7 A), i_d −1,5 A; cuplu măsurat 468,0 N·m (electric 482,7 N·m); U_dc 788,9…805,5 V; PWM 20 kHz | ✓ \|i_q − i_q*\| < 10 %<br>✓ \|i_d\| < 10 % din i_q* (sub viteza de bază i_d* = 0)<br>✓ \|T_măsurat − T_electric\| < 15 %<br>✓ ω > 0, I_bat medie > 0 | `867c37e` | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367198) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
-| ciclul P3 scurtat, varianta medie (`ciclu`) | `pmsm_ciclu.json` | v max 50,33 km/h, eroare max 2,01 km/h; U_dc 799,5…803,7 V; I celulă −8,25…13,67 A; descărcat 83,8 Wh, încărcat 43,1 Wh | ✓ 47 < v max < 53 km/h, \|v final\| < 1 km/h<br>✓ 0,88 < U_dc/800 V < 1,12<br>✓ −25 A < I celulă < 60 A<br>✓ energie recuperată la frânare > 1 Wh<br>✓ bilanțul de sarcină < 2·10⁻⁵ | `867c37e` | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367198) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
-| slăbirea câmpului până la 220 km/h (`slabire`) | `pmsm_slabire_camp.json` | v max 220,8 km/h; i_d min −192 A; \|i\| max 401 A (I_max 667 A); U_dc 779…843 V; 0–100 5,45 s, 0–200 11,99 s (urmează rampa referinței) | ✓ v max > 205 km/h<br>✓ i_d min < −30 A (slăbirea câmpului activă)<br>✓ \|i\| max < 1,05·I_max<br>✓ 0,88 < U_dc/800 V < 1,12 | `867c37e` | [`e273b4b`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48360367198) | **PASS** la `e273b4b`; **în verificare** la commitul curent (§ 6.1) |
+| construirea și compilarea modelelor Simscape (`build`) | — | — | — | — | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224863) | **PASS** |
+| exportul parametrilor modelelor (`capturi`) | `parametri_tractiune.json` | f_PWM invertor 20 kHz, DC-DC 20 kHz; L_dc 106,82 µH, C_dc 1,779 mF; R_s 22,5 mΩ; I_max 666,7 A; k_V 0,95 | ✓ tensiunea la viteza de colț ≤ U_dc/√3 | `0181ab9` | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224863) | **PASS** |
+| încărcătorul CC-CV (`incarcator`) | `incarcator.json` | CC 26,77 A (referință 26,75 A); CV 797,82 V (referință 798 V), 11,10 A; oprire: 0,0001 A | ✓ \|I_CC − ref\| < 12 %<br>✓ CV: \|U − U_CV\| < 0,6 V, I_tăiere < I < I_CC, neoprit<br>✓ oprire la I_tăiere: oprit, \|I\| < 0,2 A | `df26482` | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224863) | **PASS** |
+| pornirea cu PWM real (`pornire`) | `pmsm_pornire.json` | i_q 459,8 A (referință 459,7 A), i_d −1,8 A; cuplu măsurat 468,0 N·m (electric 482,7 N·m); U_dc 789,0…805,5 V; PWM 20 kHz | ✓ \|i_q − i_q*\| < 10 %<br>✓ \|i_d\| < 10 % din i_q* (sub viteza de bază i_d* = 0)<br>✓ \|T_măsurat − T_electric\| < 15 %<br>✓ ω > 0, I_bat medie > 0 | `0181ab9` | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224863) | **PASS** |
+| ciclul P3 scurtat, varianta medie (`ciclu`) | `pmsm_ciclu.json` | v max 50,33 km/h, eroare max 2,01 km/h; U_dc 799,5…803,7 V; I celulă −8,25…13,67 A; descărcat 83,8 Wh, încărcat 43,1 Wh | ✓ 47 < v max < 53 km/h, \|v final\| < 1 km/h<br>✓ 0,88 < U_dc/800 V < 1,12<br>✓ −25 A < I celulă < 60 A<br>✓ energie recuperată la frânare > 1 Wh<br>✓ bilanțul de sarcină < 2·10⁻⁵ | `0181ab9` | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224863) | **PASS** |
+| slăbirea câmpului până la 220 km/h (`slabire`) | `pmsm_slabire_camp.json` | v max 220,8 km/h; i_d min −192 A; \|i\| max 401 A (I_max 667 A); U_dc 779…843 V; 0–100 5,45 s, 0–200 11,99 s (urmează rampa referinței) | ✓ v max > 205 km/h<br>✓ i_d min < −30 A (slăbirea câmpului activă)<br>✓ \|i\| max < 1,05·I_max<br>✓ 0,88 < U_dc/800 V < 1,12 | `0181ab9` | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224863) | **PASS** |
 | construirea modelului la nivel de vehicul (`vbuild`) | — | — | — | — | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224762) | **PASS** |
 | ciclul FTP75 (`cicluri`) | `vehicul_cicluri.json` | FTP75: 17,77 km, 201,5 Wh/km la baterie, recuperat 24,1 %, eroare max 1,19 km/h | ✓ ciclul FTP75 rulat<br>✓ FTP75: eroare < 3 km/h, SOC bloc = numărare (±0,005) | `0181ab9` | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224762) | **PASS** |
 | accelerarea la maxim pe pante 0–30 % (`performanta`) | `vehicul_performanta.json` | pe drum orizontal: 0–100 3,74 s, 0–200 9,81 s, v max 327,8 km/h; panta maximă la pornire 78,7 % | ✓ \|t 0–100 − 3,66 s (P2)\| < 0,4 s<br>✓ v max ≥ 315 km/h<br>✓ v max scade cu panta | `c00cdda` | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224762) | **PASS** |
 | autonomia pe ciclul P3 complet (`autonomie`) | `vehicul_autonomie.json` | ciclul P3 complet: 557,2 km, 163,3 Wh/km; la sfârșit SOC 17,1 % și energie 13,9 % (3 motoare), SOC 32,8 % și energie 28,5 % (un motor activ); cerința P3: energie ≥ 30 % | ✓ 550 < distanța < 565 km<br>✓ SOC final > 0<br>✓ un motor activ consumă mai puțin | `0181ab9` | [`0181ab9`: success](https://github.com/leogamerxxl/cca-motor/actions/runs/48420224762) | **PASS** |
-
-> Secțiunea simscape a fost reconstruită din API-ul GitHub Actions (rularea 48360367198), înainte ca fluxul să scrie singur acest fișier. În acea rulare toate testele au trecut, dar pasul de commit a eșuat (conflict pe figurile PNG cu rularea anterioară), deci fișierele din rezultate/ sunt cele scrise la 867c37e (rularea 48345418618, toți pașii success). Fișierele JSON din artefactul rulării 48360367198 au exact aceleași valori.
 <!-- /AUTO:rezultate -->
 
 ### 6.1 Parametrii rulării față de calculele actuale
@@ -175,9 +173,9 @@ etapelor 3 și 4.
 <!-- AUTO:parametri -->
 | Parametru | Ce este | În ultima rulare CI | Calculul actual | Sursa calculului | Diferență |
 |---|---|---|---|---|---|
-| `p.Ldc` | bobina DC-DC [µH] | 107,05 | 106,82 | etapa 4, `dcdc.L` | 0,22 % |
-| `p.Cdc` | condensatorul circuitului intermediar [mF] | 1,7754 | 1,7793 | etapa 4, `dcdc.C` | −0,22 % |
-| `p.Idis` | curentul maxim al bateriei [A] | 1 201,7 | 1 204,3 | etapa 4, `dcdc.I_bat_max` | −0,22 % |
+| `p.Ldc` | bobina DC-DC [µH] | 106,82 | 106,82 | etapa 4, `dcdc.L` | aceeași valoare |
+| `p.Cdc` | condensatorul circuitului intermediar [mF] | 1,7793 | 1,7793 | etapa 4, `dcdc.C` | aceeași valoare |
+| `p.Idis` | curentul maxim al bateriei [A] | 1 204,3 | 1 204,3 | etapa 4, `dcdc.I_bat_max` | aceeași valoare |
 | `p.finv` | frecvența PWM a invertorului [kHz] | 20 | 20 | etapa 4, `invertor.f_pwm` | aceeași valoare |
 | `p.Rs` | rezistența de fază [mΩ] | 22,50 | 22,50 | etapa 3, `pmsm.Rs` | aceeași valoare |
 | `p.Imax` | curentul maxim de fază (vârf) [A] | 666,7 | 666,7 | etapa 3, `pmsm.I_FOC` | aceeași valoare |
@@ -186,11 +184,11 @@ etapelor 3 și 4.
 | `p.psi` | ψ [Wb] | 0,070 | 0,070 | etapa 3, `pmsm.psi` | aceeași valoare |
 | `p.kV` | rezerva de tensiune k_V | 0,95 | 0,95 | etapa 3, `pmsm.kV` | aceeași valoare |
 
-3 parametri diferă de calculele actuale: rezultatele de mai sus sunt ale rulării anterioare și se refac la următoarea rulare a fluxurilor din GitHub Actions.
+Parametrii modelului cu PMSM din ultima rulare sunt aceiași cu calculele actuale.
 
 Fișierele citite de fiecare flux, față de commitul testat:
 
-- `simscape`: commitul testat nu este în istoricul local; starea se deduce din tabelul de mai sus.
+- `simscape`: niciun fișier citit de flux nu s-a schimbat după `0181ab9`.
 - `vehicul`: niciun fișier citit de flux nu s-a schimbat după `0181ab9`.
 <!-- /AUTO:parametri -->
 
