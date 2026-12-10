@@ -2,7 +2,7 @@
   "name": "cca-prezentare",
   "version": "1.0.0",
   "private": true,
-  "description": "Generatorul prezentarii de sustinere a proiectului CCA",
+  "description": "Generatorul prezentarii PPTX a proiectului CCA (propulsie cu 3 x PMSM YASA YM720), cu cifrele citite din fisierele de rezultate",
   "main": "genereaza_prezentare.js",
   "scripts": {
     "build": "node genereaza_prezentare.js"

@@ -1,0 +1,12 @@
+Fonturi locale ale prezentării web (copiate din media/formule/public/fonts, fără CDN)
+
+Inter 400/600/800 (subseturile latin și latin-ext)
+  Copyright (c) 2016 The Inter Project Authors — SIL Open Font License 1.1
+  https://github.com/rsms/inter
+
+KaTeX_Main-Regular, KaTeX_Math-Italic
+  Copyright (c) 2013-2020 Khan Academy and other contributors — SIL Open Font License 1.1
+  https://github.com/KaTeX/KaTeX/tree/main/fonts
+
+build.mjs le încorporează ca data: URI în vendor/fonturi.css, pentru că Chrome nu încarcă
+fonturi din file:// (originea paginii este „null").
